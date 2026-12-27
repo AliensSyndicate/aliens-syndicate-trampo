@@ -3,22 +3,35 @@ const C = preload("circuit.gd")
 var route_index := 0
 var path := C.route(0)
 var distance := 0.0
-var aerial := false
+var aerial := false:
+	set(value):
+		aerial = value
+		traffic.billboards(not value)
 var car := preload("hatch.gd").new()
 var paused := false
 var manual := true
 var controls := {}
 var trigger := false
+var traffic := preload("traffic.gd").new()
 var heading := 0.0
 
 func _ready() -> void:
+	car.collision_layer = 4
+	car.collision_mask = 17
 	add_child(car)
+	add_child(traffic)
+	if OS.is_debug_build() and DisplayServer.get_name()!="headless":
+		var metrics := preload("metrics.gd").new()
+		metrics.traffic = traffic
+		add_child(metrics)
 	restart()
 	$Camera.position = car.position + Vector3(0,4.7,9)
 	$Camera.look_at(car.position + Vector3.FORWARD*6)
 
 func restart() -> void:
 	car.reset()
+	traffic.reset()
+	traffic.visible = manual
 	heading = 0
 	paused = false
 	trigger = false
@@ -43,6 +56,7 @@ func _physics_process(delta: float) -> void:
 			var steer := float(controls.has("right") or Input.is_action_pressed("ui_right"))-float(controls.has("left") or Input.is_action_pressed("ui_left"))
 			var brake := controls.has("brake") or Input.is_action_pressed("ui_down")
 			car.drive(delta,steer,brake,trigger)
+			traffic.step(delta,car,$Camera)
 			trigger = false
 		else:
 			distance += delta*16

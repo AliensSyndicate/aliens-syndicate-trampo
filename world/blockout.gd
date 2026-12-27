@@ -5,14 +5,14 @@ const WHITE := Color("fff5db")
 const GOLD := Color("ffbc2d")
 const WALK := Color("c1baad")
 const GLASS := Color("375670")
-var geo := SurfaceTool.new()
-var solids := SurfaceTool.new()
+# Visuals are split into sectors so that only the ones in view are drawn.
+const SECTOR := 60.0
+var sectors := {}
+var faces := PackedVector3Array()
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	rng.seed = 904
-	geo.begin(Mesh.PRIMITIVE_TRIANGLES)
-	solids.begin(Mesh.PRIMITIVE_TRIANGLES)
 	streets()
 	quad(Vector3(-350,-7,-350),Vector3(350,-7,-350),Vector3(350,-7,350),Vector3(-350,-7,350),Color("858b92"))
 	blocks()
@@ -23,26 +23,41 @@ func _ready() -> void:
 		var b := a+Vector3(0.48,0.12,0)
 		quad(a,b,b+Vector3.BACK*5,a+Vector3.BACK*5,ROAD)
 	boundaries()
-	for tool in [geo,solids]:
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.88
+	for tool: SurfaceTool in sectors.values():
 		tool.generate_normals()
 		tool.index()
-		var mesh: ArrayMesh = tool.commit()
-		var mat := StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.roughness = 0.88
-		mesh.surface_set_material(0,mat)
 		var visual := MeshInstance3D.new()
-		visual.mesh = mesh
+		visual.mesh = tool.commit()
+		visual.mesh.surface_set_material(0,mat)
 		add_child(visual)
-		if tool == solids:
-			visual.create_trimesh_collision()
+	# Collision stays in one piece, exactly as drawn.
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	var ground := StaticBody3D.new()
+	ground.add_child(collider)
+	add_child(ground)
+
+func sector(at: Vector3) -> SurfaceTool:
+	var cell := Vector2i(floori(at.x/SECTOR),floori(at.z/SECTOR))
+	if not sectors.has(cell):
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		sectors[cell] = tool
+	return sectors[cell]
 
 func quad(a: Vector3,b: Vector3,c: Vector3,d: Vector3,tint: Color,solid := false) -> void:
-	var tool := solids if solid else geo
+	var tool := sector((a+c)/2)
 	tool.set_color(tint)
 	tool.set_smooth_group(-1)
 	for v in [a,b,c,a,c,d]:
 		tool.add_vertex(v)
+		if solid:
+			faces.append(v)
 
 func slab(x: float,z: float,w: float,l: float,tint: Color,y := 0.0,solid := false) -> void:
 	var up := Vector3.UP*y
@@ -123,11 +138,7 @@ func blocks() -> void:
 			for side in [-1,1]:
 				for j in 5:
 					tower(x+side*19,end*(20+j*18),18,16,rng.randi_range(4,11))
-				for j in 4:
-					tree_at(x+side*30,end*(14+j*23))
 			tower(x,end*109,29,19,13)
-			for j in range(-3,4):
-				tree_at(x+j*6,end*12)
 	for side in [-1,1]:
 		for j in range(-6,7):
 			tower(side*104,j*19,22,18,rng.randi_range(5,14))
@@ -146,12 +157,6 @@ func tower(x: float,z: float,w: float,l: float,floors: int) -> void:
 		box(base+Vector3(w*k,3.5,0),Vector3(0.45,floors*3,l+0.22),tint)
 		box(base+Vector3(0,3.5,l*k),Vector3(w+0.22,floors*3,0.45),tint)
 	box(base+Vector3.UP*(3.5+3*floors),Vector3(w*0.4,2,l*0.4),WALK)
-
-func tree_at(x: float,z: float) -> void:
-	var base := C.point(x,z)
-	box(base,Vector3(0.38,3,0.38),Color("705143"))
-	box(base+Vector3.UP*2,Vector3(3,2.8,3),Color("36845e"))
-	box(base+Vector3.UP*4,Vector3(2,1.7,2),Color("76ae59"))
 
 func boundaries() -> void:
 	for end in [-1,1]:

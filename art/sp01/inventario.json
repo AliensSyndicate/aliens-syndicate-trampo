@@ -1,0 +1,1146 @@
+{
+  "sectors": {
+    "pista": {
+      "objects": 30,
+      "triangles": 15710,
+      "bytes": 1090696
+    },
+    "noroeste": {
+      "objects": 11,
+      "triangles": 26261,
+      "bytes": 1789564
+    },
+    "nordeste": {
+      "objects": 11,
+      "triangles": 21643,
+      "bytes": 1448544
+    },
+    "sudoeste": {
+      "objects": 11,
+      "triangles": 18777,
+      "bytes": 1257576
+    },
+    "sudeste": {
+      "objects": 11,
+      "triangles": 19539,
+      "bytes": 1321376
+    },
+    "entorno": {
+      "objects": 57,
+      "triangles": 44760,
+      "bytes": 3084940
+    },
+    "horizonte": {
+      "objects": 2,
+      "triangles": 32916,
+      "bytes": 2306184
+    },
+    "estudo": {
+      "objects": 11,
+      "triangles": 37734,
+      "bytes": 2674104
+    }
+  },
+  "sites": [
+    {
+      "id": 0,
+      "sector": "noroeste",
+      "model": "000 Lote",
+      "godot_xyz": [
+        -59.0,
+        0.15454147834961363,
+        -20.0
+      ],
+      "blockout_floors": 7
+    },
+    {
+      "id": 1,
+      "sector": "noroeste",
+      "model": "001 Lote",
+      "godot_xyz": [
+        -59.0,
+        1.3551538125091123,
+        -38.0
+      ],
+      "blockout_floors": 11
+    },
+    {
+      "id": 2,
+      "sector": "noroeste",
+      "model": "002 Lote",
+      "godot_xyz": [
+        -59.0,
+        3.0871847208047822,
+        -56.0
+      ],
+      "blockout_floors": 8
+    },
+    {
+      "id": 3,
+      "sector": "noroeste",
+      "model": "003 Lote",
+      "godot_xyz": [
+        -59.0,
+        4.553506342032366,
+        -74.0
+      ],
+      "blockout_floors": 4
+    },
+    {
+      "id": 4,
+      "sector": "noroeste",
+      "model": "004 Lote",
+      "godot_xyz": [
+        -59.0,
+        5,
+        -92.0
+      ],
+      "blockout_floors": 7
+    },
+    {
+      "id": 5,
+      "sector": "noroeste",
+      "model": "005 Lote",
+      "godot_xyz": [
+        -21.0,
+        0.15454147834961363,
+        -20.0
+      ],
+      "blockout_floors": 10
+    },
+    {
+      "id": 6,
+      "sector": "noroeste",
+      "model": "006 Lote",
+      "godot_xyz": [
+        -21.0,
+        1.3551538125091123,
+        -38.0
+      ],
+      "blockout_floors": 7
+    },
+    {
+      "id": 7,
+      "sector": "noroeste",
+      "model": "007 Lote",
+      "godot_xyz": [
+        -21.0,
+        3.0871847208047822,
+        -56.0
+      ],
+      "blockout_floors": 9
+    },
+    {
+      "id": 8,
+      "sector": "noroeste",
+      "model": "008 Lote",
+      "godot_xyz": [
+        -21.0,
+        4.553506342032366,
+        -74.0
+      ],
+      "blockout_floors": 9
+    },
+    {
+      "id": 9,
+      "sector": "noroeste",
+      "model": "009 Lote",
+      "godot_xyz": [
+        -21.0,
+        5,
+        -92.0
+      ],
+      "blockout_floors": 6
+    },
+    {
+      "id": 10,
+      "sector": "noroeste",
+      "model": "010 Galeria do Sol",
+      "godot_xyz": [
+        -40.0,
+        5,
+        -109.0
+      ],
+      "blockout_floors": 13
+    },
+    {
+      "id": 11,
+      "sector": "sudoeste",
+      "model": "011 Lote",
+      "godot_xyz": [
+        -59.0,
+        -0.15454147834961363,
+        20.0
+      ],
+      "blockout_floors": 4
+    },
+    {
+      "id": 12,
+      "sector": "sudoeste",
+      "model": "012 Lote",
+      "godot_xyz": [
+        -59.0,
+        -1.3551538125091123,
+        38.0
+      ],
+      "blockout_floors": 8
+    },
+    {
+      "id": 13,
+      "sector": "sudoeste",
+      "model": "013 Lote",
+      "godot_xyz": [
+        -59.0,
+        -3.0871847208047822,
+        56.0
+      ],
+      "blockout_floors": 9
+    },
+    {
+      "id": 14,
+      "sector": "sudoeste",
+      "model": "014 Lote",
+      "godot_xyz": [
+        -59.0,
+        -4.553506342032366,
+        74.0
+      ],
+      "blockout_floors": 6
+    },
+    {
+      "id": 15,
+      "sector": "sudoeste",
+      "model": "015 Lote",
+      "godot_xyz": [
+        -59.0,
+        -5,
+        92.0
+      ],
+      "blockout_floors": 10
+    },
+    {
+      "id": 16,
+      "sector": "sudoeste",
+      "model": "016 Lote",
+      "godot_xyz": [
+        -21.0,
+        -0.15454147834961363,
+        20.0
+      ],
+      "blockout_floors": 5
+    },
+    {
+      "id": 17,
+      "sector": "sudoeste",
+      "model": "017 Lote",
+      "godot_xyz": [
+        -21.0,
+        -1.3551538125091123,
+        38.0
+      ],
+      "blockout_floors": 8
+    },
+    {
+      "id": 18,
+      "sector": "sudoeste",
+      "model": "018 Lote",
+      "godot_xyz": [
+        -21.0,
+        -3.0871847208047822,
+        56.0
+      ],
+      "blockout_floors": 10
+    },
+    {
+      "id": 19,
+      "sector": "sudoeste",
+      "model": "019 Lote",
+      "godot_xyz": [
+        -21.0,
+        -4.553506342032366,
+        74.0
+      ],
+      "blockout_floors": 11
+    },
+    {
+      "id": 20,
+      "sector": "sudoeste",
+      "model": "020 Lote",
+      "godot_xyz": [
+        -21.0,
+        -5,
+        92.0
+      ],
+      "blockout_floors": 4
+    },
+    {
+      "id": 21,
+      "sector": "sudoeste",
+      "model": "021 Lote",
+      "godot_xyz": [
+        -40.0,
+        -5,
+        109.0
+      ],
+      "blockout_floors": 13
+    },
+    {
+      "id": 22,
+      "sector": "nordeste",
+      "model": "022 Cine Aurora",
+      "godot_xyz": [
+        21.0,
+        0.15454147834961363,
+        -20.0
+      ],
+      "blockout_floors": 11
+    },
+    {
+      "id": 23,
+      "sector": "nordeste",
+      "model": "023 Lote",
+      "godot_xyz": [
+        21.0,
+        1.3551538125091123,
+        -38.0
+      ],
+      "blockout_floors": 5
+    },
+    {
+      "id": 24,
+      "sector": "nordeste",
+      "model": "024 Lote",
+      "godot_xyz": [
+        21.0,
+        3.0871847208047822,
+        -56.0
+      ],
+      "blockout_floors": 10
+    },
+    {
+      "id": 25,
+      "sector": "nordeste",
+      "model": "025 Lote",
+      "godot_xyz": [
+        21.0,
+        4.553506342032366,
+        -74.0
+      ],
+      "blockout_floors": 5
+    },
+    {
+      "id": 26,
+      "sector": "nordeste",
+      "model": "026 Lote",
+      "godot_xyz": [
+        21.0,
+        5,
+        -92.0
+      ],
+      "blockout_floors": 8
+    },
+    {
+      "id": 27,
+      "sector": "nordeste",
+      "model": "027 Lote",
+      "godot_xyz": [
+        59.0,
+        0.15454147834961363,
+        -20.0
+      ],
+      "blockout_floors": 9
+    },
+    {
+      "id": 28,
+      "sector": "nordeste",
+      "model": "028 Lote",
+      "godot_xyz": [
+        59.0,
+        1.3551538125091123,
+        -38.0
+      ],
+      "blockout_floors": 11
+    },
+    {
+      "id": 29,
+      "sector": "nordeste",
+      "model": "029 Lote",
+      "godot_xyz": [
+        59.0,
+        3.0871847208047822,
+        -56.0
+      ],
+      "blockout_floors": 11
+    },
+    {
+      "id": 30,
+      "sector": "nordeste",
+      "model": "030 Lote",
+      "godot_xyz": [
+        59.0,
+        4.553506342032366,
+        -74.0
+      ],
+      "blockout_floors": 5
+    },
+    {
+      "id": 31,
+      "sector": "nordeste",
+      "model": "031 Lote",
+      "godot_xyz": [
+        59.0,
+        5,
+        -92.0
+      ],
+      "blockout_floors": 4
+    },
+    {
+      "id": 32,
+      "sector": "nordeste",
+      "model": "032 Lote",
+      "godot_xyz": [
+        40.0,
+        5,
+        -109.0
+      ],
+      "blockout_floors": 13
+    },
+    {
+      "id": 33,
+      "sector": "sudeste",
+      "model": "033 Lote",
+      "godot_xyz": [
+        21.0,
+        -0.15454147834961363,
+        20.0
+      ],
+      "blockout_floors": 6
+    },
+    {
+      "id": 34,
+      "sector": "sudeste",
+      "model": "034 Lote",
+      "godot_xyz": [
+        21.0,
+        -1.3551538125091123,
+        38.0
+      ],
+      "blockout_floors": 9
+    },
+    {
+      "id": 35,
+      "sector": "sudeste",
+      "model": "035 Lote",
+      "godot_xyz": [
+        21.0,
+        -3.0871847208047822,
+        56.0
+      ],
+      "blockout_floors": 4
+    },
+    {
+      "id": 36,
+      "sector": "sudeste",
+      "model": "036 Lote",
+      "godot_xyz": [
+        21.0,
+        -4.553506342032366,
+        74.0
+      ],
+      "blockout_floors": 8
+    },
+    {
+      "id": 37,
+      "sector": "sudeste",
+      "model": "037 Lote",
+      "godot_xyz": [
+        21.0,
+        -5,
+        92.0
+      ],
+      "blockout_floors": 4
+    },
+    {
+      "id": 38,
+      "sector": "sudeste",
+      "model": "038 Lote",
+      "godot_xyz": [
+        59.0,
+        -0.15454147834961363,
+        20.0
+      ],
+      "blockout_floors": 9
+    },
+    {
+      "id": 39,
+      "sector": "sudeste",
+      "model": "039 Lote",
+      "godot_xyz": [
+        59.0,
+        -1.3551538125091123,
+        38.0
+      ],
+      "blockout_floors": 8
+    },
+    {
+      "id": 40,
+      "sector": "sudeste",
+      "model": "040 Lote",
+      "godot_xyz": [
+        59.0,
+        -3.0871847208047822,
+        56.0
+      ],
+      "blockout_floors": 8
+    },
+    {
+      "id": 41,
+      "sector": "sudeste",
+      "model": "041 Lote",
+      "godot_xyz": [
+        59.0,
+        -4.553506342032366,
+        74.0
+      ],
+      "blockout_floors": 7
+    },
+    {
+      "id": 42,
+      "sector": "sudeste",
+      "model": "042 Lote",
+      "godot_xyz": [
+        59.0,
+        -5,
+        92.0
+      ],
+      "blockout_floors": 8
+    },
+    {
+      "id": 43,
+      "sector": "sudeste",
+      "model": "043 Lote",
+      "godot_xyz": [
+        40.0,
+        -5,
+        109.0
+      ],
+      "blockout_floors": 13
+    },
+    {
+      "id": 44,
+      "sector": "entorno",
+      "model": "044 Lote",
+      "godot_xyz": [
+        -104.0,
+        5,
+        -114.0
+      ],
+      "blockout_floors": 6
+    },
+    {
+      "id": 45,
+      "sector": "entorno",
+      "model": "045 Lote",
+      "godot_xyz": [
+        -104.0,
+        5,
+        -95.0
+      ],
+      "blockout_floors": 11
+    },
+    {
+      "id": 46,
+      "sector": "entorno",
+      "model": "046 Lote",
+      "godot_xyz": [
+        -104.0,
+        4.665403119988336,
+        -76.0
+      ],
+      "blockout_floors": 5
+    },
+    {
+      "id": 47,
+      "sector": "entorno",
+      "model": "047 Lote",
+      "godot_xyz": [
+        -104.0,
+        3.1829758346697767,
+        -57.0
+      ],
+      "blockout_floors": 14
+    },
+    {
+      "id": 48,
+      "sector": "entorno",
+      "model": "048 Lote",
+      "godot_xyz": [
+        -104.0,
+        1.3551538125091123,
+        -38.0
+      ],
+      "blockout_floors": 12
+    },
+    {
+      "id": 49,
+      "sector": "entorno",
+      "model": "049 Lote",
+      "godot_xyz": [
+        -104.0,
+        0.11943705350634203,
+        -19.0
+      ],
+      "blockout_floors": 10
+    },
+    {
+      "id": 50,
+      "sector": "entorno",
+      "model": "050 Lote",
+      "godot_xyz": [
+        -104.0,
+        0,
+        0.0
+      ],
+      "blockout_floors": 5
+    },
+    {
+      "id": 51,
+      "sector": "entorno",
+      "model": "051 Lote",
+      "godot_xyz": [
+        -104.0,
+        -0.11943705350634203,
+        19.0
+      ],
+      "blockout_floors": 6
+    },
+    {
+      "id": 52,
+      "sector": "entorno",
+      "model": "052 Lote",
+      "godot_xyz": [
+        -104.0,
+        -1.3551538125091123,
+        38.0
+      ],
+      "blockout_floors": 5
+    },
+    {
+      "id": 53,
+      "sector": "entorno",
+      "model": "053 Lote",
+      "godot_xyz": [
+        -104.0,
+        -3.1829758346697767,
+        57.0
+      ],
+      "blockout_floors": 7
+    },
+    {
+      "id": 54,
+      "sector": "entorno",
+      "model": "054 Lote",
+      "godot_xyz": [
+        -104.0,
+        -4.665403119988336,
+        76.0
+      ],
+      "blockout_floors": 13
+    },
+    {
+      "id": 55,
+      "sector": "entorno",
+      "model": "055 Lote",
+      "godot_xyz": [
+        -104.0,
+        -5,
+        95.0
+      ],
+      "blockout_floors": 14
+    },
+    {
+      "id": 56,
+      "sector": "entorno",
+      "model": "056 Lote",
+      "godot_xyz": [
+        -104.0,
+        -5,
+        114.0
+      ],
+      "blockout_floors": 12
+    },
+    {
+      "id": 57,
+      "sector": "entorno",
+      "model": "057 Lote",
+      "godot_xyz": [
+        -133.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 20
+    },
+    {
+      "id": 58,
+      "sector": "entorno",
+      "model": "058 Lote",
+      "godot_xyz": [
+        -114.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 9
+    },
+    {
+      "id": 59,
+      "sector": "entorno",
+      "model": "059 Lote",
+      "godot_xyz": [
+        -95.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 7
+    },
+    {
+      "id": 60,
+      "sector": "entorno",
+      "model": "060 Lote",
+      "godot_xyz": [
+        -76.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 7
+    },
+    {
+      "id": 61,
+      "sector": "entorno",
+      "model": "061 Lote",
+      "godot_xyz": [
+        -57.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 13
+    },
+    {
+      "id": 62,
+      "sector": "entorno",
+      "model": "062 Lote",
+      "godot_xyz": [
+        -38.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 14
+    },
+    {
+      "id": 63,
+      "sector": "entorno",
+      "model": "063 Lote",
+      "godot_xyz": [
+        -19.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 13
+    },
+    {
+      "id": 64,
+      "sector": "entorno",
+      "model": "064 Torre do Vale",
+      "godot_xyz": [
+        0.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 10
+    },
+    {
+      "id": 65,
+      "sector": "entorno",
+      "model": "065 Lote",
+      "godot_xyz": [
+        19.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 19
+    },
+    {
+      "id": 66,
+      "sector": "entorno",
+      "model": "066 Lote",
+      "godot_xyz": [
+        38.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 17
+    },
+    {
+      "id": 67,
+      "sector": "entorno",
+      "model": "067 Lote",
+      "godot_xyz": [
+        57.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 17
+    },
+    {
+      "id": 68,
+      "sector": "entorno",
+      "model": "068 Lote",
+      "godot_xyz": [
+        76.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 13
+    },
+    {
+      "id": 69,
+      "sector": "entorno",
+      "model": "069 Lote",
+      "godot_xyz": [
+        95.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 18
+    },
+    {
+      "id": 70,
+      "sector": "entorno",
+      "model": "070 Lote",
+      "godot_xyz": [
+        114.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 17
+    },
+    {
+      "id": 71,
+      "sector": "entorno",
+      "model": "071 Lote",
+      "godot_xyz": [
+        133.0,
+        5,
+        -177.0
+      ],
+      "blockout_floors": 6
+    },
+    {
+      "id": 72,
+      "sector": "entorno",
+      "model": "072 Lote",
+      "godot_xyz": [
+        104.0,
+        5,
+        -114.0
+      ],
+      "blockout_floors": 13
+    },
+    {
+      "id": 73,
+      "sector": "entorno",
+      "model": "073 Lote",
+      "godot_xyz": [
+        104.0,
+        5,
+        -95.0
+      ],
+      "blockout_floors": 14
+    },
+    {
+      "id": 74,
+      "sector": "entorno",
+      "model": "074 Lote",
+      "godot_xyz": [
+        104.0,
+        4.665403119988336,
+        -76.0
+      ],
+      "blockout_floors": 13
+    },
+    {
+      "id": 75,
+      "sector": "entorno",
+      "model": "075 Lote",
+      "godot_xyz": [
+        104.0,
+        3.1829758346697767,
+        -57.0
+      ],
+      "blockout_floors": 11
+    },
+    {
+      "id": 76,
+      "sector": "entorno",
+      "model": "076 Lote",
+      "godot_xyz": [
+        104.0,
+        1.3551538125091123,
+        -38.0
+      ],
+      "blockout_floors": 10
+    },
+    {
+      "id": 77,
+      "sector": "entorno",
+      "model": "077 Lote",
+      "godot_xyz": [
+        104.0,
+        0.11943705350634203,
+        -19.0
+      ],
+      "blockout_floors": 7
+    },
+    {
+      "id": 78,
+      "sector": "entorno",
+      "model": "078 Lote",
+      "godot_xyz": [
+        104.0,
+        0,
+        0.0
+      ],
+      "blockout_floors": 7
+    },
+    {
+      "id": 79,
+      "sector": "entorno",
+      "model": "079 Lote",
+      "godot_xyz": [
+        104.0,
+        -0.11943705350634203,
+        19.0
+      ],
+      "blockout_floors": 14
+    },
+    {
+      "id": 80,
+      "sector": "entorno",
+      "model": "080 Lote",
+      "godot_xyz": [
+        104.0,
+        -1.3551538125091123,
+        38.0
+      ],
+      "blockout_floors": 11
+    },
+    {
+      "id": 81,
+      "sector": "entorno",
+      "model": "081 Lote",
+      "godot_xyz": [
+        104.0,
+        -3.1829758346697767,
+        57.0
+      ],
+      "blockout_floors": 5
+    },
+    {
+      "id": 82,
+      "sector": "entorno",
+      "model": "082 Lote",
+      "godot_xyz": [
+        104.0,
+        -4.665403119988336,
+        76.0
+      ],
+      "blockout_floors": 10
+    },
+    {
+      "id": 83,
+      "sector": "entorno",
+      "model": "083 Lote",
+      "godot_xyz": [
+        104.0,
+        -5,
+        95.0
+      ],
+      "blockout_floors": 6
+    },
+    {
+      "id": 84,
+      "sector": "entorno",
+      "model": "084 Lote",
+      "godot_xyz": [
+        104.0,
+        -5,
+        114.0
+      ],
+      "blockout_floors": 12
+    },
+    {
+      "id": 85,
+      "sector": "entorno",
+      "model": "085 Lote",
+      "godot_xyz": [
+        -133.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 17
+    },
+    {
+      "id": 86,
+      "sector": "entorno",
+      "model": "086 Lote",
+      "godot_xyz": [
+        -114.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 9
+    },
+    {
+      "id": 87,
+      "sector": "entorno",
+      "model": "087 Lote",
+      "godot_xyz": [
+        -95.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 11
+    },
+    {
+      "id": 88,
+      "sector": "entorno",
+      "model": "088 Lote",
+      "godot_xyz": [
+        -76.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 19
+    },
+    {
+      "id": 89,
+      "sector": "entorno",
+      "model": "089 Lote",
+      "godot_xyz": [
+        -57.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 14
+    },
+    {
+      "id": 90,
+      "sector": "entorno",
+      "model": "090 Lote",
+      "godot_xyz": [
+        -38.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 15
+    },
+    {
+      "id": 91,
+      "sector": "entorno",
+      "model": "091 Lote",
+      "godot_xyz": [
+        -19.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 14
+    },
+    {
+      "id": 92,
+      "sector": "entorno",
+      "model": "092 Lote",
+      "godot_xyz": [
+        0.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 10
+    },
+    {
+      "id": 93,
+      "sector": "entorno",
+      "model": "093 Lote",
+      "godot_xyz": [
+        19.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 12
+    },
+    {
+      "id": 94,
+      "sector": "entorno",
+      "model": "094 Lote",
+      "godot_xyz": [
+        38.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 11
+    },
+    {
+      "id": 95,
+      "sector": "entorno",
+      "model": "095 Lote",
+      "godot_xyz": [
+        57.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 17
+    },
+    {
+      "id": 96,
+      "sector": "entorno",
+      "model": "096 Lote",
+      "godot_xyz": [
+        76.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 15
+    },
+    {
+      "id": 97,
+      "sector": "entorno",
+      "model": "097 Lote",
+      "godot_xyz": [
+        95.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 8
+    },
+    {
+      "id": 98,
+      "sector": "entorno",
+      "model": "098 Lote",
+      "godot_xyz": [
+        114.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 8
+    },
+    {
+      "id": 99,
+      "sector": "entorno",
+      "model": "099 Lote",
+      "godot_xyz": [
+        133.0,
+        -5,
+        177.0
+      ],
+      "blockout_floors": 14
+    }
+  ]
+}

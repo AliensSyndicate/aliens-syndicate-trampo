@@ -10,6 +10,7 @@ func _ready() -> void:
 	if not Router.unlocked:
 		Router.go.call_deferred(get_tree(),"loading")
 		return
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	setup()
 	panel.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var row := HBoxContainer.new()
@@ -56,7 +57,9 @@ func layout() -> void:
 func action(key: String) -> void:
 	match key:
 		"back":
+			get_tree().paused = false
 			Router.go(get_tree(),"home")
+			return
 		"route":
 			tour.next()
 		"restart":
@@ -66,6 +69,7 @@ func action(key: String) -> void:
 			tour.aerial = not tour.aerial
 		"pause":
 			tour.paused = not tour.paused
+	get_tree().paused = tour.paused
 	fingers.clear()
 	tour.controls.clear()
 	tour.trigger = false

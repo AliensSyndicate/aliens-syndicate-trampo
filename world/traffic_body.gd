@@ -1,0 +1,305 @@
+extends RigidBody3D
+const Mesher = preload("mesher.gd")
+
+enum Kind { BIKE, CAR, VAN, TRUCK, CONE, BARRICADE, POLE, TREE, CART, SIGNAL }
+const SIZES := [Vector3(0.7,1.1,2),Vector3(1.8,1.45,4.1),Vector3(2,2.3,5.4),Vector3(2.4,3.1,8),Vector3(0.5,0.75,0.5),Vector3(2.4,1.1,0.55),
+	Vector3(0.3,6.4,0.3),Vector3(0.45,5.7,0.45),Vector3(1.9,2.4,1.1),Vector3(0.3,6.8,0.3)]
+const MASSES := [190.0,1100.0,2100.0,5400.0,6.0,24.0,160.0,220.0,150.0,260.0]
+# Kinds that swap to pre-cut sections when hit.
+const FRAGILE := [Kind.BARRICADE,Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL]
+# Beyond this distance props are drawn as billboards.
+const FAR := 75.0
+# Cards of these kinds keep their heading, since their arms point to the road.
+const FIXED := [Kind.BARRICADE,Kind.POLE,Kind.SIGNAL]
+const BLACK := Color("192337")
+const GLASS := Color("25425c")
+const ORANGE := Color("ff6614")
+const STEEL := Color("4b5566")
+static var library := {}
+static var rolling: PhysicsMaterial
+var kind: int
+var lane := -1
+var distance := 0.0
+var cruise := 10.0
+var committed := false
+var offset := 0.0
+var target_offset := 0.0
+var preferred_lane := 5.7
+var baseline := 0.0
+var yaw := 0.0
+var detour := 0.0
+var room := INF
+var target_speed := 10.0
+var motion := Vector3.ZERO
+var loose := false
+var fragments: Array[RigidBody3D] = []
+var unseen := 0.0
+var original: Transform3D
+var size: Vector3
+var next_slot := Transform3D.IDENTITY
+var detector := VisibleOnScreenNotifier3D.new()
+var model := MeshInstance3D.new()
+var key: Array
+var distant := false
+var parts: Array = []
+
+func setup(type: int,paint: Color) -> void:
+	kind = type
+	size = SIZES[kind]
+	mass = MASSES[kind]
+	freeze = true
+	freeze_mode = FREEZE_MODE_KINEMATIC
+	collision_layer = 2
+	collision_mask = 19
+	# Pausing already stops physics. The default would also pull every body out of
+	# the world and back, which breaks when both happen within one tick.
+	disable_mode = DISABLE_MODE_KEEP_ACTIVE
+	if not kind in FRAGILE:
+		body_entered.connect(chain)
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	add_child(collider)
+	detector.aabb = AABB(-size*0.5,size)
+	add_child(detector)
+	key = [kind,paint]
+	if not library.has(key):
+		library[key] = build(kind,paint)
+	parts = library[key].parts
+	model.mesh = library[key].whole
+	add_child(model)
+
+# Swap between the intact model and its distant card, which turns to the viewer.
+func stand_in(on: bool,viewer := Vector3.ZERO) -> void:
+	if on and not kind in FIXED:
+		var to := viewer-global_position
+		model.global_rotation = Vector3(0,atan2(to.x,to.z),0)
+	if on==distant:
+		return
+	if not on:
+		model.rotation = Vector3.ZERO
+	distant = on
+	var look: Dictionary = library[key]
+	model.mesh = look.card if on else look.whole
+	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+# One intact mesh, plus the same geometry cut into sections for breakable kinds.
+static func build(type: int,paint: Color) -> Dictionary:
+	var lift: Vector3 = Vector3.UP*SIZES[type].y/2
+	var whole := Mesher.new()
+	var cut := []
+	for section in sections(type,paint):
+		var bounds := AABB(section[0][0],Vector3.ZERO)
+		for piece in section:
+			var extent: Vector3 = piece[1]/2
+			bounds = bounds.merge(AABB(piece[0]-extent,piece[1]))
+		var part := Mesher.new()
+		var center := bounds.get_center()
+		for piece in section:
+			for target in [[whole,lift],[part,center]]:
+				if piece.size()>3:
+					target[0].drum(piece[0]-target[1],piece[1].y/2,piece[1].x,piece[2])
+				else:
+					target[0].box(piece[0]-target[1],piece[1],piece[2])
+		if type in FRAGILE:
+			cut.append({mesh=part.commit(),center=center-lift,size=bounds.size})
+	return {whole=whole.commit(),parts=cut,card=picture(type,paint) if type>Kind.TRUCK else null}
+
+# Distant stand-in: the front view of the very same boxes as coloured panels.
+# No texture or transparency, so thin posts never flicker away.
+static func picture(type: int,paint: Color) -> ArrayMesh:
+	var lift: Vector3 = Vector3.UP*SIZES[type].y/2
+	var tool := Mesher.new()
+	for section in sections(type,paint):
+		for piece in section:
+			# Keep the front-to-back order within a few centimetres.
+			var front: float = 0.1+(piece[0].z+piece[1].z/2)*0.05
+			tool.panel(Vector3(piece[0].x,piece[0].y,front)-lift,piece[1],piece[2])
+	return tool.commit()
+
+# Lists of [center above the ground, size, colour]; a fourth item marks a wheel.
+static func sections(type: int,paint: Color) -> Array:
+	var body: Vector3 = SIZES[type]
+	var w := body.x
+	var h := body.y
+	var l := body.z
+	var list := []
+	match type:
+		Kind.CONE:
+			list.append([Vector3(0,0.06,0),Vector3(w,0.12,l),BLACK])
+			for i in 4:
+				var r := 0.21-i*0.044
+				list.append([Vector3(0,0.19+0.16*i,0),Vector3(r*2,0.16,r*2),Color.WHITE if i==2 else ORANGE])
+			return [list]
+		Kind.BARRICADE:
+			list.append([Vector3(0,0.85,0),Vector3(w,0.45,0.16),ORANGE])
+			for i in 5:
+				list.append([Vector3(i*0.48-0.96,0.85,0),Vector3(0.21,0.45,0.18),Color.WHITE])
+			return [[[Vector3(-0.9,0.5,0),Vector3(0.13,1,0.48),BLACK]],[[Vector3(0.9,0.5,0),Vector3(0.13,1,0.48),BLACK]],list]
+		Kind.POLE:
+			return [
+				[[Vector3(0,0.3,0),Vector3(0.34,0.6,0.34),BLACK],[Vector3(0,1.75,0),Vector3(0.2,2.4,0.2),STEEL]],
+				[[Vector3(0,4.55,0),Vector3(0.16,3.2,0.16),STEEL]],
+				[[Vector3(-0.9,6.2,0),Vector3(1.9,0.12,0.12),STEEL],[Vector3(-1.95,6.17,0),Vector3(0.8,0.16,0.34),BLACK],[Vector3(-1.95,6.07,0),Vector3(0.62,0.06,0.26),Color("fff1c4")]]]
+		Kind.TREE:
+			return [
+				[[Vector3(0,1.5,0),Vector3(0.38,3,0.38),Color("705143")]],
+				[[Vector3(0,3.4,0),Vector3(3,2.8,3),Color("36845e")]],
+				[[Vector3(0,4.85,0),Vector3(2,1.7,2),Color("76ae59")]]]
+		Kind.CART:
+			for side in [-1,1]:
+				list.append([Vector3(side*0.55,0.3,0.42),Vector3(0.12,0.6,0.6),BLACK,true])
+			list.append([Vector3(0,0.72,0),Vector3(1.8,0.66,0.95),Color("d8433a")])
+			return [list,
+				[[Vector3(0,1.1,0),Vector3(1.9,0.1,1.1),Color("f3ead2")],[Vector3(-0.45,1.27,0),Vector3(0.6,0.24,0.6),Color("f2b632")],[Vector3(0.45,1.24,0.1),Vector3(0.5,0.18,0.5),Color("6fae4e")]],
+				[[Vector3(0,1.65,-0.35),Vector3(0.07,1.1,0.07),STEEL],[Vector3(0,2.25,-0.1),Vector3(2.1,0.12,1.7),Color("f7f0df")],[Vector3(0,2.34,-0.1),Vector3(1.1,0.1,0.9),Color("d8433a")]]]
+		Kind.SIGNAL:
+			return [
+				[[Vector3(0,3.4,0),Vector3(0.19,6.8,0.19),BLACK]],
+				[[Vector3(-2.3,6.7,0),Vector3(4.8,0.17,0.17),BLACK]],
+				[[Vector3(-4.4,5.68,0),Vector3(0.86,2.12,0.43),BLACK]]]
+		Kind.BIKE:
+			list.append([Vector3(0,0.61,0),Vector3(0.58,0.45,1.35),paint])
+			list.append([Vector3(0,0.9,0.22),Vector3(0.45,0.15,0.82),BLACK])
+			list.append([Vector3(0,1,-0.71),Vector3(w,0.11,0.14),BLACK])
+		_:
+			list.append([Vector3(0,0.62,0),Vector3(w,0.69,l),paint])
+			var cab := 2.35 if type==Kind.TRUCK else l*0.68
+			var z := (cab-l)/2 if type==Kind.TRUCK else 0.15
+			list.append([Vector3(0,(h+0.86)/2,z),Vector3(w*0.93,h-0.98,cab),GLASS])
+			list.append([Vector3(0,h-0.06,z),Vector3(w*0.95,0.12,cab),paint])
+			if type==Kind.TRUCK:
+				list.append([Vector3(0,2,1.25),Vector3(w,2.2,l-2.5),Color("d6dbe3")])
+			elif type==Kind.VAN:
+				list.append([Vector3(0,1.6,1.23),Vector3(w,1.4,2.93),paint])
+			for side in [-1,1]:
+				list.append([Vector3(side*w*0.35,0.77,l/2),Vector3(0.39,0.19,0.06),Color("fa3325")])
+				list.append([Vector3(side*w*0.35,0.77,-l/2),Vector3(0.39,0.19,0.06),Color("fff5c6")])
+	for end in [-1,1]:
+		for side in ([0] if type==Kind.BIKE else [-1,1]):
+			list.append([Vector3(side*(w/2-0.09),0.35,end*l*0.33),Vector3(0.24,0.7,0.7),BLACK,true])
+	return [list]
+
+# Contacts matter only after a hit; watching the whole fleet costs physics time.
+func watch(on: bool) -> void:
+	continuous_cd = on
+	max_contacts_reported = 3 if on else 0
+	contact_monitor = on
+	# Rolling bodies slide further than debris, so a push keeps its momentum.
+	if kind<=Kind.TRUCK:
+		if not rolling:
+			rolling = PhysicsMaterial.new()
+			rolling.friction = 0.45
+		physics_material_override = rolling if on else null
+
+func chain(other: Node) -> void:
+	if loose and other.has_method("strike") and not other.loose and linear_velocity.length()>4:
+		other.call_deferred("strike",linear_velocity*minf(1,mass/other.mass),position)
+
+static func flat(v: Vector3) -> Vector3:
+	return Vector3(v.x,0,v.z).normalized()
+
+# Lighter bodies answer more strongly than heavy ones.
+func strength() -> float:
+	return clampf(1350/(mass+400),0.22,1.6)
+
+func strike(incoming: Vector3,origin: Vector3) -> void:
+	if loose:
+		return
+	var relative := incoming-motion
+	var closing := relative.dot(flat(position-origin))
+	if closing<0.5:
+		return
+	loose = true
+	if kind in FRAGILE and get_parent().can_break():
+		break_apart(relative)
+		return
+	# Once hit, vehicles become solid obstacles for the driver.
+	if lane >= 0:
+		collision_layer = 16
+	elif kind in FRAGILE:
+		collision_layer = 8
+		collision_mask = 1
+	watch(not kind in FRAGILE)
+	freeze = false
+	sleeping = false
+	var direction := relative.normalized()
+	var lateral := direction.cross(Vector3.UP)
+	var side := clampf((position-origin).dot(lateral),-1,1)
+	if absf(side)<0.18 and closing>8:
+		side = 0.38 if position.x>=0 else -0.38
+	var impulse := minf(26,closing*strength())
+	var lift := clampf((closing-7)*0.42*strength(),0,10)
+	linear_velocity = motion + direction*impulse + lateral*side*impulse*0.45 + Vector3.UP*lift
+	angular_velocity = lateral*lift*0.6 + Vector3.UP*side*impulse*0.45 + direction*side*lift
+
+# Push a body that was already hit. Returns the speed the driver gives up.
+func shove(incoming: Vector3,origin: Vector3) -> Vector3:
+	var away := flat(position-origin)
+	var closing := (incoming-linear_velocity).dot(away)
+	if closing<0.1:
+		return Vector3.ZERO
+	sleeping = false
+	var side := clampf((position-origin).dot(away.cross(Vector3.UP)),-1,1)
+	linear_velocity += away*closing*minf(1,strength()) + Vector3.UP*clampf((closing-7)*0.3*strength(),0,5)
+	angular_velocity += Vector3.UP*side*closing*0.1
+	return away*closing*resistance()
+
+func resistance() -> float:
+	return clampf(mass/10000,0.005,0.48)
+
+# Swap the intact model for its pre-cut sections at the same transform.
+func break_apart(impact: Vector3) -> void:
+	collision_layer = 0
+	collision_mask = 0
+	model.hide()
+	var direction := flat(impact)
+	var lateral := direction.cross(Vector3.UP)
+	var speed := minf(impact.length(),14)
+	for i in parts.size():
+		var part: Dictionary = parts[i]
+		var piece := RigidBody3D.new()
+		piece.mass = maxf(4,mass/parts.size())
+		piece.collision_layer = 8
+		piece.collision_mask = 1
+		piece.continuous_cd = true
+		piece.angular_damp = 0.6
+		piece.disable_mode = DISABLE_MODE_KEEP_ACTIVE
+		get_parent().add_child(piece)
+		piece.global_transform = global_transform*Transform3D(Basis.IDENTITY,part.center)
+		var collider := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = part.size
+		collider.shape = shape
+		piece.add_child(collider)
+		var visual := MeshInstance3D.new()
+		visual.mesh = part.mesh
+		piece.add_child(visual)
+		# The base is swept aside and the top lags behind and topples. A canopy is
+		# as wide as the car, so it is tossed up and over the chase camera.
+		var level := clampf(part.center.y/size.y+0.5,0,1)
+		var forward := lerpf(0.75,0.3,level)
+		var rise := lerpf(minf(speed*0.2,3),1,level)
+		var spread: float = [-1.0,1.0,-0.6][i%3]*(2.5+speed*0.2)
+		if kind==Kind.TREE and i>0:
+			forward = 0.1
+			rise = 10
+			spread *= 0.2
+		piece.linear_velocity = direction*speed*forward + Vector3.UP*rise + lateral*spread
+		piece.angular_velocity = lateral*lerpf(3,0.9,level) + Vector3.UP*spread*0.4
+		fragments.append(piece)
+
+func repair() -> void:
+	for piece in fragments:
+		piece.queue_free()
+	fragments.clear()
+	model.show()
+	watch(false)
+	collision_layer = 2
+	collision_mask = 19
+	freeze = true
+	loose = false
+	unseen = 0
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO

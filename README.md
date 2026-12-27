@@ -60,3 +60,23 @@ Rode `tools/godot --headless -s tests/map.gd` para verificar apoio lateral e esp
 Ao entrar na pista, o hatch acelera gradualmente até o limite. Segure Freio à esquerda para desacelerar ou parar. Mantenha Freio por 0,5 s após parar para dar ré até 25,2 km/h. Solte para parar a ré e retomar a aceleração. As setas à direita controlam a direção. Freio com uma seta acima de 8 m/s inicia a derrapagem. Nitro eleva o limite de 24 para 31,2 m/s por 5 segundos e recarrega nos 30 seguintes. Reiniciar reposiciona o carro. No teclado use ←, →, ↓, espaço, P e R. A rampa amarela fica na reta externa em z positivo, no sentido de x crescente, fora das rotas automáticas.
 
 Protótipo em CharacterBody3D com três esferas, aderência lateral variável e câmera de perseguição. O modelo visual é provisório. Execute `tools/godot --headless --fixed-fps 60 -s tests/drive.gd` para validar velocidade, freio, nitro, derrapagem, salto, aterrissagem e saída da barreira.
+
+## Fase 2 · trânsito, colisões e objetos quebráveis
+
+Jogar ativa 40 veículos (motos, carros, vans e caminhões) em quatro rotas, com semáforos no cruzamento central, filas e troca de faixa. O passeio Rota oculta o trânsito para inspecionar a geometria. Os veículos são volumes de teste sem ocupantes.
+
+- **Trânsito** (world/flow.gd): cada veículo decide a cada 6 passos de física e se move em todos. Freia para o jogador, para destroços e para veículos de outras rotas, contorna obstáculo parado na avenida central e só entra no cruzamento se houver espaço para sair. Fora da avenida central não há desvio, e a fila espera.
+- **Colisões** (world/traffic_body.gd): o primeiro contato tira o veículo da faixa e o entrega à física. A partir daí ele é empurrado conforme a massa e nunca age como parede. A 24 m/s, no teste, moto e carro quase não freiam o hatch, a van tira cerca de um quarto da velocidade e o caminhão a derruba para perto de 5 m/s.
+- **Objetos** (world/layout.gd): cones, cavaletes, postes, árvores, carrinhos e semáforos são dados com tipo, x, z e giro. Cones se deslocam. Os demais trocam o modelo intacto por três partes prontas. Acima de 45 partes ou de 4 quebras no mesmo passo, tombam inteiros. Além de 75 m, cada objeto vira um painel plano feito das mesmas caixas.
+- **Retorno:** veículos após 5 s e objetos após 30 s fora da visão, sempre a mais de 40 m do jogador e com o lugar livre. Reiniciar recompõe tudo.
+- **Camadas:** 1 cenário, 2 trânsito e objetos intactos, 4 jogador, 8 partes quebradas, 16 veículos batidos.
+
+### Contato entre mapa e trânsito
+
+O trânsito lê as rotas e alturas de world/circuit.gd. Também supõe o cruzamento central na origem, a avenida em x = 0, as ruas externas em x = ±80 e as zonas de conversão de world/flow.gd (preferred, merge_distance e crossing_speed). Ao mudar rotas, larguras ou cruzamentos, ajuste flow.gd, signals.gd e layout.gd e rode os testes flow e chaos.
+
+### Testes e medição
+
+`tests/run.sh` roda todas as suítes ao mesmo tempo, com limite de 75 s cada. Passe nomes para rodar só algumas, como `tests/run.sh chaos flow`, e use `VERBOSE=1` para ver cada verificação.
+
+Builds debug imprimem uma linha `[perf]` a cada 5 s (`adb logcat -s godot:V`). No Galaxy S10 o percurso de teste ficou entre 35 e 44 FPS. A taxa não subiu ao remover cidade, céu ou interface, nem ao reduzir a resolução. O modo auto_fps do Android travava o jogo em 30 e chegava a 20, por isso project.godot usa swappy_mode=0. Cada combinação nova de opções de material é outro shader e aumenta o tempo de entrada no jogo, hoje de cerca de 3,5 s no S10.

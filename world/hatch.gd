@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const Mesher = preload("mesher.gd")
 
 @export var top_speed := 24.0
 @export var acceleration := 8.0
@@ -32,43 +33,36 @@ func _ready() -> void:
 	add_child(model)
 	var paint := Color("ffb600")
 	var glass := Color("17263b")
-	part(Vector3(0,0.66,0),Vector3(1.85,0.73,4.1),paint)
-	part(Vector3(0,1.2,0.25),Vector3(1.65,0.55,2.45),glass)
-	part(Vector3(0,1.51,0.25),Vector3(1.69,0.1,2.45),paint)
-	part(Vector3(0,1.47,1.54),Vector3(1.72,0.08,0.28),glass)
-	part(Vector3(0,0.38,2.04),Vector3(1.76,0.19,0.12),glass)
-	part(Vector3(0,0.68,2.06),Vector3(0.57,0.21,0.04),Color.WHITE)
+	var body := Mesher.new()
+	body.box(Vector3(0,0.66,0),Vector3(1.85,0.73,4.1),paint)
+	body.box(Vector3(0,1.2,0.25),Vector3(1.65,0.55,2.45),glass)
+	body.box(Vector3(0,1.51,0.25),Vector3(1.69,0.1,2.45),paint)
+	body.box(Vector3(0,1.47,1.54),Vector3(1.72,0.08,0.28),glass)
+	body.box(Vector3(0,0.38,2.04),Vector3(1.76,0.19,0.12),glass)
+	body.box(Vector3(0,0.68,2.06),Vector3(0.57,0.21,0.04),Color.WHITE)
+	brake_material.emission_enabled = true
+	var tire := Mesher.new()
+	tire.drum(Vector3.ZERO,0.36,0.24,Color("171a24"),16)
+	var wheel_mesh := tire.commit()
+	var flame := Mesher.new()
+	flame.box(Vector3.ZERO,Vector3(0.26,0.1,0.45),Color.CYAN)
+	var flame_mesh := flame.commit()
 	for side in [-1,1]:
-		part(Vector3(side*0.8,1.2,1.43),Vector3(0.12,0.53,0.12),paint)
-		part(Vector3(side*0.82,1.2,0),Vector3(0.1,0.53,0.12),glass)
-		part(Vector3(side*0.98,1.05,-0.83),Vector3(0.25,0.15,0.2),paint)
-		var lamp := part(Vector3(side*0.67,0.84,2.06),Vector3(0.46,0.19,0.06),Color.RED)
-		lamp.material_override = brake_material
-		lights.append(part(Vector3(side*0.52,0.28,2.1),Vector3(0.26,0.1,0.45),Color.CYAN))
+		body.box(Vector3(side*0.8,1.2,1.43),Vector3(0.12,0.53,0.12),paint)
+		body.box(Vector3(side*0.82,1.2,0),Vector3(0.1,0.53,0.12),glass)
+		body.box(Vector3(side*0.98,1.05,-0.83),Vector3(0.25,0.15,0.2),paint)
+		var lamp := BoxMesh.new()
+		lamp.size = Vector3(0.46,0.19,0.06)
+		lamp.material = brake_material
+		part(lamp,Vector3(side*0.67,0.84,2.06))
+		lights.append(part(flame_mesh,Vector3(side*0.52,0.28,2.1)))
 		for z in [-1.32,1.32]:
-			var wheel := MeshInstance3D.new()
-			var cylinder := CylinderMesh.new()
-			cylinder.top_radius = 0.36
-			cylinder.bottom_radius = 0.36
-			cylinder.height = 0.24
-			cylinder.radial_segments = 16
-			var rubber := StandardMaterial3D.new()
-			rubber.albedo_color = Color("171a24")
-			cylinder.material = rubber
-			wheel.mesh = cylinder
-			wheel.position = Vector3(side*0.86,0.36,z)
-			wheel.rotation.z = PI/2
-			model.add_child(wheel)
-			wheels.append(wheel)
+			wheels.append(part(wheel_mesh,Vector3(side*0.86,0.36,z)))
+	part(body.commit(),Vector3.ZERO)
 	effects(false)
 
-func part(pos: Vector3,dimensions: Vector3,tint: Color) -> MeshInstance3D:
+func part(mesh: Mesh,pos: Vector3) -> MeshInstance3D:
 	var visual := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	mesh.material = mat
 	visual.mesh = mesh
 	visual.position = pos
 	model.add_child(visual)
@@ -76,8 +70,7 @@ func part(pos: Vector3,dimensions: Vector3,tint: Color) -> MeshInstance3D:
 
 func effects(brake: bool) -> void:
 	brake_material.albedo_color = Color.WHITE if reversing else (Color("ff2626") if brake else Color("991622"))
-	brake_material.emission_enabled = brake
-	brake_material.emission = Color.WHITE if reversing else Color("ff2020")
+	brake_material.emission = (Color.WHITE if reversing else Color("ff2020")) if brake else Color.BLACK
 	for light in lights:
 		light.visible = boost>0
 
@@ -92,6 +85,21 @@ func reset() -> void:
 	reversing = false
 	brake_hold = 0
 	effects(false)
+
+# Touching a loose wreck must not act as a wall. How much speed it costs is
+# settled by its mass in traffic_body.shove().
+func pushing() -> bool:
+	var wreck := false
+	for i in get_slide_collision_count():
+		var contact := get_slide_collision(i)
+		# One report can hold the ground and a wreck at the same time.
+		for j in contact.get_collision_count():
+			if contact.get_normal(j).y>0.7:
+				continue
+			if not contact.get_collider(j) is RigidBody3D:
+				return false
+			wreck = true
+	return wreck
 
 func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 	if boost>0:
@@ -140,7 +148,11 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 			velocity.y = maxf(0,-planar.dot(normal)/normal.y)
 	else:
 		velocity.y -= 21.0*dt
+	var before := velocity
 	move_and_slide()
+	if pushing():
+		velocity.x = before.x
+		velocity.z = before.z
 	speed = Vector2(velocity.x,velocity.z).length()
 	var slope := get_floor_normal() if is_on_floor() else Vector3.UP
 	var pitch := atan2(slope.dot(basis.z),slope.y)
