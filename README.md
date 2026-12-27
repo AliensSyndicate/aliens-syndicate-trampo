@@ -1,6 +1,6 @@
 # TRAMPO · Start
 
-Godot 4.8 stable, GDScript, Mobile, landscape 1280×720 com expansão e margens da área segura. Escopo da seção 25 do GDD 2.1. Game é um piso de teste com faixas, câmera e luz. Não há direção nesta fase.
+Godot 4.8 stable, GDScript, Mobile, landscape 1280×720 com expansão e margens da área segura. Escopo da seção 25 do GDD 2.1. Game agora inclui o trecho experimental e o hatch da fase 1.
 
 ## Rodar no Mac
 
@@ -46,3 +46,17 @@ Instale templates 4.8 stable correspondentes. Em Projeto → Exportar crie prese
 - Android arm64-v8a com SDK e JDK configurados, permissão INTERNET, APK de teste e AAB assinado para loja. Confira libgdsqlite no pacote.
 - iOS arm64 com Xcode, Team e provisioning válidos. Exporte o projeto Xcode, confira os XCFrameworks gdsqlite e godot-cpp e assine no Xcode.
 - Em cada aparelho confira landscape, recortes, toque, idiomas, abertura SQLite, persistência após matar o processo, bloqueio offline mesmo após sucesso, retry, hash inválido e troca de temporada. Confirme que não aparece a marca de teste. Os binários arm64 foram identificados no pacote da extensão. APK debug instalado no Galaxy S10. SQLite, Home, Jogar e Voltar verificados. Firebase, release e iOS permanecem sem validação.
+
+## Fase 0 · trecho urbano experimental
+
+Toque em Rota para ativar o passeio automático a 16 m/s. Rota alterna entre dois circuitos longitudinais e dois transversais. Aérea permite ver o conjunto e Pausar congela o percurso. Toque em Dirigir para voltar ao modo manual.
+
+A malha provisória mede 176 × 296 m entre barreiras, com três eixos longitudinais, quatro quadras centrais, vias de 16 m, curvas de raio 40 m nas extremidades e 10 m de desnível total. O desenho é esquemático, sem correspondência geográfica definitiva. A altura vem de world/circuit.gd e a colisão usa a própria geometria de world/blockout.gd. O carro de world/tour.gd é uma referência de escala sobre uma curva.
+
+Rode `tools/godot --headless -s tests/map.gd` para verificar apoio lateral e espaço livre de um volume de 2 × 1,5 × 4,2 m a cada 0,5 m nos quatro percursos. Isso não certifica a dirigibilidade física nem o comportamento fora das rotas.
+
+## Fase 1 · direção arcade
+
+Ao entrar na pista, o hatch acelera gradualmente até o limite. Segure Freio à esquerda para desacelerar ou parar. Mantenha Freio por 0,5 s após parar para dar ré até 25,2 km/h. Solte para parar a ré e retomar a aceleração. As setas à direita controlam a direção. Freio com uma seta acima de 8 m/s inicia a derrapagem. Nitro eleva o limite de 24 para 31,2 m/s por 5 segundos e recarrega nos 30 seguintes. Reiniciar reposiciona o carro. No teclado use ←, →, ↓, espaço, P e R. A rampa amarela fica na reta externa em z positivo, no sentido de x crescente, fora das rotas automáticas.
+
+Protótipo em CharacterBody3D com três esferas, aderência lateral variável e câmera de perseguição. O modelo visual é provisório. Execute `tools/godot --headless --fixed-fps 60 -s tests/drive.gd` para validar velocidade, freio, nitro, derrapagem, salto, aterrissagem e saída da barreira.

@@ -15,7 +15,21 @@
     "play": "Play",
     "back": "Back",
     "test": "3D test track",
-    "demo": "LOCAL TEST"
+    "demo": "LOCAL TEST",
+    "route": "Route",
+    "view": "Aerial",
+    "street": "Street",
+    "pause": "Pause",
+    "resume": "Resume",
+    "brake": "Brake",
+    "restart": "Reset",
+    "manual": "Drive",
+    "left": "◀",
+    "right": "▶",
+    "nitro": "Nitro",
+    "seconds": "%d s",
+    "speed": "%d km/h",
+    "reverse": "Reverse"
   },
   "pt-BR": {
     "brand": "TRAMPO",
@@ -33,7 +47,21 @@
     "play": "Jogar",
     "back": "Voltar",
     "test": "Pista de teste 3D",
-    "demo": "TESTE LOCAL"
+    "demo": "TESTE LOCAL",
+    "route": "Rota",
+    "view": "Aérea",
+    "street": "Rua",
+    "pause": "Pausar",
+    "resume": "Continuar",
+    "brake": "Freio",
+    "restart": "Reiniciar",
+    "manual": "Dirigir",
+    "left": "◀",
+    "right": "▶",
+    "nitro": "Nitro",
+    "seconds": "%d s",
+    "speed": "%d km/h",
+    "reverse": "Ré"
   },
   "es": {
     "brand": "TRAMPO",
@@ -51,6 +79,20 @@
     "play": "Jugar",
     "back": "Volver",
     "test": "Pista de prueba 3D",
-    "demo": "PRUEBA LOCAL"
+    "demo": "PRUEBA LOCAL",
+    "route": "Ruta",
+    "view": "Aérea",
+    "street": "Calle",
+    "pause": "Pausa",
+    "resume": "Continuar",
+    "brake": "Freno",
+    "restart": "Reiniciar",
+    "manual": "Conducir",
+    "left": "◀",
+    "right": "▶",
+    "nitro": "Nitro",
+    "seconds": "%d s",
+    "speed": "%d km/h",
+    "reverse": "Reversa"
   }
 }
