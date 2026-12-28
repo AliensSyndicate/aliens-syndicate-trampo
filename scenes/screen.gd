@@ -1,11 +1,15 @@
 extends Control
 const Router = preload("../services/scene_router.gd")
 const Env = preload("../services/environment.gd")
+const Sound = preload("../audio/sound.gd")
 const GOLD := Color("ffcc36")
 var lang := preload("../services/localization_service.gd").new()
 var panel := VBoxContainer.new()
+# Part of the screen free of cutouts.
+var safe := Rect2()
 
 func setup() -> void:
+	Sound.wake(get_tree())
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(panel)
 	panel.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -14,7 +18,7 @@ func setup() -> void:
 	layout()
 
 func layout() -> void:
-	var safe := Rect2(Vector2.ZERO, size)
+	safe = Rect2(Vector2.ZERO, size)
 	if OS.has_feature("mobile"):
 		var area := DisplayServer.get_display_safe_area()
 		var scale_factor := size / Vector2(DisplayServer.window_get_size())
@@ -45,9 +49,14 @@ func button(key: String, action: Callable) -> Button:
 			style.draw_center = false
 		b.add_theme_stylebox_override(state,style)
 		b.add_theme_color_override("font_color" if state == "normal" else "font_"+state+"_color",Color("111529"))
+	b.pressed.connect(func(): Sound.wake(get_tree()).play(tone(key)))
 	b.pressed.connect(action)
 	panel.add_child(b)
 	return b
+
+# Which sound a button makes.
+func tone(key: String) -> String:
+	return {"play":"interface/confirma","back":"interface/volta","route":"interface/alterna","view":"interface/alterna","pause":""}.get(key,"interface/toque")
 
 func brand() -> void:
 	if Env.development():

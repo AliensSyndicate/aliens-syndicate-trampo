@@ -18,15 +18,28 @@ const STEEL := Color("4b5566")
 static var library := {}
 static var rolling: PhysicsMaterial
 var kind: int
+# Vehicles: the lane of the street, counted from the left. Objects: -1.
 var lane := -1
+# The street, the way through a junction when it is in one, the next one it will
+# take and the last one that its tail may still be in. See streets.gd.
+var way: RefCounted
+var turn: RefCounted
+var plan: RefCounted
+var pass_through: RefCounted
 var distance := 0.0
 var cruise := 10.0
+# Has leave to go through the next junction.
 var committed := false
+# Seconds waiting at a junction, and without moving at all.
+var waited := 0.0
+var still := 0.0
+# Metres to the right of the middle of the lane, and where it is heading.
 var offset := 0.0
 var target_offset := 0.0
-var preferred_lane := 5.7
-var baseline := 0.0
 var yaw := 0.0
+var tilt := Vector2.INF
+# Objects: where they stand, one of the places of streets.gd.
+var spot: RefCounted
 var detour := 0.0
 var room := INF
 var target_speed := 10.0
@@ -34,6 +47,12 @@ var motion := Vector3.ZERO
 var loose := false
 var fragments: Array[RigidBody3D] = []
 var unseen := 0.0
+# Where a loose vehicle was one step ago.
+var sane := Transform3D.IDENTITY
+var spots: Array[Transform3D] = []
+# Where each piece was a second ago.
+var anchors: Array[Vector3] = []
+var settling := 0.0
 var original: Transform3D
 var size: Vector3
 var next_slot := Transform3D.IDENTITY
@@ -50,7 +69,7 @@ func setup(type: int,paint: Color) -> void:
 	freeze = true
 	freeze_mode = FREEZE_MODE_KINEMATIC
 	collision_layer = 2
-	collision_mask = 19
+	collision_mask = 51
 	# Pausing already stops physics. The default would also pull every body out of
 	# the world and back, which breaks when both happen within one tick.
 	disable_mode = DISABLE_MODE_KEEP_ACTIVE
@@ -205,13 +224,18 @@ func strength() -> float:
 	return clampf(1350/(mass+400),0.22,1.6)
 
 func strike(incoming: Vector3,origin: Vector3) -> void:
-	if loose:
+	# A blow may arrive one step late, when it is no longer on the street.
+	if loose or not visible:
 		return
 	var relative := incoming-motion
 	var closing := relative.dot(flat(position-origin))
 	if closing<0.5:
 		return
 	loose = true
+	# The crowd must know in this very tick what has just been set loose.
+	get_parent().broken.append(self)
+	get_parent().struck.emit(self,relative,origin)
+	sane = transform
 	if kind in FRAGILE and get_parent().can_break():
 		break_apart(relative)
 		return
@@ -220,7 +244,7 @@ func strike(incoming: Vector3,origin: Vector3) -> void:
 		collision_layer = 16
 	elif kind in FRAGILE:
 		collision_layer = 8
-		collision_mask = 1
+		collision_mask = 33
 	watch(not kind in FRAGILE)
 	freeze = false
 	sleeping = false
@@ -262,7 +286,7 @@ func break_apart(impact: Vector3) -> void:
 		var piece := RigidBody3D.new()
 		piece.mass = maxf(4,mass/parts.size())
 		piece.collision_layer = 8
-		piece.collision_mask = 1
+		piece.collision_mask = 33
 		piece.continuous_cd = true
 		piece.angular_damp = 0.6
 		piece.disable_mode = DISABLE_MODE_KEEP_ACTIVE
@@ -289,15 +313,33 @@ func break_apart(impact: Vector3) -> void:
 		piece.linear_velocity = direction*speed*forward + Vector3.UP*rise + lateral*spread
 		piece.angular_velocity = lateral*lerpf(3,0.9,level) + Vector3.UP*spread*0.4
 		fragments.append(piece)
+		spots.append(piece.transform)
+		anchors.append(piece.position)
+	get_parent().broke.emit(self)
+
+# Caught between two walls a piece trembles for ever and goes nowhere: let it rest.
+func calm(dt: float) -> void:
+	settling += dt
+	if settling<1:
+		return
+	settling = 0
+	for i in fragments.size():
+		var piece := fragments[i]
+		if not piece.sleeping and piece.linear_velocity.length()<1 and piece.position.distance_to(anchors[i])<0.06:
+			piece.sleeping = true
+		anchors[i] = piece.position
 
 func repair() -> void:
 	for piece in fragments:
 		piece.queue_free()
 	fragments.clear()
+	spots.clear()
+	anchors.clear()
+	settling = 0
 	model.show()
 	watch(false)
 	collision_layer = 2
-	collision_mask = 19
+	collision_mask = 51
 	freeze = true
 	loose = false
 	unseen = 0

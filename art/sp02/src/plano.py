@@ -93,6 +93,7 @@ def valley(i,j):return i in (6,7) and 11<=j<=14
 def alley(i,j):
     if (i,j) in LOTS or valley(i,j) or j in [8,9]:return 0
     a=Random(i*91+j*423).random()
+    if a>.82 and i not in (4,5,6,7):return 3 if (i+j)%2 else 4
     if a>.47 and i not in (4,5,6,7):return 1
     return 2 if a<.34 and j not in (1,2,3,10,15) else 0
 def network():
@@ -115,4 +116,7 @@ def network():
             k=alley(i,j)
             if k==1:push((i+.5,j),(i+.5,j+1),'Travessa %02d-%02d'%(i,j),7,lambda t:level(j+t))
             if k==2:push((i,j+.5),(i+1,j+.5),'Viela %02d-%02d'%(i,j),7,lambda t:level(j+.5))
+            if k in (3,4):
+                flip=k==4
+                push((i+int(flip),j),(i+1-int(flip),j+1),'Passagem %02d-%02d'%(i,j),9,lambda t:level(j+t))
     return segments

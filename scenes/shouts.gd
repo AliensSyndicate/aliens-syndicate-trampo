@@ -1,0 +1,112 @@
+extends Control
+# Balloons with what people shout at the driver. Few at a time, short, never
+# the same line twice in a row, and nothing is ever earned from them. Whoever is
+# left behind keeps the balloon at the edge of the screen, on their side.
+const Agent = preload("../world/crowd/agent.gd")
+const LIMIT := 2
+const PAUSE := 1.1
+const LIFE := 2.6
+const EARSHOT := 28.0
+var lang: RefCounted
+var tour: Node3D
+var bags := {}
+var last := ""
+var rest := 0.0
+# Shouted during the physics step, shown in the next frame.
+var waiting: Array = []
+var balloons: Array[Label] = []
+
+func setup(language: RefCounted,scene: Node3D) -> void:
+	lang = language
+	tour = scene
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	for i in LIMIT:
+		var label := Label.new()
+		label.add_theme_font_size_override("font_size",25)
+		label.add_theme_color_override("font_color",Color("111529"))
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("fffdf4")
+		style.border_color = Color("111529")
+		style.set_border_width_all(3)
+		style.set_corner_radius_all(16)
+		style.corner_radius_bottom_left = 2
+		style.content_margin_left = 16
+		style.content_margin_right = 16
+		style.content_margin_top = 5
+		style.content_margin_bottom = 7
+		label.add_theme_stylebox_override("normal",style)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.modulate.a = 0
+		label.set_meta("left",0.0)
+		add_child(label)
+		balloons.append(label)
+	tour.crowd.shouted.connect(shout)
+
+# Every line of a group comes up once before any of them repeats.
+func line(group: String) -> String:
+	var bag: Array = bags.get(group,[])
+	if bag.is_empty():
+		bag = lang.lines("shouts_"+group).duplicate()
+		bag.shuffle()
+		if bag.size()>1 and bag[-1]==last:
+			bag.push_front(bag.pop_back())
+		bags[group] = bag
+	last = bag.pop_back()
+	return last
+
+func shout(agent: Agent,group: String) -> void:
+	if waiting.is_empty() and rest<=0 and tour.manual and not tour.aerial:
+		waiting = [agent,group]
+
+func clear() -> void:
+	rest = 0
+	waiting = []
+	for label in balloons:
+		label.set_meta("left",0.0)
+		label.modulate.a = 0
+
+func begin() -> void:
+	var agent: Agent = waiting[0]
+	var car: Vector3 = tour.car.position
+	if Vector2(car.x,car.z).distance_to(agent.place)<EARSHOT:
+		for label in balloons:
+			if label.get_meta("left")<=0:
+				rest = PAUSE
+				label.text = line(waiting[1])
+				label.set_meta("agent",agent)
+				label.set_meta("left",LIFE)
+				label.set_meta("new",true)
+				break
+	waiting = []
+
+func follow(label: Label,dt: float) -> void:
+	var agent: Agent = label.get_meta("agent")
+	var cam := get_viewport().get_camera_3d()
+	var spot := agent.drawn()
+	var top := Vector3(spot.x,tour.crowd.walks.height(spot)+agent.lift+agent.height+0.12,spot.y)
+	var local := cam.global_transform.affine_inverse()*top
+	var extent := label.get_minimum_size()
+	var at := Vector2(size.x if local.x>0 else 0.0,size.y*0.44)
+	if local.z<-1.5:
+		at = cam.unproject_position(top)-Vector2(14,extent.y)
+	at = at.clamp(Vector2(24,92),size-extent-Vector2(24,size.y*0.34))
+	# Two at the same place: one above the other.
+	var other := balloons[1-balloons.find(label)]
+	if other.get_meta("left")>label.get_meta("left") and Rect2(other.position,other.size).grow(6).intersects(Rect2(at,extent)):
+		at.y = other.position.y-extent.y-10
+	label.position = at if label.get_meta("new") else label.position.lerp(at,1-exp(-14*dt))
+	label.set_meta("new",false)
+
+func _process(dt: float) -> void:
+	rest = maxf(0,rest-dt)
+	if not waiting.is_empty():
+		begin()
+	for label in balloons:
+		var left: float = label.get_meta("left")
+		if left>0:
+			follow(label,dt)
+			left -= dt
+			label.set_meta("left",left)
+			label.modulate.a = clampf(minf(left*4,(LIFE-left)*10),0,1)

@@ -1,0 +1,156 @@
+extends RefCounted
+# One person or animal. Positions are Vector2(x,z) on the ground plus a lift.
+enum Kind { PERSON, SEAT, DOG, CAT, BIRD }
+enum Mode { WALK, STAND, GO, WAIT, CROSS, DODGE, SHOCK, PLAINT, RUN, FLY, LAND, PAUSE, AWAY }
+var id := 0
+var type := 0
+var look := 0
+# Outfit plus body height, as the shaders want it.
+var tag := 0.0
+var name: String
+var kind := Kind.PERSON
+var clips: Dictionary
+var height := 1.7
+var radius := 0.3
+# How they move: metres per second, seconds of warning they need, boldness.
+var pace := 1.2
+var haste := 3.0
+var warning := 1.2
+var mode := Mode.STAND
+var place := Vector2.ZERO
+var lift := 0.0
+var yaw := 0.0
+var speed := 0.0
+# Route around the block.
+var loop := 0
+var along := 0.0
+var way := 1
+var lane := 0.0
+var want_lane := 0.0
+var home := Vector2.ZERO
+var home_yaw := 0.0
+var home_clip := "idle"
+# Has a place of its own, in a scene, instead of strolling around the block.
+var fixed := false
+# Where the street is, for birds to circle over.
+var perch := Vector2.ZERO
+# Movement in progress.
+var from := Vector2.ZERO
+var goal := Vector2.ZERO
+var after := Mode.WALK
+var clock := 0.0
+var span := 1.0
+# The crossing being used and the place taken while waiting there, or -1.
+var crossing: RefCounted
+var corner := -1
+# Last tick in which it was on a crossing.
+var crossed := -999
+var calm := 0.0
+var patience := 0.0
+# Ticks until which it is simulated in full, owes a complaint, has a shield.
+var awake := 0
+var listed := false
+# Last tick in which it was simulated.
+var done := 0
+var grudge := 0
+var planned := -99
+var shielded := -1
+var last := Vector2.ZERO
+var cornered := false
+var road := false
+# Last step in which it was on the roadway.
+var walked := -9
+# Counts its own simulated steps, to spread the occasional checks.
+var beat := 0
+# Where it was before a long step, for the drawing to glide between the two.
+var prior := Vector2.ZERO
+var prior_lift := 0.0
+var prior_yaw := 0.0
+var prior_frame := 0.0
+var stamp := -1.0
+var gap := 0.0
+var seen := false
+var owner: RefCounted
+var wander := 0.0
+# Animation.
+var clip := "idle"
+var first := 0
+var frames := 1
+var rate := 24.0
+var looped := true
+var stride := 0.0
+var frame := 0.0
+var rhythm := 1.0
+var began := 0.0
+var old_frame := 0
+
+# Shared clock of the crowd, in seconds.
+static var now := 0.0
+
+func play(title: String,tempo := 1.0) -> void:
+	if clip==title and looped:
+		rhythm = tempo
+		return
+	old_frame = pose()
+	start(title)
+	rhythm = tempo
+
+func start(title: String) -> void:
+	clip = title
+	var data: Array = clips[title]
+	first = int(data[0])
+	frames = int(data[1])
+	rate = data[2]
+	looped = data[3]>0
+	stride = data[4]
+	frame = 0.0
+	rhythm = 1.0
+	began = now
+
+# Row of the current pose in the table of movements. Walking follows the
+# distance covered, so feet never skate; the rest follows the clock.
+func pose(lag := 1.0) -> int:
+	if stride>0:
+		return first+int(fposmod(frame if lag>=1 or began>=stamp else lerpf(prior_frame,frame,lag),frames))
+	var at := frame+(now-began)*rate*rhythm
+	return first+(int(fmod(at,frames)) if looped else mini(int(at),frames-1))
+
+func leap_ahead(time: float) -> void:
+	prior = place
+	prior_lift = lift
+	prior_yaw = yaw
+	prior_frame = frame
+	stamp = now
+	gap = time
+
+# Where it appears on the screen.
+func drawn() -> Vector2:
+	return prior.lerp(place,(now-stamp)/gap) if now-stamp<gap else place
+
+func face(direction: Vector2,limit: float) -> void:
+	if direction.length_squared()>0.0001:
+		yaw = rotate_toward(yaw,atan2(direction.x,direction.y),limit)
+
+# A fresh start somewhere else.
+func settle(at: Vector2,facing: float,first_mode: Mode) -> void:
+	mode = first_mode
+	place = at
+	yaw = facing
+	home = at
+	home_yaw = facing
+	lift = 0; speed = 0; calm = 0; patience = 0; clock = 0; wander = 0
+	crossing = null
+	corner = -1
+	crossed = -999
+	cornered = false
+	planned = -99
+	awake = 0
+	done = 0
+	grudge = 0
+	last = at
+	start("walk" if mode==Mode.WALK else home_clip)
+	began = now-1
+	road = false
+	beat = id
+	stamp = -1
+	gap = 0

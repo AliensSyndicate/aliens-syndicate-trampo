@@ -1,0 +1,189 @@
+extends Node3D
+# Draws every person and animal: one MultiMesh per model and level of detail,
+# all with the same material, plus one for the soft shadows.
+const Agent = preload("agent.gd")
+const Soil = preload("../soil.gd")
+const NEAR := 11.0
+const MID := 30.0
+const RANGE := 115.0
+const SHADES := 45.0
+static var pack: Resource
+static var material: ShaderMaterial
+static var shade: ShaderMaterial
+var types: Array
+var pools: Array[MultiMesh] = []
+var nodes: Array[MultiMeshInstance3D] = []
+var counts := PackedInt32Array()
+# Agents of each type, and those of them close to the camera.
+var groups: Array = []
+var near: Array = []
+var turn := 0
+var last_eye := Vector3.INF
+var last_ahead := Vector3.ZERO
+var high := false
+# Everything to be drawn, in the layout of the MultiMesh buffers, one stretch
+# per pool. Sending each pool at once is far cheaper than person by person.
+var sheet := PackedFloat32Array()
+var starts := PackedInt32Array()
+var shown := 0
+var sun := Vector2(0.37,-0.6)
+
+static func library() -> Array:
+	if not pack:
+		pack = load("res://world/crowd/cast.res")
+		material = ShaderMaterial.new()
+		material.shader = preload("living.gdshader")
+		material.set_shader_parameter("bones",pack.get_meta("bones"))
+		material.set_shader_parameter("looks",pack.get_meta("looks"))
+		material.set_shader_parameter("pages",preload("pages.png"))
+		shade = ShaderMaterial.new()
+		shade.shader = preload("shade.gdshader")
+	return pack.get_meta("types")
+
+func setup(agents: Array[Agent]) -> void:
+	types = library()
+	for i in types.size():
+		groups.append([])
+		near.append([])
+	for agent in agents:
+		groups[agent.type].append(agent)
+	for i in types.size():
+		for level in 3:
+			pool(types[i].meshes[level],groups[i].size(),material)
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(2,2)
+	pool(quad,agents.size(),shade)
+	shade.set_shader_parameter("sun",sun)
+	var total := 0
+	for many in pools:
+		starts.append(total)
+		total += many.instance_count*16
+	sheet.resize(total)
+	for i in range(5,total,16):
+		# What never changes: everybody is upright.
+		sheet[i] = 1
+
+func pool(mesh: Mesh,room: int,paint: Material) -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = mesh
+	# A fixed box: measuring it again for each change would cost more than drawing.
+	many.custom_aabb = AABB(Vector3(-2000,-200,-2000),Vector3(4000,500,4000))
+	many.instance_count = room
+	many.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.material_override = paint
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visible = false
+	add_child(node)
+	pools.append(many)
+	nodes.append(node)
+	counts.append(0)
+
+# People nearby are refreshed in every frame. The distant ones take turns, a
+# third of the models at a time: nobody can tell from thirty metres away.
+func draw(cam: Camera3D) -> void:
+	var eye := cam.global_position
+	var ahead := -cam.global_basis.z
+	var right := cam.global_basis.x
+	var above := cam.global_basis.y
+	var view := cam.get_viewport().get_visible_rect().size
+	var tall := tan(deg_to_rad(cam.fov)/2)
+	var wide := tall*view.x/view.y
+	# Seen from high above everyone is small, so distance alone must not hide them.
+	var over := eye.y-Soil.plane(eye.x,eye.z).x
+	var reach := RANGE+maxf(0,over-20)*2
+	var now := Agent.now
+	var flat_eye := Vector2(eye.x,eye.z)
+	var flat_ahead := Vector2(ahead.x,ahead.z)
+	# Nobody stands more than this far above or below the camera's own plane.
+	var tilt := absf(ahead.y)*(16+absf(over))+1
+	var cut := eye.distance_squared_to(last_eye)>16 or ahead.dot(last_ahead)<0.97
+	last_eye = eye
+	last_ahead = ahead
+	turn = (turn+1)%3
+	for type in types.size():
+		var whole := cut or (type+turn)%3==0
+		var list: Array = groups[type] if whole else near[type]
+		var base := type*3
+		if whole:
+			near[type] = []
+			counts[base+2] = 0
+		elif list.is_empty():
+			continue
+		var close: Array = near[type]
+		counts[base] = 0
+		counts[base+1] = 0
+		for agent: Agent in list:
+			agent.seen = false
+			var spot := agent.place
+			var rough := (spot-flat_eye).dot(flat_ahead)
+			if rough<-tilt or rough>reach+tilt:
+				continue
+			var lift := agent.lift
+			var yaw := agent.yaw
+			var lag := 1.0
+			if now-agent.stamp<agent.gap:
+				lag = (now-agent.stamp)/agent.gap
+				spot = agent.prior.lerp(spot,lag)
+				lift = lerpf(agent.prior_lift,lift,lag)
+				yaw = lerp_angle(agent.prior_yaw,yaw,lag)
+			var z := spot.y
+			var ground := Soil.plane(spot.x,z)
+			var at := Vector3(spot.x,ground.x+lift,z)
+			var to := at-eye
+			var depth := to.dot(ahead)
+			if whole and depth<MID+3 and depth>-6:
+				close.append(agent)
+			if depth<-1 or depth>reach:
+				continue
+			# The margin covers how much the view may turn before the next turn.
+			var margin := 0.0 if depth<MID else depth*0.12
+			if absf(to.dot(right))>depth*wide+1.5+margin or absf(to.dot(above))>depth*tall+2.4+margin:
+				continue
+			var slot := base+(0 if depth<NEAR else (1 if depth<MID or not whole else 2))
+			var s := sin(yaw)
+			var c := cos(yaw)
+			var i := starts[slot]+counts[slot]*16
+			counts[slot] += 1
+			sheet[i] = c
+			sheet[i+2] = s
+			sheet[i+3] = at.x
+			sheet[i+4] = ground.y*c-ground.z*s
+			sheet[i+6] = ground.y*s+ground.z*c
+			sheet[i+7] = at.y
+			sheet[i+8] = -s
+			sheet[i+10] = c
+			sheet[i+11] = z
+			sheet[i+12] = agent.pose(lag)
+			sheet[i+13] = agent.old_frame
+			sheet[i+14] = clampf(1-(now-agent.began)*7,0,0.999)+(floorf(lift*32) if lift>0 else 0.0)
+			sheet[i+15] = agent.tag
+			agent.seen = depth<40
+		for slot in range(base,base+(3 if whole else 2)):
+			var start := starts[slot]
+			if counts[slot]>0:
+				pools[slot].buffer = sheet.slice(start,start+pools[slot].instance_count*16)
+				pools[slot].visible_instance_count = counts[slot]
+			if nodes[slot].visible!=(counts[slot]>0):
+				nodes[slot].visible = counts[slot]>0
+	shadows(over>40)
+
+# The shadows reuse what has just been sent for the people themselves.
+func shadows(aerial: bool) -> void:
+	var under := PackedFloat32Array()
+	shown = 0
+	var last := pools.size()-1
+	for slot in last:
+		if counts[slot]>0:
+			shown += counts[slot]
+			under.append_array(sheet.slice(starts[slot],starts[slot]+counts[slot]*16))
+	under.resize(pools[last].instance_count*16)
+	pools[last].buffer = under
+	pools[last].visible_instance_count = shown
+	nodes[last].visible = shown>0
+	if aerial!=high:
+		high = aerial
+		shade.set_shader_parameter("range",1000.0 if aerial else SHADES)

@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://sp02_world.gd" id="1"]
+[ext_resource type="PackedScene" path="res://vias.glb" id="2"]
+[ext_resource type="PackedScene" path="res://paulista.glb" id="3"]
+[ext_resource type="PackedScene" path="res://republica.glb" id="4"]
+[ext_resource type="PackedScene" path="res://historico.glb" id="5"]
+[ext_resource type="PackedScene" path="res://centro.glb" id="6"]
+[ext_resource type="PackedScene" path="res://borda.glb" id="7"]
+[ext_resource type="PackedScene" path="res://horizonte.glb" id="8"]
+
+[node name="SP02" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -36, 0)
+shadow_enabled = true
+
+[node name="Camera" type="Camera3D" parent="."]
+current = true
+fov = 56.0
+near = 0.4
+far = 2600.0
+
+[node name="Vias" parent="." instance=ExtResource("2")]
+[node name="Paulista" parent="." instance=ExtResource("3")]
+[node name="Republica" parent="." instance=ExtResource("4")]
+[node name="Historico" parent="." instance=ExtResource("5")]
+[node name="Centro" parent="." instance=ExtResource("6")]
+[node name="Borda" parent="." instance=ExtResource("7")]
+[node name="Horizonte" parent="." instance=ExtResource("8")]
+
+[node name="PostFX" type="CanvasLayer" parent="."]
+
+[node name="MotionBlur" type="ColorRect" parent="PostFX"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="InfoLabel" type="Label" parent="PostFX"]
+offset_left = 18.0
+offset_top = 14.0
+offset_right = 1100.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.08, 0.12, 0.9)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+text = "SP02 • São Paulo 3 km²"

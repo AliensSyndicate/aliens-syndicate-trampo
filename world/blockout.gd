@@ -1,63 +1,12 @@
-extends Node3D
+extends "city_mesh.gd"
 const C = preload("circuit.gd")
-const ROAD := Color("394457")
-const WHITE := Color("fff5db")
-const GOLD := Color("ffbc2d")
-const WALK := Color("c1baad")
 const GLASS := Color("375670")
-# Visuals are split into sectors so that only the ones in view are drawn.
-const SECTOR := 60.0
-var sectors := {}
-var faces := PackedVector3Array()
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
-	rng.seed = 904
-	streets()
-	quad(Vector3(-350,-7,-350),Vector3(350,-7,-350),Vector3(350,-7,350),Vector3(-350,-7,350),Color("858b92"))
-	blocks()
-	# Optional launch ramp on the outer eastbound lane.
-	quad(Vector3(-12,-5,141),Vector3(-4,-3,141),Vector3(-4,-3,146),Vector3(-12,-5,146),GOLD,true)
-	for i in 4:
-		var a := Vector3(-11+i*2,-4.72+i*0.5,141)
-		var b := a+Vector3(0.48,0.12,0)
-		quad(a,b,b+Vector3.BACK*5,a+Vector3.BACK*5,ROAD)
-	boundaries()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.88
-	for tool: SurfaceTool in sectors.values():
-		tool.generate_normals()
-		tool.index()
-		var visual := MeshInstance3D.new()
-		visual.mesh = tool.commit()
-		visual.mesh.surface_set_material(0,mat)
-		add_child(visual)
-	# Collision stays in one piece, exactly as drawn.
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	var ground := StaticBody3D.new()
-	ground.add_child(collider)
-	add_child(ground)
-
-func sector(at: Vector3) -> SurfaceTool:
-	var cell := Vector2i(floori(at.x/SECTOR),floori(at.z/SECTOR))
-	if not sectors.has(cell):
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		sectors[cell] = tool
-	return sectors[cell]
-
-func quad(a: Vector3,b: Vector3,c: Vector3,d: Vector3,tint: Color,solid := false) -> void:
-	var tool := sector((a+c)/2)
-	tool.set_color(tint)
-	tool.set_smooth_group(-1)
-	for v in [a,b,c,a,c,d]:
-		tool.add_vertex(v)
-		if solid:
-			faces.append(v)
+	begin_city()
+	preload("city.gd").new().build(self)
+	finish_city()
 
 func slab(x: float,z: float,w: float,l: float,tint: Color,y := 0.0,solid := false) -> void:
 	var up := Vector3.UP*y
@@ -121,6 +70,10 @@ func streets() -> void:
 						ring(center,a,b,r,r+0.15,WHITE,0.03)
 				var p := center+a*48
 				var q := center+b*48
+				# Completa o canto entre a curva externa e a nova malha.
+				var edge_a := center+a*48/maxf(absf(a.x),absf(a.z))
+				var edge_b := center+b*48/maxf(absf(b.x),absf(b.z))
+				quad(p,edge_a,edge_b,q,WALK,true)
 				var up := Vector3.UP*1.6
 				quad(q,p,p+up,q+up,GOLD if i%4<2 else ROAD,true)
 				quad(p,q,q+up,p+up,ROAD,true)
@@ -141,9 +94,9 @@ func blocks() -> void:
 			tower(x,end*109,29,19,13)
 	for side in [-1,1]:
 		for j in range(-6,7):
-			tower(side*104,j*19,22,18,rng.randi_range(5,14))
-		for j in range(-7,8):
-			tower(j*19,side*177,17,21,rng.randi_range(6,20))
+			var floors := rng.randi_range(5,14)
+			if j != 0:
+				tower(side*103,j*19,19,18,floors)
 
 func tower(x: float,z: float,w: float,l: float,floors: int) -> void:
 	var base := C.point(x,z)
@@ -174,10 +127,14 @@ func boundaries() -> void:
 					quad(d,c,b,a,ROAD,true)
 		slab(-40,140 if end==1 else -148,80,8,ROAD,0,true)
 		for x in range(-40,40,2):
-			box(C.point(x+1,end*148.4),Vector3(2,1.6,0.8),GOLD if x%4==0 else ROAD,true)
-		slab(-40,end*147.6,80,0.15,WHITE,0.03)
+			if x < -10 or x >= 10:
+				box(C.point(x+1,end*148.4),Vector3(2,1.6,0.8),GOLD if x%4==0 else ROAD,true)
+		for edge in [-40,10]:
+			slab(edge,end*147.6,30,0.15,WHITE,0.03)
 		for x in range(-36,37,6):
 			slab(x,end*140,2,0.16,WHITE,0.03)
 	for side in [-1,1]:
 		for z in range(-100,100,2):
+			if z >= -8 and z < 8:
+				continue
 			box(C.point(side*88.4,z+1)-Vector3.UP,Vector3(0.8,2.5,2.02),GOLD if z%6==0 else WALK,true)

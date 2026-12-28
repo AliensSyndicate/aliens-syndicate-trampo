@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const Relief = preload("city_relief.gd")
 const Mesher = preload("mesher.gd")
 
 @export var top_speed := 24.0
@@ -14,6 +15,9 @@ var boost := 0.0
 var cooldown := 0.0
 var drift := false
 var speed := 0.0
+var stuck := false
+# Whether the brake is being held, for whoever watches the car.
+var pedal := false
 var model := Node3D.new()
 var wheels: Array[MeshInstance3D] = []
 var lights: Array[MeshInstance3D] = []
@@ -74,16 +78,22 @@ func effects(brake: bool) -> void:
 	for light in lights:
 		light.visible = boost>0
 
+# Another place to start from, such as the track of the tests.
+var home: Variant = null
+
 func reset() -> void:
-	position = Vector3(4,0.35,70)
-	position.y += preload("circuit.gd").height(position.z)
-	rotation = Vector3.ZERO
+	position = Vector3(-529.7,0.55,622.85)
+	position.y += Relief.terrain(position.x,position.z)
+	rotation = Vector3(0,0.8827,0)
 	model.rotation = Vector3.ZERO
 	velocity = Vector3.ZERO
 	speed = 0
 	drift = false
 	reversing = false
+	pedal = false
 	brake_hold = 0
+	if home!=null:
+		transform = home
 	effects(false)
 
 # Touching a loose wreck must not act as a wall. How much speed it costs is
@@ -102,6 +112,7 @@ func pushing() -> bool:
 	return wreck
 
 func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
+	pedal = brake
 	if boost>0:
 		boost = maxf(0,boost-dt)
 		if boost == 0:
@@ -110,7 +121,8 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 		cooldown = maxf(0,cooldown-dt)
 		if nitro and not brake and not reversing and cooldown == 0 and is_on_floor():
 			boost = nitro_duration
-	var grounded := is_on_floor()
+	# Wedged between two walls the ground may not count as floor, yet it holds the car.
+	var grounded := is_on_floor() or stuck
 	if not brake:
 		brake_hold = 0
 		if speed < 0.1:
@@ -119,7 +131,7 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 		brake_hold += dt
 		if brake_hold >= reverse_delay:
 			reversing = true
-	elif not reversing:
+	elif not reversing and speed >= 0.1:
 		brake_hold = 0
 	drift = grounded and not reversing and brake and absf(steer)>0.1 and speed>8
 	var planar := Vector3(velocity.x,0,velocity.z)
@@ -141,7 +153,8 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 		var magnitude := move_toward(planar.length(),target,rate*dt)
 		var heading := planar.normalized().lerp(forward,1-exp(-grip*dt)).normalized()
 		planar = heading*magnitude
-		velocity = Vector3(planar.x,0,planar.z)
+		# Wedged, it keeps weighing down, so it drops as soon as there is room.
+		velocity = Vector3(planar.x,-2.0 if stuck and not is_on_floor() else 0.0,planar.z)
 		# Carry the ramp's upward velocity over its lip.
 		var normal := get_floor_normal()
 		if normal.y > 0 and normal.y < 0.98:
@@ -149,7 +162,11 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 	else:
 		velocity.y -= 21.0*dt
 	var before := velocity
+	var height := position.y
 	move_and_slide()
+	# Walls on both sides hold it up without counting as floor: it falls and falls
+	# and goes nowhere. A real fall covers the distance its speed says.
+	stuck = before.y<-1 and not is_on_floor() and height-position.y< -before.y*dt*0.3
 	if pushing():
 		velocity.x = before.x
 		velocity.z = before.z
@@ -161,5 +178,7 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 	for wheel in wheels:
 		wheel.rotation.y = -steer*0.35 if wheel.position.z<0 else 0.0
 	effects(brake)
-	if position.y < -12:
+	# Below the ground of the city, which goes down to -16 m by the river, and
+	# below its tunnels.
+	if position.y < minf(0,Relief.terrain(position.x,position.z))-12:
 		reset()

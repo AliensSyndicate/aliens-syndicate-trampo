@@ -7,5 +7,8 @@ static func language(locale: String) -> String:
 func _init() -> void:
 	messages = JSON.parse_string(FileAccess.get_file_as_string("res://localization/messages.json"))
 
+func lines(key: String) -> Array:
+	return messages[language(OS.get_locale())].get(key,messages.en.get(key,[key]))
+
 func msg(key: String) -> String:
 	return messages[language(OS.get_locale())].get(key, messages.en.get(key,key))

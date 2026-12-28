@@ -6,3 +6,4 @@ build/
 .env*
 .firebridge/
 .tools/
+__pycache__/

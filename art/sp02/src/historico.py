@@ -226,3 +226,194 @@ def theatro(g):
         for i in [-1,1]:
             g.box((s*21,-21+i*7,.27),(12,11,.31),'65964b')
             _palm(g,s*21,-21+i*7,2)
+
+def mosteiro(g):
+    """Conjunto de São Bento com relógio azul e torres geminadas."""
+    _forecourt(g,24)
+    cor='d8c5a3'
+    roof='40525a'
+    g.box((0,12,11.5),(31,44,23),cor)
+    _gable(g,0,12,23,31.6,45,6.5,roof,cor)
+    for s in (-1,1):
+        x=15*s
+        g.box((x,-6,16.5),(9.5,12,33),cor)
+        for k in [-1,1]:
+            g.box((x+k*4.51,-6,16.5),(.6,12.65,33),'98846a')
+            for z,h in [(5,6),(13,7),(24,6.7)]:
+                _arch(g,x+k*1.72,-12.14,z,2.53,h,FERRO)
+                _arch(g,s*19.81,-6+k*2,z,2.84,h,FERRO,False,s)
+                if z==24:
+                    for j in range(6):
+                        g.box((x+k*1.72,-12.27,z+.4+j*.74),(2.57,.23,.21),SOMBRA)
+        for z in [3.5,11.8,21,23,32,33]:
+            g.box((x,-6,z),(10.4,12.95,.48),'a48b6b')
+        _hip(g,x,-6,33.2,10.74,13.2,4.53,.67,roof)
+        _hip(g,x,-6,37.73,7.2,8.84,4,.11,roof)
+        _cross(g,x,-6,41.66)
+        g.box((s*24,14,8.4),(16.74,39,16.8),'e4ceb0')
+        _hip(g,s*24,14,16.8,17.28,39.51,3.64,.72,roof)
+        for y in range(-3,32,4):
+            for z in [1,6,11]:
+                _arch(g,s*32.43,y,z,2.3,4,VIDRO,False,s)
+        for i in range(3):
+            for z in [1,6,11]:
+                _arch(g,s*(22+3.9*i),-5.62,z,2.18,4,VIDRO)
+        for i in range(2):
+            _palm(g,s*(22+i*6),-19,1+i)
+    for i in range(-2,3):
+        _arch(g,4*i,-10.1,1,3.82,6,SOMBRA)
+        _arch(g,4*i,-10.18,1,3.3,5.63,MADEIRA)
+    for i in range(-3,4):
+        _arch(g,2.83*i,-10.07,8,1.89,5.1,FERRO)
+    _steps(g,0,-10,20,.19,6)
+    g.box((0,-10.8,7),(21,1.9,.54),CREME)
+    for j in range(6):
+        g.cyl(((j-2.5)*4,-10.73,4),.36,5.9,PEDRA,8)
+    for i in [-1,1]:
+        _arch(g,i*6.88,-10.2,14.5,2.94,6.8,ARDOSIA)
+        g.beam((0,-10.74,29.6),(10.55*i,-10.74,24.91),.24,'a78e6f')
+    _clock(g,0,-10.23,18.86,4.32)
+    _cross(g,0,-10.22,29.5,1.31)
+
+def patio(g):
+    _forecourt(g,33)
+    # Igreja e ala do colégio com empenas caiadas e molduras em jacarandá.
+    g.box((-9,12,5.4),(39,31,10.8),CAL)
+    _hip(g,-9,12,10.8,40,32,3.8,.74,BARRO)
+    g.box((-27,11,5.34),(9,43,10.68),CAL)
+    _hip(g,-27,11,10.7,10,44,3.47,.66,BARRO)
+    for x in [-29,-26]:
+        for z in [3,7.41]:
+            g.box((x,-10.55,z),(1.9,.24,2.85),MADEIRA)
+            g.box((x,-10.71,z),(1.43,.21,2.47),VIDRO)
+    for j in range(10):
+        x=-20+j*2.91
+        for z in [3,7.41]:
+            g.box((x,-3.62,z),(1.69,.26,2.45),MADEIRA)
+            g.box((x,-3.76,z),(1.27,.11,2.09),ARDOSIA)
+            g.box((x,-3.88,z),(.076,.11,2.09),CREME)
+            g.box((x,-3.88,z+.28),(1.27,.11,.076),CREME)
+            g.box((x,-3.87,z-1.23),(2,.31,.19),OCRE)
+    g.box((-6,-3.91,2.23),(3.38,.4,4.37),MADEIRA)
+    g.box((-6,-4.05,4.57),(4.11,.56,.3),OCRE)
+    g.box((16,10,6.6),(17,34,13.2),CAL)
+    _gable(g,16,10,13.2,17.89,35,5.47,BARRO,CAL)
+    _cross(g,16,-7.55,18.41)
+    g.box((16,-7.18,2.84),(4.05,.47,5.56),OCRE)
+    _arch(g,16,-7.5,.5,3.54,5,MADEIRA)
+    for x in [10,16,22]:
+        g.box((x,-7.21,9.24),(2.38,.45,3.86),OCRE)
+        g.box((x,-7.45,9.24),(1.89,.12,3.41),FERRO)
+        _gable(g,x,-7.24,11.17,2.94,.78,.72,OCRE,OCRE)
+    for z in [1.16,12.85]:
+        g.box((16,-7.14,z),(17.5,.76,.5),OCRE)
+    _disc(g,16,-7.57,15,1.22,OCRE)
+    _disc(g,16,-7.66,15,.96,ARDOSIA)
+    g.box((27.5,-3.5,10.6),(6.12,7,21.2),CAL)
+    for z in [1,12.9,15.1,20.97]:
+        g.box((27.5,-3.5,z),(6.91,7.74,.51),OCRE)
+    _arch(g,27.5,-7.12,15.9,3.13,4.18,SOMBRA)
+    _arch(g,30.62,-3.5,15.9,3.13,4.18,SOMBRA,False,1)
+    _hip(g,27.5,-3.5,21.22,6.88,7.73,4.2,0,BARRO)
+    _cross(g,27.5,-3.5,25.4)
+    _steps(g,16,-7.41,15,.175,5)
+    # Coluna de bronze da praça.
+    g.box((0,-22,.55),(7,7,1),SOMBRA)
+    g.box((0,-22,1.58),(4.1,4.1,1.58),PEDRA)
+    _lathe(g,0,-22,[(2.37,1.85),(3.42,.93),(10,.74),(10.68,1.47)],PEDRA,8)
+    _lathe(g,0,-22,[(10.68,1.25),(12,.59),(13.66,.76),(14,0)],FERRO,8)
+    for s in [-1,1]:
+        g.beam((0,-22,12.11),(s*1.48,-22,13.72),.34,PATINA,6)
+        _palm(g,s*25,-24,2)
+
+def francisco(g):
+    _forecourt(g,29)
+    g.box((-15,10,10.4),(34,39,20.8),'e5c78d')
+    _hip(g,-15,10,20.8,35,40,3.85,.75,BARRO)
+    for k in range(9):
+        x=-29.5+k*3.63
+        for h in [1.1,8.3,14.66]:
+            _arch(g,x,-9.61,h,2.88,5.23,OCRE)
+            _arch(g,x,-9.67,h+.09,2.37,4.93,VIDRO)
+            g.box((x,-9.78,h+2.4),(.11,.12,4.53),PEDRA)
+        if k in [0,2,6,8]:
+            g.box((x-1.71,-9.86,10.65),(.53,.77,20),CREME)
+    for z in [1,7,13.88,20.39]:
+        g.box((-15,-9.86,z),(35,.8,.37),CREME)
+    _gable(g,-15,-10,20.84,17.83,1.2,4.01,BARRO,CREME)
+    g.box((-15,-10.23,7.81),(16.3,1.46,1.12),MADEIRA)
+    g.text('FACULDADE DE DIREITO',(-15,-11,7.81),14.48,.68,CREME)
+    for x in [-22,-8]:
+        g.cyl((x,-10.68,4.3),.43,6.71,CREME,8)
+    _steps(g,-15,-10.26,16,.17,6)
+    for x in (10.51,26.25):
+        g.box((x,10.4,7.8),(14.6,37,15.6),CAL)
+        _gable(g,x,10.4,15.6,15.28,37.65,4.8,BARRO,CAL)
+        _cross(g,x,-8.48,20.4)
+        for s in [-1,1]:
+            g.box((x+s*6.4,-8.35,7.84),(.69,.56,15.84),'ccb59b')
+            g.beam((x,-8.55,20.4),(x+s*7.65,-8.55,15.64),.29,OCRE)
+            _lathe(g,x+s*6.46,-8.38,[(15.8,.72),(18.17,0)],PEDRA,6)
+        for z in [1,7.66,14.94]:
+            g.box((x,-8.38,z),(14.89,.76,.47),PEDRA)
+        for k in range(-1,2):
+            _arch(g,x+k*4.01,-8.47,.84,3.66,5.98,OCRE)
+            _arch(g,x+k*4.01,-8.55,.84,2.94,5.64,MADEIRA)
+            g.box((x+k*4.01,-8.39,11.21),(2.43,.67,4.55),OCRE)
+            g.box((x+k*4.01,-8.77,11.21),(1.96,.16,4.01),VIDRO)
+        _disc(g,x,-8.62,17.12,1.27,OCRE)
+        _disc(g,x,-8.68,17.12,.9,SOMBRA)
+        _steps(g,x,-8.39,13,.19,5)
+    g.box((18.4,-5.87,12.31),(5.31,6,24.62),CAL)
+    for z in [15,18.5,24.38]:
+        g.box((18.4,-5.87,z),(5.96,6.36,.49),OCRE)
+    _arch(g,18.4,-8.93,19.18,2.62,4.18,FERRO)
+    _hip(g,18.4,-5.87,24.62,5.78,6.56,3.91,.14,BARRO)
+    _cross(g,18.4,-5.87,28.53)
+    for s in [-1,1]:
+        _palm(g,s*27,-24,4)
+        g.box((s*17,-26,.32),(11,1,.56),PEDRA)
+
+def patriarca(g):
+    """Praça do Patriarca. Cobertura suspensa e pórtico metálico."""
+    _forecourt(g,72)
+    g.box((0,1,.17),(25,29,.28),SOMBRA)
+    g.box((0,1,.335),(23,27,.13),ARDOSIA)
+    for side in [-1,1]:
+        g.box((side*11.8,1,.87),(.84,28,1.38),PEDRA)
+        g.box((side*11.8,1,1.64),(.94,28,.14),FERRO)
+        g.box((side*17,0,9.51),(1.47,3.14,19.02),CAL)
+        g.beam((side*17,0,12.51),(side*12,0,18.1),.69,CAL,4)
+        g.box((side*17,0,.85),(3,4,1.66),SOMBRA)
+    g.box((0,0,18.6),(35.55,3.46,1.8),CAL)
+    # Curved girder strips with dark undersides and a contrasting fascia.
+    for i in range(24):
+        def row(k,drop):
+            x=k*1.25-15
+            z=7.1+3.05*(x/15)**2-drop
+            return [(x,-16,z+.95),(x,15,z)]
+        a,b=row(i,0),row(i+1,0)
+        c,d=row(i,.52),row(i+1,.52)
+        g.quad([a[0],b[0],b[1],a[1]],'e4e7dc')
+        g.quad([c[1],d[1],d[0],c[0]],'78909a')
+        g.quad([c[0],d[0],b[0],a[0]],CREME)
+        g.quad([c[1],a[1],b[1],d[1]],CREME)
+        if i%2==0:
+            g.beam(c[0],c[1],.14,CREME,5)
+        if i in [0,23]:
+            a1,b1=(a,c) if i==0 else (d,b)
+            g.quad([a1[0],a1[1],b1[1],b1[0]],CAL)
+    for s in [-1,1]:
+        for j in [-1,1]:
+            g.beam((s*12,0,18.49),(s*13,j*12,9.52),.12,FERRO)
+        g.box((s*7,-11,.91),(1.66,4,1.22),'89a9a5')
+        for j in range(3):
+            g.box((s*26,j*18-18,.58),(4.32,7.66,.94),PEDRA)
+            g.box((s*26,j*18-18,1.08),(4.11,7.38,.15),'75994e')
+            _palm(g,s*26,j*18-18,j+1)
+    for j in range(7):
+        g.box((0,-15+j*.59,.76-j*.053),(19,.59,.12),PEDRA)
+    g.box((0,-27,.64),(4.1,4.1,.99),SOMBRA)
+    g.box((0,-27,2.55),(2.26,2.26,3.07),PEDRA)
+    _lathe(g,0,-27,[(4.07,1.21),(5.46,.61),(6.77,.83),(7.26,.27)],FERRO,7)
+    g.cyl((0,-27,7.57),.43,.77,FERRO,8)

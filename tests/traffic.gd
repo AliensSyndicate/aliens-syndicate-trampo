@@ -1,4 +1,5 @@
 extends SceneTree
+const Kind = preload("../world/traffic_body.gd").Kind
 var failures := 0
 
 func check(ok: bool,title: String) -> void:
@@ -13,9 +14,19 @@ func run() -> void:
 	preload("../services/scene_router.gd").unlocked = true
 	change_scene_to_file("res://scenes/game.tscn")
 	await scene_changed
+	preload("arena.gd").install(current_scene)
 	var tour := current_scene.get_node("Tour")
 	var traffic: Node = tour.traffic
-	check(traffic.flow.groups.map(func(g): return g.size())==[14,14,6,6] and traffic.fleet.size()>150,"40 vehicles and street furniture")
+	# The match begins once the ground can be measured.
+	await physics_frame
+	await physics_frame
+	check(traffic.flow.cars.size()==40 and traffic.props.filter(func(p): return p.spot!=null).size()>60,"40 vehicles and street furniture")
+	# One of them just ahead, in the lane of the driver.
+	for npc in traffic.vehicles:
+		if absf(npc.position.x)<9 and npc.position.z>0:
+			traffic.put_away(npc)
+	traffic.put(traffic.fleet[0],tour.streets.ways.filter(func(w): return w.title=="Avenida" and w.points[0].y>100)[0],0,100)
+	tour.car.position.x = traffic.fleet[0].position.x+0.3
 	for i in 390:
 		await physics_frame
 		if i==280:
@@ -52,14 +63,15 @@ func run() -> void:
 	for i in 5:
 		await physics_frame
 	check(bike.linear_velocity.length()>speed.length()*0.7,"wreck resumes its flight")
-	var cone = traffic.fleet[40]
+	var cone = traffic.props.filter(func(p): return p.spot and p.kind==Kind.CONE)[0]
 	cone.strike(Vector3.FORWARD*16,cone.position+Vector3.BACK*2)
 	check(cone.loose and cone.linear_velocity.y>0,"cone")
-	var barricade = traffic.fleet[45]
+	var barricade = traffic.props.filter(func(p): return p.spot and p.kind==Kind.BARRICADE)[0]
 	barricade.strike(Vector3.FORWARD*18,barricade.position+Vector3.BACK*3)
 	check(barricade.fragments.size()==3 and barricade.collision_layer==0,"three pieces")
 	for i in 300:
 		await physics_frame
 	tour.restart()
-	check(barricade.fragments.is_empty() and barricade.collision_layer==2,"restore barricade")
+	check(barricade.fragments.is_empty() and barricade.model.visible and barricade.collision_layer==(2 if barricade.spot else 0),"restore barricade")
+	check(traffic.props.all(func(p): return not p.loose and p.collision_layer==(2 if p.spot else 0)),"and everything else")
 	quit(int(failures>0))

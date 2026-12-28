@@ -1,0 +1,319 @@
+extends SceneTree
+# Phase 3 acceptance: tries as hard as it can to run people over, in every way
+# the design document lists. A single contact with anyone is a failure.
+const C = preload("../world/circuit.gd")
+const Walks = preload("../world/crowd/walks.gd")
+const Agent = preload("../world/crowd/agent.gd")
+const Body = preload("../world/traffic_body.gd")
+const DT := 1.0/60
+var failed := false
+var tour: Node3D
+var crowd: Node3D
+var traffic: Node
+var car: CharacterBody3D
+var cam: Camera3D
+var touches := {}
+var jumps := 0.0
+var speeds := {}
+var wildest := 0.0
+var shouts := 0
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func wishes() -> PackedStringArray:
+	return OS.get_cmdline_user_args()
+
+func check(ok: bool,title: String,detail: Variant = "") -> void:
+	print("PASS " if ok else "FAIL ",title," ",detail)
+	failed = failed or not ok
+
+func run() -> void:
+	preload("../services/scene_router.gd").unlocked = true
+	change_scene_to_file("res://scenes/game.tscn")
+	await scene_changed
+	preload("arena.gd").install(current_scene)
+	tour = current_scene.get_node("Tour")
+	crowd = tour.crowd
+	traffic = tour.traffic
+	car = tour.car
+	cam = tour.get_node("Camera")
+	# The match begins once the ground can be measured.
+	await physics_frame
+	await physics_frame
+	tour.set_physics_process(false)
+	crowd.shouted.connect(func(_a,_g): shouts += 1)
+	var only := wishes()
+	for title in ["population","routine","sidewalks","weaving","reverse","cornered","crossings","jump","debris","chain","chase"]:
+		if only.is_empty() or title in only:
+			await call(title)
+	quit(int(failed))
+
+func begin(at: Vector3,heading := 0.0,speed := 0.0) -> void:
+	# With the car out of the way, life goes on around the middle of the track.
+	traffic.anchor = Vector2.ZERO if at.x>=200 else Vector2.INF
+	tour.restart()
+	if OS.has_environment("SEED"):
+		crowd.random.seed = int(OS.get_environment("SEED"))
+	car.position = at
+	car.rotation = Vector3(0,heading,0)
+	car.velocity = -car.basis.z*speed
+	car.boost = 0
+	car.cooldown = 0
+	crowd.last_yaw = heading
+	touches.clear()
+	speeds.clear()
+	jumps = 0
+	wildest = 0
+	await physics_frame
+
+# One tick of the real game, then an independent look for contacts.
+func tick(steer := 0.0,brake := false,nitro := false) -> void:
+	await physics_frame
+	var before := car.transform
+	var places: Array = crowd.agents.map(func(a): return a.drawn())
+	car.drive(DT,steer,brake,nitro)
+	traffic.walkers = crowd.on_road()
+	traffic.step(DT,car,cam)
+	crowd.step(DT,car,before,traffic)
+	examine(places)
+
+func overlap(frame: Transform3D,size: Vector3,a: Agent) -> bool:
+	# Several heights of the body against the real box, wherever it is turned.
+	var inverse := frame.affine_inverse()
+	for part in [0.15,0.5,0.85]:
+		var p: Vector3 = inverse*(Walks.ground(a.place)+Vector3.UP*(a.lift+a.height*part))
+		var gap := Vector3(maxf(0,absf(p.x)-size.x/2),maxf(0,absf(p.y)-size.y/2),maxf(0,absf(p.z)-size.z/2))
+		if gap.length()<(0.17 if a.kind!=Agent.Kind.BIRD else 0.05):
+			return true
+	return false
+
+func examine(places: Array) -> void:
+	var boxes := [[car.transform.translated_local(Vector3.UP*0.8),Vector3(2.2,1.5,4.24),"car"]]
+	for npc in traffic.fleet:
+		if npc.lane>=0 or npc.loose and npc.fragments.is_empty():
+			boxes.append([npc.global_transform,npc.size,"wreck" if npc.loose else "traffic"])
+		for i in npc.fragments.size():
+			boxes.append([npc.fragments[i].global_transform,npc.parts[i].size*0.96,"debris"])
+	for i in crowd.agents.size():
+		var a: Agent = crowd.agents[i]
+		if a.mode==Agent.Mode.AWAY:
+			continue
+		var move := a.drawn().distance_to(places[i])
+		if places[i].distance_to(crowd.focus)>100 or move>20 and crowd.unnoticed(places[i]):
+			# Was out of sight and has just started again somewhere else.
+			move = 0
+		if OS.has_environment("DETAIL") and move>0.6:
+			print("  step %.2f t%d %s #%d mode %d clip %s clock %.2f span %.2f awake %d | car %.1f m away v %.1f" % [move,crowd.tick,a.name,a.id,a.mode,a.clip,a.clock,a.span,a.awake-crowd.tick,Vector2(car.position.x,car.position.z).distance_to(a.place),car.speed])
+		jumps = maxf(jumps,move)
+		var spot := Walks.ground(a.place)
+		for box in boxes:
+			if absf(box[0].origin.x-spot.x)<5.5 and absf(box[0].origin.z-spot.z)<5.5 and overlap(box[0],box[1],a):
+				var key := "%s x %s #%d" % [box[2],a.name,a.id]
+				touches[key] = touches.get(key,0)+1
+				if OS.has_environment("DETAIL"):
+					print("  t%d %s mode %d clip %s place %.2f %.2f lift %.2f awake %d | box %s vel %s | car %s v %.1f close %s" % [crowd.tick,key,a.mode,a.clip,a.place.x,a.place.y,a.lift,a.awake-crowd.tick,box[0].origin,box[1],car.position,car.velocity.length(),crowd.movers.any(func(m): return a in m.close)])
+
+	# Nothing on the street may shoot off by itself.
+	for npc in traffic.broken:
+		if npc.loose and npc.fragments.is_empty():
+			var speed: float = npc.linear_velocity.length()
+			var id: int = npc.get_instance_id()
+			if OS.has_environment("DETAIL") and speed>speeds.get(id,speed)+8:
+				print("  burst t%d %.1f -> %.1f at %s car %.0f m away" % [crowd.tick,speeds[id],speed,npc.position,npc.position.distance_to(car.position)])
+			speeds[id] = speed
+			wildest = maxf(wildest,speed)
+
+func verdict(title: String) -> void:
+	check(wildest<45,"no vehicle shot off","%.1f m/s" % wildest)
+	wildest = 0
+	check(jumps<2,"nobody jumps from one place to another","%.2f m" % jumps)
+	check(touches.is_empty(),title,"touches %s | dodged %d rescued %d by %.2f m, held %d | longest step %.2f m" % [touches if touches.size()<6 else str(touches.size()),crowd.dodges,crowd.rescues,crowd.shift,crowd.holds,jumps])
+
+func at(x: float,z: float) -> Vector3:
+	return C.point(x,z)+Vector3.UP*0.03
+
+func population() -> void:
+	var kinds := {}
+	var looks := {}
+	for a in crowd.agents:
+		kinds[a.name] = kinds.get(a.name,0)+1
+		looks[a.look] = true
+	check(kinds.size()==20,"twenty kinds of people and animals",kinds)
+	check(crowd.agents.size()>180 and looks.size()>70,"a crowd with many outfits",[crowd.agents.size(),looks.size()])
+	check(not kinds.has("baby"),"no babies")
+
+# Ninety seconds of ordinary life far from the driver.
+func routine() -> void:
+	await begin(Vector3(300,0,300))
+	var crossed := {}
+	var stuck := {}
+	var start: Array = crowd.agents.map(func(a): return a.place)
+	var inside := 0
+	var astray := 0
+	var wall := PhysicsShapeQueryParameters3D.new()
+	wall.shape = SphereShape3D.new()
+	wall.shape.radius = 0.15
+	wall.collision_mask = 1
+	for i in 60*60:
+		await tick()
+		if i%30==0:
+			for a in crowd.agents:
+				if a.mode==Agent.Mode.CROSS:
+					crossed[a.id] = true
+				# The outer sidewalk of the track runs behind its barriers.
+				if a.mode==Agent.Mode.AWAY or a.lift>0 or absf(a.place.x)>87 or absf(a.place.y)>147:
+					continue
+				wall.transform.origin = Walks.ground(a.place)+Vector3.UP
+				inside += int(not car.get_world_3d().direct_space_state.intersect_shape(wall,1).is_empty())
+				astray += int(a.mode==Agent.Mode.WALK and not a.owner and Walks.on_road(a.place))
+	for i in crowd.agents.size():
+		var a: Agent = crowd.agents[i]
+		if not a.fixed and a.mode!=Agent.Mode.AWAY and a.place.distance_to(start[i])<2 and a.kind==Agent.Kind.PERSON:
+			stuck[a.id] = a.mode
+	check(crossed.size()>=6,"people cross at the lights",crossed.size())
+	check(inside==0,"nobody walks through buildings",inside)
+	check(astray==0,"nor strolls along the asphalt",astray)
+	check(stuck.size()<4,"walkers keep walking",stuck)
+	verdict("a minute of daily life without contacts")
+
+# Along every sidewalk at normal speed and with nitro.
+func sidewalks() -> void:
+	for x in [9.6,-9.6,10.6]:
+		for nitro in [false,true]:
+			await begin(at(x,97),0,20)
+			for i in 60*9:
+				var steer := clampf((car.position.x-x)*-0.35-wrapf(car.rotation.y,-PI,PI)*-1.6,-1,1)
+				await tick(steer,false,nitro)
+			verdict("sidewalk x=%.1f%s" % [x," with nitro" if nitro else ""])
+	check(shouts>5,"people complain about it",shouts)
+
+# Swerving onto the sidewalks at the last moment.
+func weaving() -> void:
+	for seed_value in 3:
+		await begin(at(4 if seed_value%2 else -4,95),0,22)
+		var random := RandomNumberGenerator.new()
+		random.seed = seed_value+5+int(OS.get_environment("SEED"))*10
+		var target := 0.0
+		for i in 60*14:
+			if i%22==0:
+				target = random.randf_range(-11,11)
+			var steer := clampf((car.position.x-target)*-0.5+wrapf(car.rotation.y,-PI,PI)*1.8,-1,1)
+			await tick(steer,random.randf()<0.04,i%300==5)
+		verdict("sudden swerves %d" % seed_value)
+
+func reverse() -> void:
+	for x in [9.4,-10.2]:
+		await begin(at(x,24))
+		for i in 60*12:
+			var steer := clampf((car.position.x-x)*-0.4-wrapf(car.rotation.y,-PI,PI)*1.8,-1,1)
+			await tick(steer,true)
+		check(car.position.z>40,"really went backwards",car.position.z)
+		verdict("reversing on the sidewalk x=%.1f" % x)
+
+# Somebody against the wall with the car coming along it: no way out.
+func cornered() -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(1,6,20)
+	wall.add_child(shape)
+	wall.position = C.point(12.65,40)
+	current_scene.add_child(wall)
+	for title in ["wheels","grandma","boy","dog"]:
+		await begin(at(10.9,62),0,24)
+		var a: Agent = crowd.agents.filter(func(b): return b.name==title)[0]
+		var own := [a.fixed,a.owner]
+		# Nobody else in between.
+		for b in crowd.agents:
+			if b!=a and absf(b.place.x-12)<4 and absf(b.place.y-46)<20:
+				crowd.leave(b)
+		crowd.free_corner(a)
+		a.settle(Vector2(11.5,40),0,Agent.Mode.STAND)
+		a.fixed = true
+		a.owner = null
+		for i in 60*4:
+			var steer := clampf((car.position.x-10.9)*-0.4+wrapf(car.rotation.y,-PI,PI)*1.6,-1,1)
+			await tick(steer)
+		check(car.position.z<41,"the car came that far",car.position.z)
+		verdict("against the wall: "+title)
+		a.fixed = own[0]
+		a.owner = own[1]
+	wall.free()
+
+# Straight through people crossing at a green light for them.
+func crossings() -> void:
+	for turn in 3:
+		await begin(Vector3(300,0,300))
+		var ready := false
+		for i in 60*60:
+			await tick()
+			var crossing: Array = crowd.agents.filter(func(b): return b.mode==Agent.Mode.CROSS and b.crossing and absf(b.crossing.ends[0].x)<10 and absf(b.crossing.ends[0].y)<20 and b.clock>2+turn)
+			if crossing.size()>0:
+				ready = true
+				var end := signf(crossing[0].place.y)
+				car.position = at(clampf(crossing[0].place.x,-6,6),end*10+end*34)
+				car.rotation = Vector3(0,0.0 if end>0 else PI,0)
+				crowd.last_yaw = car.rotation.y
+				car.velocity = -car.basis.z*(24+turn*3.6)
+				break
+		check(ready,"somebody was crossing")
+		touches.clear()
+		for i in 60*4:
+			await tick(0,false,turn==2)
+		verdict("speeding through the crossing %d" % turn)
+
+# Flying over and landing among people.
+func jump() -> void:
+	for x in [9.5,4.0]:
+		await begin(at(x,70)+Vector3.UP*4,0,26)
+		car.velocity.y = 4
+		for i in 60*5:
+			await tick()
+		verdict("landing from a jump at x=%.1f" % x)
+
+# Trees, posts and carts broken right beside people.
+func debris() -> void:
+	for x in [9.0,-10.0,8.4]:
+		await begin(at(x,98),0,30)
+		var broke := 0
+		for i in 60*8:
+			var steer := clampf((car.position.x-x)*-0.4+wrapf(car.rotation.y,-PI,PI)*1.6,-1,1)
+			await tick(steer,false,true)
+			broke = maxi(broke,traffic.broken.size())
+		check(broke>3,"furniture was broken",broke)
+		verdict("debris around people x=%.1f" % x)
+
+# Vehicles thrown at the sidewalks.
+func chain() -> void:
+	for turn in 3:
+		await begin(Vector3(300,0,300))
+		for i in 40:
+			await tick()
+		var thrown := 0
+		for npc in traffic.flow.cars.duplicate():
+			if absf(npc.position.x)<9 and absf(npc.position.z)<95:
+				var side := signf(npc.position.x)
+				var push := Vector3(side*(14+turn*5),0,-6)
+				npc.strike(push+npc.motion,npc.position-push.normalized()*2)
+				if npc.loose:
+					npc.linear_velocity = Vector3(side*(9+turn*5),2+turn*1.5,npc.linear_velocity.z*0.5)
+					thrown += 1
+		for i in 60*6:
+			await tick()
+		check(thrown>=3,"vehicles were thrown",thrown)
+		verdict("thrown vehicles %d" % turn)
+
+# A driver who does nothing but chase people around.
+func chase() -> void:
+	for turn in 2:
+		await begin(at(4,60-turn*int(OS.get_environment("SEED"))*7),0,15)
+		var prey: Agent
+		for i in 60*25:
+			if i%180==0:
+				var near: Array = crowd.agents.filter(func(b): return b.mode!=Agent.Mode.AWAY and b.kind!=Agent.Kind.BIRD and b.place.distance_to(Vector2(car.position.x,car.position.z))>6+turn*4)
+				near.sort_custom(func(b,c): return b.place.distance_squared_to(Vector2(car.position.x,car.position.z))<c.place.distance_squared_to(Vector2(car.position.x,car.position.z)))
+				prey = near[0]
+			var to := car.to_local(Vector3(prey.place.x,car.position.y,prey.place.y))
+			await tick(clampf(atan2(to.x,-to.z)*2.2,-1,1),false,i%500==0)
+		verdict("chasing people %d" % turn)

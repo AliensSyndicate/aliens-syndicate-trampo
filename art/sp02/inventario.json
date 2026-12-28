@@ -1,0 +1,706 @@
+{
+  "area_m": [
+    1470,
+    1971.0
+  ],
+  "area_km2": 2.9,
+  "street_segments": 803,
+  "sectors": {
+    "vias": {
+      "objects": 1,
+      "triangles": 74798,
+      "bytes": 9809288
+    },
+    "paulista": {
+      "objects": 8,
+      "triangles": 44497,
+      "bytes": 7923376
+    },
+    "republica": {
+      "objects": 9,
+      "triangles": 41278,
+      "bytes": 7462536
+    },
+    "historico": {
+      "objects": 8,
+      "triangles": 24824,
+      "bytes": 5826872
+    },
+    "centro": {
+      "objects": 8,
+      "triangles": 38483,
+      "bytes": 7411400
+    },
+    "borda": {
+      "objects": 1,
+      "triangles": 2614,
+      "bytes": 1463580
+    },
+    "horizonte": {
+      "objects": 1,
+      "triangles": 768,
+      "bytes": 1007932
+    }
+  },
+  "landmarks": [
+    {
+      "key": "nacional",
+      "name": "Conjunto Nacional",
+      "sector": "paulista",
+      "grid": [
+        1,
+        2
+      ],
+      "blender_xyz": [
+        -585.03,
+        -703.2,
+        26.0
+      ],
+      "godot_xyz": [
+        -585.03,
+        26.0,
+        703.2
+      ]
+    },
+    {
+      "key": "roosevelt",
+      "name": "Praça Roosevelt",
+      "sector": "republica",
+      "grid": [
+        1,
+        9
+      ],
+      "blender_xyz": [
+        -586.94,
+        38.04,
+        0.0
+      ],
+      "godot_xyz": [
+        -586.94,
+        0.0,
+        -38.04
+      ]
+    },
+    {
+      "key": "copan",
+      "name": "Copan",
+      "sector": "republica",
+      "grid": [
+        2,
+        11
+      ],
+      "blender_xyz": [
+        -490.02,
+        280.09,
+        0.0
+      ],
+      "godot_xyz": [
+        -490.02,
+        0.0,
+        -280.09
+      ]
+    },
+    {
+      "key": "italia",
+      "name": "Edifício Itália",
+      "sector": "republica",
+      "grid": [
+        3,
+        11
+      ],
+      "blender_xyz": [
+        -398.06,
+        285.81,
+        0.0
+      ],
+      "godot_xyz": [
+        -398.06,
+        0.0,
+        -285.81
+      ]
+    },
+    {
+      "key": "republica",
+      "name": "Praça da República",
+      "sector": "republica",
+      "grid": [
+        3,
+        13
+      ],
+      "blender_xyz": [
+        -378.85,
+        503.43,
+        0.0
+      ],
+      "godot_xyz": [
+        -378.85,
+        0.0,
+        -503.43
+      ]
+    },
+    {
+      "key": "trianon",
+      "name": "Parque Trianon",
+      "sector": "paulista",
+      "grid": [
+        4,
+        1
+      ],
+      "blender_xyz": [
+        -280.48,
+        -823.16,
+        26.0
+      ],
+      "godot_xyz": [
+        -280.48,
+        26.0,
+        823.16
+      ]
+    },
+    {
+      "key": "masp",
+      "name": "MASP",
+      "sector": "paulista",
+      "grid": [
+        4,
+        2
+      ],
+      "blender_xyz": [
+        -275.81,
+        -717.79,
+        26.0
+      ],
+      "godot_xyz": [
+        -275.81,
+        26.0,
+        717.79
+      ]
+    },
+    {
+      "key": "bixiga",
+      "name": "Bixiga",
+      "sector": "paulista",
+      "grid": [
+        4,
+        6
+      ],
+      "blender_xyz": [
+        -216.43,
+        -277.65,
+        10.5
+      ],
+      "godot_xyz": [
+        -216.43,
+        10.5,
+        277.65
+      ]
+    },
+    {
+      "key": "orione",
+      "name": "Praça Dom Orione",
+      "sector": "paulista",
+      "grid": [
+        4,
+        7
+      ],
+      "blender_xyz": [
+        -245.55,
+        -159.13,
+        4.0
+      ],
+      "godot_xyz": [
+        -245.55,
+        4.0,
+        159.13
+      ]
+    },
+    {
+      "key": "esquina",
+      "name": "Esquina Ipiranga e São João",
+      "sector": "republica",
+      "grid": [
+        4,
+        14
+      ],
+      "blender_xyz": [
+        -254.66,
+        601.26,
+        0.0
+      ],
+      "godot_xyz": [
+        -254.66,
+        0.0,
+        -601.26
+      ]
+    },
+    {
+      "key": "mirante",
+      "name": "Mirante 9 de Julho",
+      "sector": "paulista",
+      "grid": [
+        5,
+        2
+      ],
+      "blender_xyz": [
+        -168.5,
+        -720.1,
+        26.0
+      ],
+      "godot_xyz": [
+        -168.5,
+        26.0,
+        720.1
+      ]
+    },
+    {
+      "key": "bandeira",
+      "name": "Praça e Terminal Bandeira",
+      "sector": "republica",
+      "grid": [
+        5,
+        9
+      ],
+      "blender_xyz": [
+        -196.99,
+        89.45,
+        0.0
+      ],
+      "godot_xyz": [
+        -196.99,
+        0.0,
+        -89.45
+      ]
+    },
+    {
+      "key": "theatro",
+      "name": "Theatro Municipal / Praça Ramos de Azevedo",
+      "sector": "republica",
+      "grid": [
+        5,
+        12
+      ],
+      "blender_xyz": [
+        -173.57,
+        395.64,
+        0.0
+      ],
+      "godot_xyz": [
+        -173.57,
+        0.0,
+        -395.64
+      ]
+    },
+    {
+      "key": "rock",
+      "name": "Galeria do Rock",
+      "sector": "republica",
+      "grid": [
+        5,
+        13
+      ],
+      "blender_xyz": [
+        -156.09,
+        495.38,
+        0.0
+      ],
+      "godot_xyz": [
+        -156.09,
+        0.0,
+        -495.38
+      ]
+    },
+    {
+      "key": "fiesp",
+      "name": "FIESP",
+      "sector": "paulista",
+      "grid": [
+        6,
+        2
+      ],
+      "blender_xyz": [
+        -71.88,
+        -721.25,
+        26.0
+      ],
+      "godot_xyz": [
+        -71.88,
+        26.0,
+        721.25
+      ]
+    },
+    {
+      "key": "luz",
+      "name": "Estação da Luz",
+      "sector": "centro",
+      "grid": [
+        7,
+        16
+      ],
+      "blender_xyz": [
+        72.35,
+        818.37,
+        0.0
+      ],
+      "godot_xyz": [
+        72.35,
+        0.0,
+        -818.37
+      ]
+    },
+    {
+      "key": "francisco",
+      "name": "Largo São Francisco",
+      "sector": "historico",
+      "grid": [
+        8,
+        9
+      ],
+      "blender_xyz": [
+        128.9,
+        36.84,
+        0.0
+      ],
+      "godot_xyz": [
+        128.9,
+        0.0,
+        -36.84
+      ]
+    },
+    {
+      "key": "se",
+      "name": "Praça da Sé / Catedral da Sé",
+      "sector": "historico",
+      "grid": [
+        8,
+        10
+      ],
+      "blender_xyz": [
+        117.92,
+        138.15,
+        0.0
+      ],
+      "godot_xyz": [
+        117.92,
+        0.0,
+        -138.15
+      ]
+    },
+    {
+      "key": "patriarca",
+      "name": "Praça do Patriarca",
+      "sector": "historico",
+      "grid": [
+        8,
+        11
+      ],
+      "blender_xyz": [
+        118.36,
+        244.56,
+        0.0
+      ],
+      "godot_xyz": [
+        118.36,
+        0.0,
+        -244.56
+      ]
+    },
+    {
+      "key": "martinelli",
+      "name": "Martinelli",
+      "sector": "historico",
+      "grid": [
+        8,
+        13
+      ],
+      "blender_xyz": [
+        142.04,
+        472.44,
+        0.0
+      ],
+      "godot_xyz": [
+        142.04,
+        0.0,
+        -472.44
+      ]
+    },
+    {
+      "key": "mosteiro",
+      "name": "Mosteiro São Bento",
+      "sector": "historico",
+      "grid": [
+        8,
+        14
+      ],
+      "blender_xyz": [
+        155.04,
+        590.21,
+        0.0
+      ],
+      "godot_xyz": [
+        155.04,
+        0.0,
+        -590.21
+      ]
+    },
+    {
+      "key": "pinacoteca",
+      "name": "Pinacoteca",
+      "sector": "centro",
+      "grid": [
+        8,
+        16
+      ],
+      "blender_xyz": [
+        184.63,
+        820.98,
+        0.0
+      ],
+      "godot_xyz": [
+        184.63,
+        0.0,
+        -820.98
+      ]
+    },
+    {
+      "key": "imposto",
+      "name": "Impostômetro / Rua Boa Vista",
+      "sector": "historico",
+      "grid": [
+        9,
+        11
+      ],
+      "blender_xyz": [
+        223.99,
+        257.35,
+        0.0
+      ],
+      "godot_xyz": [
+        223.99,
+        0.0,
+        -257.35
+      ]
+    },
+    {
+      "key": "altino",
+      "name": "Altino Arantes",
+      "sector": "historico",
+      "grid": [
+        9,
+        12
+      ],
+      "blender_xyz": [
+        237.62,
+        373.26,
+        0.0
+      ],
+      "godot_xyz": [
+        237.62,
+        0.0,
+        -373.26
+      ]
+    },
+    {
+      "key": "liberdade",
+      "name": "Praça da Liberdade",
+      "sector": "centro",
+      "grid": [
+        10,
+        8
+      ],
+      "blender_xyz": [
+        352.42,
+        -73.38,
+        0.5
+      ],
+      "godot_xyz": [
+        352.42,
+        0.5,
+        73.38
+      ]
+    },
+    {
+      "key": "patio",
+      "name": "Pátio do Colégio",
+      "sector": "centro",
+      "grid": [
+        10,
+        11
+      ],
+      "blender_xyz": [
+        340.86,
+        272.94,
+        0.0
+      ],
+      "godot_xyz": [
+        340.86,
+        0.0,
+        -272.94
+      ]
+    },
+    {
+      "key": "comercio",
+      "name": "Rua 25 de Março",
+      "sector": "centro",
+      "grid": [
+        11,
+        12
+      ],
+      "blender_xyz": [
+        465.66,
+        397.36,
+        0.0
+      ],
+      "godot_xyz": [
+        465.66,
+        0.0,
+        -397.36
+      ]
+    },
+    {
+      "key": "mercadao",
+      "name": "Mercado Municipal",
+      "sector": "centro",
+      "grid": [
+        11,
+        14
+      ],
+      "blender_xyz": [
+        478.17,
+        618.47,
+        0.0
+      ],
+      "godot_xyz": [
+        478.17,
+        0.0,
+        -618.47
+      ]
+    },
+    {
+      "key": "terminal",
+      "name": "Terminal Parque Dom Pedro II",
+      "sector": "centro",
+      "grid": [
+        12,
+        10
+      ],
+      "blender_xyz": [
+        567.06,
+        168.73,
+        0.0
+      ],
+      "godot_xyz": [
+        567.06,
+        0.0,
+        -168.73
+      ]
+    }
+  ],
+  "metro": [
+    {
+      "name": "Consolação",
+      "godot_xyz": [
+        -622.83,
+        26.0,
+        742.3
+      ]
+    },
+    {
+      "name": "Brigadeiro",
+      "godot_xyz": [
+        -19.26,
+        26.0,
+        761.48
+      ]
+    },
+    {
+      "name": "Sé",
+      "godot_xyz": [
+        180.37,
+        0.0,
+        -99.3
+      ]
+    },
+    {
+      "name": "São Bento",
+      "godot_xyz": [
+        108.31,
+        0.0,
+        -540.63
+      ]
+    },
+    {
+      "name": "República",
+      "godot_xyz": [
+        -318.52,
+        0.0,
+        -461.32
+      ]
+    },
+    {
+      "name": "Anhangabaú",
+      "godot_xyz": [
+        -111.08,
+        0.0,
+        -350.13
+      ]
+    },
+    {
+      "name": "Trianon-MASP",
+      "godot_xyz": [
+        -325.81,
+        26.0,
+        756.74
+      ]
+    }
+  ],
+  "special": [
+    {
+      "name": "Viaduto do Chá",
+      "godot_xyz": [
+        -21.05,
+        0,
+        -314.21
+      ]
+    },
+    {
+      "name": "Viaduto Santa Ifigênia",
+      "godot_xyz": [
+        -0.5,
+        0,
+        -530.88
+      ]
+    },
+    {
+      "name": "Vale do Anhangabaú",
+      "godot_xyz": [
+        -35.86,
+        0.0,
+        -474.26
+      ]
+    },
+    {
+      "name": "Túnel da Nove de Julho",
+      "godot_xyz": [
+        -217.93,
+        26.0,
+        709.77
+      ]
+    },
+    {
+      "name": "Túnel São João Paulo II",
+      "godot_xyz": [
+        -25.72,
+        0.0,
+        -261.31
+      ]
+    },
+    {
+      "name": "Ladeira Porto Geral",
+      "godot_xyz": [
+        471.22,
+        0,
+        -455.1
+      ]
+    }
+  ]
+}

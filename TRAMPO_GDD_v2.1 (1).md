@@ -19,7 +19,7 @@ Este documento consolida a retomada do TRAMPO em Godot, agora ambientado em uma 
 | Nome | TRAMPO |
 | Gênero | Ação e direção arcade em mundo urbano aberto |
 | Ambientação | São Paulo, Centro e eixo da Avenida Nove de Julho até a Paulista |
-| Área jogável | Aproximadamente 3 km², cidade condensada e contínua |
+| Área jogável | 4 km², quadrado contínuo de 2.000 × 2.000 m |
 | Plataforma | Android e iOS |
 | Orientação | Horizontal |
 | Engine | Godot 4, versão estável a fixar no início do projeto |
@@ -72,7 +72,7 @@ Mapas e níveis da referência, personagens, veículos distintivos, interfaces, 
 
 ### 4.1 Macroestrutura definida
 
-Área de cerca de 3 km². O mapa conceitual atual adota uma extensão ilustrativa de 1,5 km por 2 km, sem compromisso de reproduzir as distâncias reais. O recorte incluirá:
+Área de 4 km², em um quadrado de 2.000 × 2.000 m. Cada unidade do Godot corresponde a um metro. As distâncias entre pontos de referência são condensadas. O recorte incluirá:
 
 - Mercado Municipal e entorno comercial, com ruas estreitas, entregas curtas e tráfego intenso.
 - Sé e Centro Histórico, praças, ladeiras, ruas antigas e cruzamentos.
@@ -90,12 +90,14 @@ A cidade deverá parecer contínua, sem telas de carregamento durante a partida.
 - Eixos: avenidas Nove de Julho, Paulista, São João, Ipiranga, Brigadeiro Luís Antônio (correção de Faria Lima), Prestes Maia e São Luís; ruas da Consolação, Augusta, São Bento, Boa Vista, Líbero Badaró, Cantareira, Direita, XV de Novembro, 24 de Maio, Santa Ifigênia, Treze de Maio e Galvão Bueno; Ligação Leste-Oeste.
 - Paulista: MASP, Mirante 9 de Julho, Parque Trianon, FIESP e Conjunto Nacional; túnel da Nove de Julho e túnel São João Paulo II (Anhangabaú/Prestes Maia).
 - Metrô: Consolação, Brigadeiro, Sé, São Bento, República, Anhangabaú e Trianon-MASP; apenas acessos externos necessários.
-- Estação da Luz e Pinacoteca: opcionais conforme recorte final. Não expandir a área apenas para incluí-las.
+- Luz inclui reservas obrigatórias para a Estação da Luz e a Pinacoteca dentro do recorte.
 
-### 4.2 Princípios de level design
+### 4.2 Princípios de level design, topografia e conectividade
 
 - Preservar as silhuetas e referências mais reconhecíveis; reduzir distâncias sem reduzir de forma indiscriminada a largura de vias, calçadas e veículos.
-- Criar vias primárias rápidas, coletoras, ruas residenciais/comerciais, becos acessíveis e conectores.
+- **Topografia não plana:** a Avenida Paulista posiciona-se na crista elevada em relação ao Centro Histórico e ao Vale do Anhangabaú (região baixa), com transições graduais de altitude, ladeiras, vales, rampas, túneis (São João Paulo II e Nove de Julho) e viadutos (Viaduto do Chá, Santa Ifigênia e Ligação Leste-Oeste) integrados ao terreno e com gabarito livre mínimo de 6,5 m para veículos pesados.
+- Criar combinação variada de avenidas principais, avenidas secundárias, ruas comerciais, ruas estreitas, paralelas, transversais, diagonais (como a Avenida São Luís), curvas, ladeiras, rotatórias, alças de acesso e becos transitáveis com saída.
+- **Continuidade e grafo viário obrigatório:** toda via possui entrada e saída funcionais (zero ruas sem saída, zero trechos isolados e zero vias apontando para fora do perímetro jogável). A malha é representada por um grafo de conexões em níveis (`RoadGraph`) com validação automatizada lógica e física para detectar segmentos desconectados, ruas sem saída, regiões isoladas, cruzamentos inválidos, sobreposições incorretas entre níveis, saída do perímetro e regiões dependentes de um único acesso (grafo 2-aresta-conexo).
 - Cada eixo importante deve ter alternativas por rotas paralelas, curvas, praças ou atalhos.
 - Pontos de serviço ficam perto das vias, com acesso legível e espaço para parar.
 - Rampas e cruzamentos não podem ser meros objetos repetidos: devem conectar rotas e permitir decisões.
@@ -103,19 +105,22 @@ A cidade deverá parecer contínua, sem telas de carregamento durante a partida.
 - Viadutos, túneis e ruas em níveis diferentes terão ligação em grafo explícito. Uma rua acima de outra não deve gerar uma conexão falsa.
 - Evitar estacionamentos, interiores ou quarteirões acessíveis sem função no gameplay apenas para aumentar a área.
 
-### 4.3 Limites naturais da cidade
+### 4.3 Limites naturais da cidade e continuidade cenográfica
 
-A Avenida Nove de Julho continuará existindo visualmente além da Paulista quando aplicável, mas o trecho fora do recorte não será jogável.
+O limite da área jogável de 4 km² (2.000 × 2.000 m) é construído naturalmente por meio da arquitetura urbana, sem paredes invisíveis como mecanismo principal:
 
-| Local de limite | Solução proposta | Tratamento técnico |
+- **Circuito periférico contínuo:** avenidas e ruas periféricas conectadas à malha interna formam um anel contínuo nos quatro lados do mapa. A **Avenida Paulista** constitui a margem sul da área jogável.
+- **Lado externo fechado por arquitetura:** no lado das quatro vias periféricas voltado para o exterior do mapa existe uma sequência contínua de blocos arquitetônicos provisórios com colisores estruturais indestrutíveis e altura suficiente para impedir ultrapassagens por colisões, rampas ou saltos. Esse lado não possui entradas de ruas, transversais, garagens acessíveis, becos ou aberturas transitáveis.
+- **Lado interno conectado:** o lado das vias periféricas voltado para o interior da cidade possui múltiplas conexões com a malha viária interna.
+- **Área cenográfica não jogável:** além dos limites dos 4 km² existe uma faixa cenográfica externa preparada para representar a continuidade visual de São Paulo (terreno e silhuetas urbanas distantes), sem criar falsas entradas ou caminhos aparentemente acessíveis ao jogador.
+
+| Local de limite | Solução adotada | Tratamento técnico |
 |---|---|---|
-| Avenidas largas | Interdição, obra e barreiras de concreto permanentes | Colisor estrutural, sinalização e desvio antes da borda |
-| Túneis | Trecho em manutenção ou portão fechado | Bloqueio sólido e cenário simplificado além |
-| Ruas secundárias | Obras, fechamento, grade, portão ou composição urbana | Colisor contínuo, sem frestas atravessáveis |
-| Viadutos | Acesso interditado ou ramal fora de operação | Barreira com proteção lateral e rota alternativa |
-| Bordas vistas de longe | Fachadas, skyline, vias e tráfego de fundo simplificados | Sem navegação ou física detalhada para o jogador |
+| Quatro margens periféricas (incluindo Av. Paulista) | Sequência contínua de blocos arquitetônicos provisórios no lado externo | Colisor estrutural indestrutível, sem aberturas ou vias apontando para fora |
+| Túneis e viadutos próximos às bordas | Integração completa ao anel periférico interno (ex.: Túnel Nove de Julho conectado à Paulista) | Gabarito >= 6,5 m, acessos e saídas exclusivamente dentro da área jogável |
+| Extensão além dos 4 km² | Área cenográfica não jogável (`ScenicHorizon`) | Malha visual distante sem colisão jogável nem falsas entradas |
 
-Cones, cavaletes e fitas podem quebrar e voar, mas nunca são a única proteção da borda. Uma barreira de limite não pode ser destruída; sua aparência deve comunicar essa diferença. O jogador não deve cair no vazio nem ser arremessado para fora do mapa. Se um salto alcançar a borda, a geometria estrutural e o sistema de recuperação garantem retorno a uma posição válida.
+Cones, cavaletes e fitas podem quebrar e voar, mas nunca são a única proteção da borda. Os blocos arquitetônicos do perímetro não podem ser destruídos e garantem que o jogador não caia no vazio nem ultrapasse os limites por salto ou colisão.
 
 ## 5. Modelagem e construção do cenário
 
@@ -257,7 +262,7 @@ Componentes do controlador:
 
 Definições anteriores mantidas como ponto de partida: aceleração automática, direção manual, botão de freio e derrapagem com freio + direção. Quando praticamente parado, avaliar ré acionada de modo explícito, sem conflito com o freio. Nitro com ativação manual. Controles à esquerda/direita conforme teste de ergonomia.
 
-O tocar e soltar deve responder imediatamente. Curva de input e suavização precisam ser mínimas; o jogador não deve sentir atraso para iniciar uma deriva. Não lotar a tela com marchas, acelerador, embreagem, mapa e menus. Botão de pausa e informações de serviço devem ocupar espaço reduzido.
+O tocar e soltar deve responder imediatamente. Curva de input e suavização precisam ser mínimas; o jogador não deve sentir atraso para iniciar uma deriva. Não lotar a tela com marchas, acelerador, embreagem, mapa grande e menus. O minimapa segue a seção 15. Botão de pausa e informações de serviço devem ocupar espaço reduzido.
 
 ### 9.3 Nitro
 
@@ -421,7 +426,9 @@ Crazy Taxi: World Tour serve como referência de sensação de velocidade e visi
 
 Proposta inicial: câmera de perseguição elevada, mostrando a zona à frente, lateral, aproximação de pedestres e próxima curva. A câmera acompanha com suavidade e previsão baseada em velocidade, mas não atrasa em mudanças importantes de direção. FOV aumenta moderadamente com nitro/velocidade. Ajustar altura em túneis, paredes, viadutos e durante saltos. Usar teste de colisão ou SpringArm3D e evitar câmera atravessando fachadas. Tremor de colisão curto e escalonado; opção de reduzir tremor, efeitos e vibração.
 
-A seta de navegação, definida anteriormente, permanece como opção principal sem minimapa. A interface de navegação deve apontar para o destino/rota viável e não orientar através de barreiras ou edifícios. Para vias em níveis diferentes, separar distância planar de orientação real do percurso.
+**Definido em 28/12/2026:** o jogo tem um minimapa no canto superior esquerdo, em tamanho que não atrapalhe o jogador. Ele representa o mapa do jogo e mostra apenas as ruas, sem edifícios, em cinza-claro com transparência. Gira de acordo com o carro e é limitado por um círculo, porque a cidade é grande demais para caber inteira. Esta definição substitui a anterior, que previa a seta de navegação sem minimapa.
+
+A seta de navegação permanece, junto com o minimapa. A interface de navegação deve apontar para o destino/rota viável e não orientar através de barreiras ou edifícios. Para vias em níveis diferentes, separar distância planar de orientação real do percurso.
 
 ## 16. Trabalhos e ofertas
 
@@ -468,7 +475,7 @@ Arquitetura recomendada: servidor dedicado autoritativo sobre serviços, relógi
 
 ## 18. Interface e feedback
 
-Layout horizontal. Informação primária: dinheiro acumulado, tarefa ativa, destino, indicadores de disponibilidade/capacidade e tempo quando necessário. Seta de direção, área de parada e notificações claras. A garagem apresenta quatro veículos de forma comparável, passageiros e pacotes em destaque, além de atributos relativos. Não esconder a capacidade em texto secundário.
+Layout horizontal. Informação primária: dinheiro acumulado, tarefa ativa, destino, indicadores de disponibilidade/capacidade e tempo quando necessário. Minimapa no canto superior esquerdo (seção 15), seta de direção, área de parada e notificações claras. A garagem apresenta quatro veículos de forma comparável, passageiros e pacotes em destaque, além de atributos relativos. Não esconder a capacidade em texto secundário.
 
 Prioridade da apresentação: a estrada, o próximo cruzamento e os riscos próximos. Evitar notificação grande sobre pedestres ou direção. Ofertas são aceitas sem navegar por telas complexas. Caso o smartphone virtual retorne no projeto, somente parado para menus detalhados, com notificações pequenas durante direção.
 
@@ -505,7 +512,7 @@ Definições de veículos, objetos destrutíveis, zonas e missões devem ser Res
 
 ### 20.2 Streaming
 
-Particionar os 3 km² em setores a dimensionar conforme perfil e layout das vias. Proposta inicial: investigar células de 200 m de lado e ajustar com cruzamentos, túneis e quarteirões; não cortar viaduto ou segmento de rota sem ligação entre setores. Carregar recursos em background e instanciar em lotes; processamento de scene tree e recursos GPU respeita as restrições da engine. Antecipar o carregamento pela velocidade do veículo, não apenas pelo raio fixo. Com nitro, o jogador precisa ter estrada carregada antes de chegar nela.
+O mapa de 4 km² usa 100 setores de 200 m de lado. Manter a continuidade de viadutos e segmentos de rota entre setores. Carregar recursos em background e instanciar em lotes; processamento de scene tree e recursos GPU respeita as restrições da engine. Antecipar o carregamento pela velocidade do veículo, não apenas pelo raio fixo. Com nitro, o jogador precisa ter estrada carregada antes de chegar nela.
 
 Evitar carregar todos os interiores e props. O grafo de ruas e os dados essenciais de serviço podem ficar leves e disponíveis separadamente das malhas. Em multiplayer, a área ativa considera jogadores distantes e a arquitetura do servidor.
 
@@ -548,10 +555,10 @@ Orçamento final de RAM/VRAM, polígonos, draw calls e NPCs depende dos aparelho
 | 3. Pedestres | Multidão com proteção antecipatória, reações e animais | Nenhum contato/atropelamento, inclusive alta velocidade, curva, ré, salto, destroços e multidão |
 | 4. Vertical slice | Bairro com arte, textura, iluminação, garagem de quatro veículos e ao menos um ciclo de serviço | Jogabilidade completa com alta densidade e desempenho no hardware real |
 | 5. Rede | Pequena partida de teste com autoridade e sincronização | Serviço não duplica, colisões estáveis e latência tolerável |
-| 6. Cidade completa | Expandir até o recorte de ~3 km², quatro aplicativos e jobs variados | Continuidade, densidade e desempenho em todo o mapa |
+| 6. Cidade completa | Detalhar o recorte de 4 km², quatro aplicativos e jobs variados | Continuidade, densidade e desempenho em todo o mapa |
 | 7. Polimento | Garagem/loja, áudio, controles, acessibilidade, ajustes de economia, rede | Sessão completa jogável, estável e divertida |
 
-Recomendação crítica: não construir os 3 km² completos antes da fase 4. Se a física ou o controle não forem divertidos num único cruzamento, não será a Avenida Paulista inteira que resolverá o problema.
+A estrutura viária e geográfica de 4 km² antecede a modelagem definitiva dos monumentos e o detalhamento da cidade. Se a física ou o controle não forem divertidos num único cruzamento, não será a Avenida Paulista inteira que resolverá o problema.
 
 ## 23. Critérios de aceitação e testes
 
@@ -664,4 +671,4 @@ As seguintes fontes sustentam a análise pública da referência e as propostas 
 - Godot, Navegação: https://docs.godotengine.org/en/stable/classes/class_navigationagent3d.html
 - Godot, multiplayer: https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html
 
-**Fim da versão 2.0.**
+**Fim da versão 2.1.**

@@ -12,7 +12,7 @@
     "update": "A different app version is required.",
     "retry": "Retry",
     "store": "Open store",
-    "play": "Play",
+    "play": "Play", "loading": "Loading…",
     "back": "Back",
     "test": "3D test track",
     "demo": "LOCAL TEST",
@@ -29,7 +29,11 @@
     "nitro": "Nitro",
     "seconds": "%d s",
     "speed": "%d km/h",
-    "reverse": "Reverse"
+    "reverse": "Reverse",
+    "shouts_people": ["Hey, watch it!", "This is a sidewalk, pal!", "In a hurry, champ?", "Look where you're going!", "Where's the fire?", "That was close!", "People here, hello!", "What was that?!", "Think you're a racer?", "I'm writing down that plate!", "Where'd you get that license?", "My heart, folks!", "Brakes exist, you know?", "Are you nuts?"],
+    "shouts_elder": ["We used to drive properly!", "Respect your elders!", "Oh, my back!", "I'm telling your mother!", "Kids these days…"],
+    "shouts_child": ["Hey! I'm right here!", "That's not nice, mister!", "I'm telling my mom!", "Don't you look?"],
+    "shouts_seat": ["Mind the chair, man!", "Good brakes only around here!", "It's my sidewalk too!", "My wheels respect the crossing. Yours?"]
   },
   "pt-BR": {
     "brand": "TRAMPO",
@@ -44,7 +48,7 @@
     "update": "É necessária outra versão do aplicativo.",
     "retry": "Tentar novamente",
     "store": "Abrir loja",
-    "play": "Jogar",
+    "play": "Jogar", "loading": "Carregando…",
     "back": "Voltar",
     "test": "Pista de teste 3D",
     "demo": "TESTE LOCAL",
@@ -61,7 +65,11 @@
     "nitro": "Nitro",
     "seconds": "%d s",
     "speed": "%d km/h",
-    "reverse": "Ré"
+    "reverse": "Ré",
+    "shouts_people": ["Ô, cuidado aí!", "Calçada não é rua, não!", "Tá com pressa, campeão?", "Olha por onde anda!", "Vai tirar o pai da forca?", "Quase, hein?!", "Tem gente aqui, ó!", "Que é isso, meu!", "Tá achando que é piloto?", "Vou anotar essa placa!", "Comprou a carta onde?", "Meu coração, gente!", "Freio existe, sabia?", "Tá doido, é?"],
+    "shouts_elder": ["Na minha época se dirigia direito!", "Respeita os mais velhos!", "Ai, minhas costas!", "Vou contar pra sua mãe!", "Que juventude, viu…"],
+    "shouts_child": ["Ei! Eu tô aqui!", "Tio, que feio!", "Vou contar pra minha mãe!", "Você não olha, não?"],
+    "shouts_seat": ["Olha a cadeira, meu!", "Aqui só passa quem tem freio bom!", "A calçada é minha também!", "Minha roda respeita a faixa. E a sua?"]
   },
   "es": {
     "brand": "TRAMPO",
@@ -76,7 +84,7 @@
     "update": "Se requiere otra versión de la aplicación.",
     "retry": "Reintentar",
     "store": "Abrir tienda",
-    "play": "Jugar",
+    "play": "Jugar", "loading": "Cargando…",
     "back": "Volver",
     "test": "Pista de prueba 3D",
     "demo": "PRUEBA LOCAL",
@@ -93,6 +101,10 @@
     "nitro": "Nitro",
     "seconds": "%d s",
     "speed": "%d km/h",
-    "reverse": "Reversa"
+    "reverse": "Reversa",
+    "shouts_people": ["¡Eh, cuidado!", "¡Esto es una acera, amigo!", "¿Mucha prisa, campeón?", "¡Mira por dónde vas!", "¿Dónde es el incendio?", "¡Por poco!", "¡Aquí hay gente!", "¿Pero qué fue eso?", "¿Te crees piloto?", "¡Voy a anotar la placa!", "¿Dónde compraste el carné?", "¡Ay, mi corazón!", "El freno existe, ¿sabías?", "¿Estás loco?"],
+    "shouts_elder": ["¡Antes se conducía bien!", "¡Respeta a los mayores!", "¡Ay, mi espalda!", "¡Se lo diré a tu madre!", "Ay, esta juventud…"],
+    "shouts_child": ["¡Eh! ¡Estoy aquí!", "¡Qué feo, señor!", "¡Se lo diré a mi mamá!", "¿No miras o qué?"],
+    "shouts_seat": ["¡Cuidado con la silla!", "¡Aquí solo con buenos frenos!", "¡La acera también es mía!", "Mis ruedas respetan el paso. ¿Y las tuyas?"]
   }
 }

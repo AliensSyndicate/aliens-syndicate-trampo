@@ -21,10 +21,14 @@ func run() -> void:
 	preload("../services/scene_router.gd").unlocked = true
 	change_scene_to_file("res://scenes/game.tscn")
 	await scene_changed
+	preload("arena.gd").install(current_scene)
 	tour = current_scene.get_node("Tour")
 	traffic = tour.traffic
 	car = tour.car
 	cam = tour.get_node("Camera")
+	# The match begins once the ground can be measured.
+	await physics_frame
+	await physics_frame
 	tour.set_physics_process(false)
 	await parked_driver()
 	await wreck_on_avenue()
@@ -36,7 +40,10 @@ func run() -> void:
 	await stress()
 	quit(int(failed))
 
-func start(where: Vector3) -> void:
+# With the car out of the way, or by request, life goes on around the middle of
+# the track.
+func start(where: Vector3,middle := where.x>=200) -> void:
+	traffic.anchor = Vector2.ZERO if middle else Vector2.INF
 	tour.restart()
 	car.position = where
 	car.velocity = Vector3.ZERO
@@ -60,18 +67,36 @@ func wait_for_gap(z: float) -> void:
 	var clear := false
 	while not clear:
 		await simulate(0.1)
-		clear = traffic.flow.groups[0].all(func(npc): return absf(npc.position.x)>9 or npc.position.z<z-8 or npc.position.z>z+24)
+		clear = traffic.flow.cars.all(func(npc): return absf(npc.position.x)>9 or npc.position.z<z-8 or npc.position.z>z+24)
+
+# Those who come up behind that body in its own lane, and how many of them get
+# past it. Watches at least 40 s, and until three did or two minutes are over.
+func stream(body: Node3D) -> Array:
+	var came := {}
+	var past := {}
+	for i in 24:
+		await simulate(5,func():
+			if body!=car:
+				body.unseen = 0
+			for npc in traffic.flow.cars:
+				var at: Vector3 = npc.position-body.position
+				if npc==body or npc.basis.z.z<0.7:
+					continue
+				if absf(at.x)<1.2 and at.z>8 and at.z<30:
+					came[npc] = true
+				elif came.has(npc) and at.z<-8:
+					past[npc] = true)
+		if i>=7 and past.size()>=3 and came.size()-past.size()<=1:
+			break
+	return [came.size(),past.size()]
 
 func parked_driver() -> void:
 	await start(Vector3(300,0,300))
 	await wait_for_gap(-50)
 	car.position = ground(2,-50)
-	var stats := {near=INF}
-	await simulate(45,func():
-		for npc in traffic.flow.groups[0]:
-			stats.near = minf(stats.near,npc.position.distance_to(car.position)))
+	var flowed := await stream(car)
 	check(traffic.impacts==0,"traffic never hits a parked driver",traffic.impacts)
-	check(traffic.flow.detours>0,"traffic goes around the parked driver",traffic.flow.detours)
+	check(traffic.flow.detours>0 and flowed[1]>=3 and flowed[0]-flowed[1]<=1,"traffic goes around the parked driver",flowed)
 
 func wreck_on_avenue() -> void:
 	await start(Vector3(300,0,300))
@@ -84,14 +109,9 @@ func wreck_on_avenue() -> void:
 	wreck.linear_velocity = Vector3.ZERO
 	wreck.global_transform = Transform3D(Basis.IDENTITY,ground(2,-45,wreck.size.y/2+0.03))
 	var spot: Vector3 = wreck.position
-	var passed := {}
-	await simulate(50,func():
-		for npc in traffic.flow.groups[0]:
-			if npc!=wreck and absf(npc.position.x)<9 and npc.position.z< -56 and npc.position.z> -70:
-				passed[npc] = true
-		wreck.unseen = 0)
+	var flowed := await stream(wreck)
 	check(spot.distance_to(wreck.position)<0.5,"wreck is not rammed",spot.distance_to(wreck.position))
-	check(passed.size()>=5,"traffic keeps flowing past a wreck",passed.size())
+	check(flowed[1]>=3 and flowed[0]-flowed[1]<=1,"traffic keeps flowing past a wreck",flowed)
 
 func resting_wrecks() -> void:
 	var kept := {}
@@ -125,7 +145,7 @@ func resting_wrecks() -> void:
 func furniture() -> void:
 	for kind in [Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL,Kind.BARRICADE]:
 		await start(Vector3(300,0,300))
-		var props: Array = traffic.fleet.filter(func(p): return p.kind==kind)
+		var props: Array = traffic.props.filter(func(p): return p.spot and p.kind==kind)
 		var prop: Node = props[0]
 		var place: Transform3D = prop.global_transform
 		car.position = place.origin*Vector3(1,0,1)+Vector3(0,C.height(place.origin.z)+0.02,2.3)
@@ -138,6 +158,17 @@ func furniture() -> void:
 		var resting: bool = prop.fragments.all(func(p): return p.sleeping or p.linear_velocity.length()<0.3)
 		check(parts==3 and hidden and keeps and resting,"%s breaks in three and settles" % Kind.keys()[kind],[parts,hidden,keeps,resting])
 
+# The closest object of a kind, moved to a given place.
+func stand(kind: int,x: float,z: float) -> Node3D:
+	var place := ground(x,z)
+	var props: Array = traffic.props.filter(func(p): return p.spot and p.kind==kind)
+	props.sort_custom(func(a,b): return a.position.distance_to(place)<b.position.distance_to(place))
+	var prop: Node3D = props[0]
+	prop.original = Transform3D(Basis.IDENTITY,ground(x,z,prop.size.y/2+0.015))
+	prop.next_slot = prop.original
+	traffic.restore(prop)
+	return prop
+
 # Debris may cross the view for an instant, never hide the car for long.
 func visibility() -> void:
 	var ray := PhysicsRayQueryParameters3D.new()
@@ -147,7 +178,7 @@ func visibility() -> void:
 		for speed in [10.0,20.0,30.0]:
 			await start(ground(9.8,70,0.1))
 			tour.set_physics_process(true)
-			var prop: Node = traffic.fleet.filter(func(p): return p.kind==kind and p.position.x>9.5-float(kind==Kind.POLE) and p.position.x<11 and p.position.z>20)[0]
+			var prop := stand(kind,8.9 if kind==Kind.POLE else 10.0,40)
 			car.position = ground(prop.position.x,prop.position.z+14,0.1)
 			car.velocity = Vector3.FORWARD*speed
 			car.top_speed = speed
@@ -164,14 +195,14 @@ func visibility() -> void:
 				hidden = hidden+DT if covered else 0.0
 				var name := "%s %d" % [Kind.keys()[kind],speed]
 				longest[name] = snappedf(maxf(longest.get(name,0.0),hidden),0.01)
-			check(prop.loose,"%s was hit at %d m/s" % [Kind.keys()[kind],speed])
+			check(prop.loose,"%s was hit at %d m/s" % [Kind.keys()[kind],speed],[car.position,car.speed,tour.crowd.holds,tour.crowd.rescues,traffic.impacts])
 	car.top_speed = 24
 	tour.set_physics_process(false)
 	check(longest.values().max()<0.4,"debris never hides the car for long",longest)
 
 func budget() -> void:
 	await start(Vector3(300,0,300))
-	var props: Array = traffic.fleet.filter(func(p): return p.kind in [Kind.POLE,Kind.TREE])
+	var props: Array = traffic.props.filter(func(p): return p.spot and p.kind in [Kind.POLE,Kind.TREE])
 	for i in props.size():
 		if i%3==0:
 			traffic.breaks = 0
@@ -185,8 +216,8 @@ func budget() -> void:
 	await simulate(1)
 
 func regeneration() -> void:
-	await start(ground(4,70,0.35))
-	var prop: Node = traffic.fleet.filter(func(p): return p.kind==Kind.POLE and p.position.z<-60)[0]
+	await start(ground(4,70,0.35),true)
+	var prop: Node = traffic.props.filter(func(p): return p.spot and p.kind==Kind.POLE and p.position.z<-60)[0]
 	prop.strike(Vector3.FORWARD*20,prop.position+Vector3.BACK*2)
 	cam.position = prop.position+Vector3(0,3,30)
 	cam.look_at(prop.position)
@@ -229,14 +260,19 @@ func stress() -> void:
 		await physics_frame
 		stuck = stuck+DT if car.speed<0.6 else 0.0
 		longest = maxf(longest,stuck)
-		worst = maxf(worst,maxf(absf(car.position.x)-88.5,absf(car.position.z)-148.5))
+		worst = maxf(worst,maxf(absf(car.position.x)-1000,absf(car.position.z)-1000))
 		if i%30==0:
 			wrecks = maxi(wrecks,traffic.broken.size())
 			for body in traffic.broken:
-				top = maxf(top,body.linear_velocity.length())
 				fallen = maxf(fallen,-body.position.y)
+		# What is left at the end of each step is what gets drawn.
+		await process_frame
+		for body in traffic.broken:
+			top = maxf(top,body.linear_velocity.length())
+			for piece in body.fragments:
+				top = maxf(top,piece.linear_velocity.length())
 	check(fallen<20,"no wreck falls forever",fallen)
 	check(worst<=0,"driver stays inside the boundary",worst)
 	check(longest<6,"driver is never stuck for long",longest)
-	check(top<60 and is_finite(top),"no runaway impulses",top)
+	check(top<41 and is_finite(top),"no runaway impulses",top)
 	check(traffic.impacts>5,"plenty of chaos",[traffic.impacts,wrecks])

@@ -4,7 +4,7 @@ Atue como engenheiro sênior de jogos Godot 4. Implemente exclusivamente a etapa
 
 ## Objetivo e escopo
 
-TRAMPO é um jogo 3D de direção arcade em São Paulo condensada (~3 km²), inspirado na filosofia de Crazy Taxi, com trânsito intenso, física exagerada e multiplayer futuro de até dez jogadores. Nesta etapa, entregue apenas a fundação de aplicação, não o mapa final, física, tráfego, garagem, economia completa ou multiplayer. Não copiar assets da referência.
+TRAMPO é um jogo 3D de direção arcade em São Paulo condensada (4 km²), inspirado na filosofia de Crazy Taxi, com trânsito intenso, física exagerada e multiplayer futuro de até dez jogadores. Nesta etapa, entregue apenas a fundação de aplicação, não o mapa final, física, tráfego, garagem, economia completa ou multiplayer. Não copiar assets da referência.
 
 ## Plataforma e localização
 

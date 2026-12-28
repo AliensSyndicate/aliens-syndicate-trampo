@@ -1,80 +1,147 @@
 extends SceneTree
+# Traffic on the real streets, in places as different as the avenue where the
+# match starts and the tightest junctions of the old centre: nobody touches,
+# nobody runs a red light, queues form and dissolve, and nothing seizes up.
 const Traffic = preload("../world/traffic.gd")
+const Streets = preload("../world/streets.gd")
+const Data = preload("../world/sp_osm_data.gd")
+const Plan = preload("../world/city_plan.gd")
+const Soil = preload("../world/soil.gd")
+const PLACES := [Vector2(-530,623),Vector2(150,-450),Vector2(-150,-120),Vector2(-130,20),Vector2(570,-600),Vector2(350,250),
+	Vector2(-100,-600),Vector2(820,380),Vector2(650,-100),Vector2(-700,0),Vector2(0,850),Vector2(500,600)]
+const SECONDS := 100
 var failed := false
+var touching := {}
+var reds := 0
+var queues := 0
+var waited := 0
+var resumed := 0
+var changes := 0
+var slowest := INF
+var stuck := 0.0
+var leap := 0.0
+var spin := 0.0
 
 func _initialize() -> void:
 	run.call_deferred()
 
-func check(ok: bool,label: String) -> void:
-	print("PASS " if ok else "FAIL ",label)
+func check(ok: bool,label: String,detail: Variant = "") -> void:
+	print("PASS " if ok else "FAIL ",label," ",detail)
 	failed = failed or not ok
 
 func run() -> void:
+	Soil.guess = func(x: float,z: float) -> float: return Plan.point(x,z).y
 	var t := Traffic.new()
+	t.settle_in(Streets.open(Data))
 	root.add_child(t)
-	var stopped := [false,false,false,false]
-	var resumed := stopped.duplicate()
-	var waited := {}
-	var queue := false
-	var previous := {}
-	var violations := 0
-	var near := 0
-	var counts := {}
-	var fps := 60 if "--60" in OS.get_cmdline_user_args() else 30
-	for tick in 180*fps:
-		var dt := 1.0/fps
-		t.lights.step(dt)
-		t.flow.advance(dt,t.lights)
-		check_exclusive(t.lights.states)
-		for lane in 4:
-			var stationary := 0
-			for car in t.flow.groups[lane]:
-				var gap := t.flow.gap_to_stop(car)
-				var go: bool = t.lights.states[0 if lane<2 else 1]==2
-				if previous.get(car,-1.0)>=-0.01 and gap< -0.01 and t.lights.states[0 if lane<2 else 1]==0:
-					violations += 1
-				previous[car] = gap
-				if car.cruise<0.05 and gap>=-0.01 and gap<40:
-					stationary += 1
-					if gap<0.2:
-						stopped[lane] = true
-						waited[car] = true
-				if waited.has(car) and go and gap< -2:
-					resumed[lane] = true
-				car.next_slot = t.flow.slot(car)
-			if stationary>=2:
-				queue = true
-		if tick%3!=0:
-			continue
-		for i in 40:
-			var a := t.fleet[i]
-			for j in range(i+1,40):
-				var b := t.fleet[j]
-				var delta := b.next_slot.origin-a.next_slot.origin
-				if delta.length_squared()>81:
-					continue
-				var overlap := true
-				for axis in [a.next_slot.basis.x,a.next_slot.basis.z,b.next_slot.basis.x,b.next_slot.basis.z]:
-					if absf(axis.dot(delta)) >= radius(a,axis)+radius(b,axis)-0.02:
-						overlap = false
-						break
-				if overlap:
-					near += 1
-					var key := str(a.lane)+"/"+str(b.lane)
-					counts[key] = counts.get(key,0)+1
-					if counts[key]<=2:
-						print(key," ",a.next_slot.origin," ",b.next_slot.origin)
-	check(not stopped.has(false),"all approaches stop")
-	check(not resumed.has(false),"all approaches resume")
-	check(queue,"queue formed")
-	check(t.flow.changes>10,"lane changes")
-	check(violations==0,"no red crossings "+str(violations))
-	check(near==0,"no NPC overlap "+str(counts))
+	# At sixty steps per second the places are shared by two runs.
+	var args := OS.get_cmdline_user_args()
+	for i in PLACES.size():
+		if not "--60" in args or i%2==int("--odd" in args):
+			live(t,PLACES[i])
+	var share := 0.5 if "--60" in args else 1.0
+	check(touching.is_empty(),"vehicles never touch",touching)
+	check(reds==0,"no red crossings",reds)
+	check(queues>20 and waited>100*share,"queues form at the lights",[queues,waited])
+	check(resumed>waited*0.7,"and move on when they open",resumed)
+	check(changes>40*share,"lane changes",changes)
+	check(slowest>3.2,"traffic keeps moving everywhere","%.1f m/s in the slowest place" % slowest)
+	check(stuck<60,"nobody waits for ever","%.0f s" % stuck)
+	check(leap<0.35 and spin<4.5,"smooth paths","leap %.2f m, %.1f rad/s" % [leap,spin])
 	quit(int(failed))
 
-func radius(car: Node,axis: Vector3) -> float:
-	return (absf(axis.dot(car.next_slot.basis.x))*car.size.x + absf(axis.dot(car.next_slot.basis.z))*car.size.z)*0.5
+func live(t: Traffic,place: Vector2) -> void:
+	t.anchor = place
+	t.look_from(Vector3.ZERO)
+	t.reset()
+	check(t.flow.cars.size()==40,"40 vehicles around %s" % place,t.flow.cars.size())
+	var fps := 60 if "--60" in OS.get_cmdline_user_args() else 30
+	var dt := 1.0/fps
+	var last := {}
+	var line := {}
+	var travelled := 0.0
+	for tick in SECONDS*fps:
+		t.lights.step(dt)
+		t.flow.focus = place
+		t.flow.advance(dt,t.lights)
+		exclusive(t.lights.states)
+		var standing := {}
+		for npc in t.flow.cars:
+			npc.next_slot = t.flow.slot(npc)
+			var before: Array = last.get(npc,[])
+			if not before.is_empty():
+				var moved: float = npc.next_slot.origin.distance_to(before[0].origin)
+				travelled += moved
+				leap = maxf(leap,moved-npc.cruise*dt)
+				var turned := absf(npc.next_slot.basis.z.signed_angle_to(before[0].basis.z,Vector3.UP))/dt
+				if turned>4 and OS.has_environment("DETAIL"):
+					print("  %.1f rad/s on %s, turn %s, %.1f long at %.1f m/s, at %.1f, yaw %.2f" % [turned,npc.way.title,npc.turn.id if npc.turn else -1,npc.size.z,npc.cruise,npc.distance,npc.yaw])
+				spin = maxf(spin,turned)
+				# From behind the line into the junction.
+				if npc.committed and not before[1] and before[2]==npc.way and npc.way.light>=0 and t.lights.look(npc.way.light)==0:
+					reds += 1
+			last[npc] = [npc.next_slot,npc.committed or npc.turn!=null,npc.way]
+			stuck = maxf(stuck,npc.still)
+			if OS.has_environment("DETAIL") and npc.still>55 and npc.still<55+dt:
+				report(t,npc,place)
+			if npc.cruise<0.05 and not npc.turn and npc.way.light>=0:
+				standing[npc.way] = standing.get(npc.way,0)+1
+				if t.flow.gap_to_stop(npc)<0.5 and not line.has(npc):
+					line[npc] = npc.way
+					waited += 1
+			if line.has(npc) and (npc.turn or npc.way!=line[npc]):
+				line.erase(npc)
+				resumed += 1
+		if tick%fps==0:
+			queues += standing.values().filter(func(n): return n>=2).size()
+		if tick%(fps/10)==0:
+			contacts(t.flow.cars)
+		for npc in t.flow.cars:
+			npc.transform = npc.next_slot
+		t.turn = (t.turn+1)%16
+		t.renew()
+		for npc in t.vehicles:
+			# Started again somewhere else.
+			if last.has(npc) and npc.position!=last[npc][0].origin:
+				last.erase(npc)
+				line.erase(npc)
+	changes += t.flow.changes
+	slowest = minf(slowest,travelled/SECONDS/40)
 
-func check_exclusive(states: Array) -> void:
-	if states[0]!=0 and states[1]!=0:
-		failed = true
+func report(t: Traffic,npc: Node3D,place: Vector2) -> void:
+	var knot := t.streets.knots[npc.way.end]
+	print("  %.0f s on %s, way %d lane %d at %.1f/%.1f, %.0f m from %s, light %d, waited %.0f, detour %.1f" % [npc.still,npc.way.title,npc.way.id,npc.lane,npc.distance,npc.way.length,Vector2(npc.position.x,npc.position.z).distance_to(place),place,npc.way.light,npc.waited,npc.detour])
+	if not npc.plan:
+		return
+	print("    to %s (%.0f m), room %s; there: %s" % [npc.plan.to.title,npc.plan.to.length,t.flow.room_beyond(npc,npc.plan),npc.plan.to.cars.map(func(o): return "lane %d at %.0f %.1f m/s still %.0f" % [o.lane,o.distance,o.cruise,o.still])])
+	for o in knot.inside:
+		var q: Streets.Turn = o.pass_through if o.pass_through and o.pass_through.from.end==knot.id else o.plan
+		print("    inside: from %s to %s at %.0f/%.0f, clash %.0f, still %.0f" % [q.from.title,q.to.title,t.flow.progress(o,q),q.length,t.streets.clash(q,npc.plan),o.still])
+
+func contacts(cars: Array) -> void:
+	for i in cars.size():
+		var a: Node3D = cars[i]
+		for j in range(i+1,cars.size()):
+			var b: Node3D = cars[j]
+			var delta: Vector3 = b.next_slot.origin-a.next_slot.origin
+			if delta.length_squared()>81:
+				continue
+			var overlap := true
+			for axis: Vector3 in [a.next_slot.basis.x,a.next_slot.basis.z,b.next_slot.basis.x,b.next_slot.basis.z]:
+				if absf(axis.dot(delta))>=radius(a,axis)+radius(b,axis)-0.02:
+					overlap = false
+					break
+			if overlap:
+				var key := "%s x %s" % [a.way.title,b.way.title]
+				touching[key] = touching.get(key,0)+1
+				if OS.has_environment("DETAIL"):
+					for npc in [a,b]:
+						print("  %s way %d lane %d at %.1f/%.1f, turn %s of junction %s at %.1f/%.1f, offset %.1f, %.1f m/s, %.1f long, %s" % [key,npc.way.id,npc.lane,npc.distance,npc.way.length,npc.turn.id if npc.turn else -1,npc.turn.from.end if npc.turn else npc.way.end,npc.distance,npc.turn.length if npc.turn else 0.0,npc.offset,npc.cruise,npc.size.z,npc.next_slot.origin])
+
+func radius(car: Node,axis: Vector3) -> float:
+	return (absf(axis.dot(car.next_slot.basis.x))*car.size.x+absf(axis.dot(car.next_slot.basis.z))*car.size.z)*0.5
+
+func exclusive(states: Array) -> void:
+	for pair in range(0,states.size(),2):
+		if states[pair]!=0 and states[pair+1]!=0:
+			failed = true

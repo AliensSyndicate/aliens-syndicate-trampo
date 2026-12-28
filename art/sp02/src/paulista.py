@@ -269,9 +269,9 @@ def copan(g):
     g.box((0,-22.92,4.23),(20,.56,2.8),CHARCOAL)
     g.text('COPAN',(0,-23.23,4.27),13,1.89,CHALK)
     def pt(i,off,z):
-        t=(i/28-.5)
+        t=(i/18-.5)
         return t*75,sin(t*tau*.9)*12+off,z
-    for i in range(28):
+    for i in range(18):
         front=lambda off,low,hi: [pt(i,off,low),pt(i+1,off,low),pt(i+1,off,hi),pt(i,off,hi)]
         horizontal=lambda f,b,z: [pt(i,f,z),pt(i+1,f,z),pt(i+1,b,z),pt(i,b,z)]
         g.quad(front(7,6,94)[::-1],rng.choice(GLASS))
@@ -282,14 +282,15 @@ def copan(g):
             g.gloss=1
             g.quad(front(-7,z,z+2.93),rng.choice(GLASS))
             g.gloss=0
-            g.quad(front(7.06,z,z+.57)[::-1],PALE)
+            if j%3==0:
+                g.quad(front(7.06,z,z+.57)[::-1],PALE)
             for k in (0,1.465):
                 g.quad(front(-7.85,z+k,z+k+.44),CHALK)
                 g.quad(horizontal(-7.85,-7,z+k+.44),PALE)
                 g.quad(horizontal(-7.85,-7,z+k)[::-1],CONCRETE)
-    for i in (0,28):
+    for i in (0,18):
         g.box(pt(i,0,50),(.62,15.9,88),PALE)
-    for i in (3,10,17,24):
+    for i in (2,6,11,16):
         g.box(pt(i,0,95.39),(5.3,7,3),'d9cabb')
     for x in (-32,-19,19,32):
         _planter(g,x,-27,.07,8,3,rng)

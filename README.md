@@ -61,22 +61,125 @@ Ao entrar na pista, o hatch acelera gradualmente até o limite. Segure Freio à 
 
 Protótipo em CharacterBody3D com três esferas, aderência lateral variável e câmera de perseguição. O modelo visual é provisório. Execute `tools/godot --headless --fixed-fps 60 -s tests/drive.gd` para validar velocidade, freio, nitro, derrapagem, salto, aterrissagem e saída da barreira.
 
+### Minimapa
+
+scenes/minimap.gd mostra, no canto superior esquerdo, só as ruas em volta do carro, em cinza-claro transparente dentro de um círculo de 150 m de raio. O mapa gira com a câmera, que segue o carro, e a seta mostra o quanto o carro está de lado numa derrapagem. As ruas vêm de NODES e EDGES de world/sp_osm_data.gd, a mesma tabela que constrói a cidade, então uma mudança no mapa aparece nele sem nenhum passo extra. Tamanho, alcance, cores e largura das ruas são as constantes do começo do arquivo. Na vista aérea ele some.
+
+A cidade inteira é desenhada uma vez numa textura de 1 px por metro, e minimap.gdshader recorta e gira o trecho. No Galaxy S10 a taxa foi a mesma com e sem ele. `tests/run.sh minimap` confere ruas, giro e posição na tela. Com janela, o teste também compara os pixels com as ruas da cidade:
+
+```sh
+tools/godot --windowed --resolution 1280x720 -s tests/minimap.gd
+```
+
 ## Fase 2 · trânsito, colisões e objetos quebráveis
 
-Jogar ativa 40 veículos (motos, carros, vans e caminhões) em quatro rotas, com semáforos no cruzamento central, filas e troca de faixa. O passeio Rota oculta o trânsito para inspecionar a geometria. Os veículos são volumes de teste sem ocupantes.
+Jogar ativa 40 veículos (motos, carros, vans e caminhões) nas ruas reais do mapa. Eles acompanham o jogador: quem fica para trás sai de cena fora da vista e volta mais à frente, também fora da vista. O passeio Rota oculta o trânsito para inspecionar a geometria. Os veículos são volumes de teste sem ocupantes.
 
-- **Trânsito** (world/flow.gd): cada veículo decide a cada 6 passos de física e se move em todos. Freia para o jogador, para destroços e para veículos de outras rotas, contorna obstáculo parado na avenida central e só entra no cruzamento se houver espaço para sair. Fora da avenida central não há desvio, e a fila espera.
+- **Ruas** (world/streets.gd, streets.res): faixas por sentido, conversões, semáforos, calçadas, travessias e lugares para objetos, calculados a partir das tabelas do mapa e conferidos contra as paredes de verdade.
+- **Trânsito** (world/flow.gd, signals.gd): cada veículo decide a cada 6 passos de física, ou a cada 12 além de 70 m do jogador. Freia para o jogador, para destroços e para quem cruza, contorna obstáculo parado quando a faixa ao lado permite e só entra no cruzamento se houver espaço para sair. Quem espera demais por uma conversão escolhe outra.
 - **Colisões** (world/traffic_body.gd): o primeiro contato tira o veículo da faixa e o entrega à física. A partir daí ele é empurrado conforme a massa e nunca age como parede. A 24 m/s, no teste, moto e carro quase não freiam o hatch, a van tira cerca de um quarto da velocidade e o caminhão a derruba para perto de 5 m/s.
-- **Objetos** (world/layout.gd): cones, cavaletes, postes, árvores, carrinhos e semáforos são dados com tipo, x, z e giro. Cones se deslocam. Os demais trocam o modelo intacto por três partes prontas. Acima de 45 partes ou de 4 quebras no mesmo passo, tombam inteiros. Além de 75 m, cada objeto vira um painel plano feito das mesmas caixas.
+- **Objetos** (world/traffic.gd): cones, cavaletes, postes, árvores, carrinhos e semáforos ocupam os lugares calculados perto do jogador. Cones se deslocam. Os demais trocam o modelo intacto por três partes prontas. Acima de 45 partes ou de 4 quebras no mesmo passo, tombam inteiros. Além de 75 m, cada objeto vira um painel plano feito das mesmas caixas.
 - **Retorno:** veículos após 5 s e objetos após 30 s fora da visão, sempre a mais de 40 m do jogador e com o lugar livre. Reiniciar recompõe tudo.
 - **Camadas:** 1 cenário, 2 trânsito e objetos intactos, 4 jogador, 8 partes quebradas, 16 veículos batidos.
 
 ### Contato entre mapa e trânsito
 
-O trânsito lê as rotas e alturas de world/circuit.gd. Também supõe o cruzamento central na origem, a avenida em x = 0, as ruas externas em x = ±80 e as zonas de conversão de world/flow.gd (preferred, merge_distance e crossing_speed). Ao mudar rotas, larguras ou cruzamentos, ajuste flow.gd, signals.gd e layout.gd e rode os testes flow e chaos.
+Trânsito, objetos e pedestres não têm posições próprias. world/surveyor.gd lê NODES, EDGES, BUILDINGS e DEM_HEIGHTS de world/sp_osm_data.gd, mede cada faixa e calçada contra a colisão da cidade e guarda o resultado em world/streets.res, porque medir tudo no celular demoraria demais. A altura vem do chão sólido (world/soil.gd).
+
+**Sempre que o mapa mudar**, inclusive prédios, muros e desníveis fora dessas tabelas, refaça o arquivo:
+
+```sh
+tools/godot --headless -s tools/streets.gd -- --force
+tests/run.sh streets flow flow60 flow60_odd life life_east
+```
+
+A suíte streets reprova se o arquivo estiver velho em relação às tabelas, se alguma faixa, conversão ou calçada passar por dentro de uma parede ou se um trecho ficar sem saída. Onde algo sólido fecha a rua, o trânsito termina no cruzamento anterior.
 
 ### Testes e medição
 
 `tests/run.sh` roda todas as suítes ao mesmo tempo, com limite de 75 s cada. Passe nomes para rodar só algumas, como `tests/run.sh chaos flow`, e use `VERBOSE=1` para ver cada verificação.
 
-Builds debug imprimem uma linha `[perf]` a cada 5 s (`adb logcat -s godot:V`). No Galaxy S10 o percurso de teste ficou entre 35 e 44 FPS. A taxa não subiu ao remover cidade, céu ou interface, nem ao reduzir a resolução. O modo auto_fps do Android travava o jogo em 30 e chegava a 20, por isso project.godot usa swappy_mode=0. Cada combinação nova de opções de material é outro shader e aumenta o tempo de entrada no jogo, hoje de cerca de 3,5 s no S10.
+Builds debug imprimem uma linha `[perf]` a cada 5 s (`adb logcat -s godot:V`). No Galaxy S10, dirigindo no mapa com trânsito e pedestres, ficou entre 30 e 36 FPS, com p95 de 43 a 52 ms, e entre 24 e 32 depois de dez minutos seguidos de testes, com o aparelho quente. A pista de teste antiga fazia de 35 a 44. O que mais pesa é o desenho: com o carro parado, tirar a sombra ou o mapa poupou de 3 a 6 ms de GPU por quadro. Tirar da tela só as pessoas ou só os veículos não mudou a taxa. O modo auto_fps do Android travava o jogo em 30 e chegava a 20, por isso project.godot usa swappy_mode=0. Cada combinação nova de opções de material é outro shader e aumenta o tempo de entrada no jogo, hoje de cerca de 5 s no S10 na primeira vez, com o botão mostrando que carrega, e quase imediato ao voltar.
+
+## Fase 3 · pedestres e animais
+
+254 agentes de 20 tipos vivem nas calçadas em volta do jogador e o acompanham pela cidade: 16 tipos de pessoa (adultos, jovens, adolescentes, crianças, idosos e cadeirante), dois de cachorro, gato e pombo. Não há bebês. Os personagens são originais. A referência visual serviu só para proporção, roupas estampadas e textura pintada.
+
+- **Rotina** (world/crowd/walks.gd): calçadas das quadras reais com quatro faixas, espera na esquina e travessia no sinal aberto para eles. Uma pessoa em cada dez passeia com um cachorro.
+- **Ruas novas:** quem fica para trás reaparece perto do caminho do jogador, sempre fora da vista. Ninguém anda onde uma parede do mapa fecha a calçada.
+- **Percepção e fuga** (world/crowd/crowd.gd): cada um prevê o corredor do carro, inclusive em curva, escolhe um lugar seguro, antecipa o movimento e sai. Crianças, idosos, cadeirante e animais recebem mais margem. Pombos levantam voo e o gato se esconde. As pessoas reclamam em balões (scenes/shouts.gd), nos três idiomas.
+- **Última barreira:** ninguém é atropelado nem arremessado. O que a previsão deixar passar se resolve no mesmo passo de física: a pessoa sai de lado, o destroço cede ou o veículo para. Vale para o jogador, o trânsito, os veículos batidos e cada pedaço quebrado.
+- **Desenho** (world/crowd/cast.gd, living.gdshader): um único shader com ossos, paletas e estampas em texturas, um MultiMesh por tipo e distância. Quem está longe do perigo é simulado em passos longos e desenhado como deslize contínuo.
+
+### Refazer os personagens
+
+Tudo é gerado por código em art/gente/src, com o Blender em segundo plano. art/gente/pranchas mostra cada tipo de frente, lado e costas. A ordem é desenho e modelo (cast.py, figure.py, wardrobe.py, animals.py), esqueleto e animações (motion.py, instinct.py), gravação (act.py), empacotamento (pack.py) e importação no Godot (importer.gd). O resultado são world/crowd/cast.res e world/crowd/pages.png.
+
+### Testes da multidão
+
+tests/life.gd dirige o jogo de verdade por quatro regiões do mapa (Paulista, centro velho, Sé e Baixada) e confere se há trânsito e pessoas o tempo todo, se nada aparece nem some à vista, se ninguém anda no asfalto ou dentro de paredes e se ninguém é tocado. `SEED=7` muda o sorteio.
+
+tests/crowd.gd tenta atropelar de todas as formas da seção 23.3 do GDD: calçada, nitro, ré, zigue-zague, encurralar contra a parede, travessias, salto, destroços, veículos arremessados e perseguição. Um único contato reprova. A verificação usa as caixas reais dos objetos, sem reaproveitar a conta do jogo. Passe partes para rodar só algumas, `SEED=7` para outro sorteio e `DETAIL=1` para ver cada contato:
+
+```sh
+SEED=7 DETAIL=1 tools/godot --headless --fixed-fps 60 -s tests/crowd.gd -- chase debris
+```
+
+No Galaxy S10 a multidão custa cerca de 1,5 a 2,7 ms por passo de física e o trânsito, de 1,7 a 4 ms. tests/life.gd também passou no aparelho.
+
+## Áudio · efeitos sonoros e ambiência
+
+Todos os sons são originais, sintetizados por código em art/som/src e guardados em audio/banco. Não há música de fundo nem chamada de rede. O áudio só observa o jogo, depois de cada passo de física, e usa um sorteio próprio, por isso ligar ou desligar o som não muda uma partida.
+
+- **Núcleo** (audio/sound.gd, catalog.gd): emissores reaproveitados, prioridade, limite por som e por distância, variações que não se repetem em seguida, atenuação, Doppler e abafamento atrás de paredes. As regras de cada família ficam em catalog.gd.
+- **Canais** (default_bus_layout.tres): Vehicles, Tires, Nitro, Collisions, Destruction, Pedestrians, Passengers, Animals, Emergency, Environment, Weather, Interface e Events, sob o Master. Street recebe o que soa dentro da rua e ganha o eco de túneis e viadutos. Uma tela de opções só precisa de `set_volume(canal, 0 a 1)`, `volume(canal)` e `apply(dicionário)`.
+- **Carro do jogador** (driver.gd, motor.gd): motor por camadas com marchas, pneus conforme o piso, freada, derrapagem, guias, saltos, nitro, batidas e raspões.
+- **Trânsito e objetos** (fleet.gd): motores dos sete veículos mais próximos, buzinas de quem é bloqueado, contorna o carro parado ou leva uma fina, capotagens montadas contato a contato e quebra em três momentos.
+- **Cidade** (town.gd, ground.gd): camas sonoras por região com transição gradual e acontecimentos avulsos, inclusive com o carro parado.
+- **Vida** (fauna.gd): passos, vozes, cachorros, gatos, pombos, pássaros e folhagem. Não existe som de atropelamento, ferimento ou morte.
+- **Clima** (sky.gd): cinco níveis de chuva, gotas na lataria, poças, vento, trovões e a passagem por túneis.
+
+### Prontos para chamar
+
+O jogo ainda não tem estas mecânicas. Os sons esperam por elas. `stage` é `tour.stage` e `hub` é o nó de `Sound.wake(get_tree())`.
+
+```gdscript
+stage.sky.set_weather(chuva, vento, tempestade)        # de 0 a 1, na cidade toda
+stage.sky.set_region("Avenida Paulista", chuva, vento, tempestade) # nomes em Town.REGIONS
+stage.fleet.explode(lugar, "pequena")                  # "media" ou "intensa"
+stage.fleet.destroy("lixeira", lugar, força)           # nomes em Fleet.MATTER
+stage.town.call_siren(lugar, "ambulancia")             # "bombeiro" ou "policia"
+stage.driver.honk(1)                                   # buzina do jogador: 0 curta, 1 média, 2 longa
+hub.play("evento/embarque")                            # um arquivo de audio/banco/evento
+```
+
+### Contato entre mapa e áudio
+
+ground.gd descobre o piso pelas ruas, parques e lugares do mapa e aceita que qualquer tabela mude de nome ou deixe de existir. Ruas de pedra, terra e concreto são reconhecidas pelo nome, nas listas do começo do arquivo. Um corpo do cenário pode responder por si:
+
+```gdscript
+corpo.set_meta("piso", "paralelepipedo") # asfalto, calcada, paralelepipedo, concreto, terra ou grama
+corpo.set_meta("som", "barreira")        # em que o carro bateu: parede ou barreira
+```
+
+### Refazer os sons
+
+O sintetizador usa o numpy que vem no Blender. Sem argumentos refaz tudo. Com nomes, só aquelas famílias.
+
+```sh
+/Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.13 -I art/som/src/build.py motor pneu
+```
+
+Variações de um mesmo som terminam em _0, _1, _2. Para trocar um som sintetizado por uma gravação, mantenha o nome do arquivo.
+
+### Testes do áudio
+
+tests/audio.gd confere cada atividade da especificação dentro de uma partida, em tempo real. Passe partes para rodar só algumas: bank, ground, mixer, drive, tires, crash, roll, break, city, life, weather e pause.
+
+```sh
+tools/godot --headless -s tests/audio.gd -- crash roll
+```
+
+No Galaxy S10 a suíte inteira passou. A gravação da saída do próprio aparelho, dirigindo no mapa novo, ficou entre -15 e -16,5 LUFS, com pico de -0,8 dB e sem cortes. O áudio custa de 0,5 a 0,8 ms por passo de física e de 0,4 a 1,2 ms por quadro. A taxa ficou entre 28 e 41 FPS, com o mínimo na tempestade.
+
+As suítes de física rodam em tests/arena.gd, uma pista própria que não muda com o mapa. A parte ground, tests/drive.gd, tests/life.gd, tests/flow.gd e tests/streets.gd usam o mapa de verdade.

@@ -1,17 +1,28 @@
 extends SceneTree
-var car := preload("../world/hatch.gd").new()
+const Hatch = preload("../world/hatch.gd")
+const Plan = preload("../world/city_plan.gd")
+const Arena = preload("arena.gd")
+var car := Hatch.new()
 var failed := false
+var pending := 0
+var graph: RefCounted
 
-func check(value: bool, title: String) -> void:
-	print("PASS " if value else "FAIL ",title," ",car.position," ",car.speed)
+func check(value: bool, title: String,vehicle: Hatch = null) -> void:
+	if not vehicle:
+		vehicle = car
+	print("PASS " if value else "FAIL ",title," ",vehicle.position," ",vehicle.speed)
 	failed = failed or not value
 
 func _initialize() -> void:
 	run.call_deferred()
 
 func run() -> void:
-	root.add_child(preload("../world/blockout.gd").new())
+	# The car alone, on a track that does not change with the map.
+	var track := Arena.new()
+	root.add_child(track)
 	root.add_child(car)
+	car.collision_layer = 4
+	car.home = Arena.start()
 	car.reset()
 	for i in 220:
 		await physics_frame
@@ -47,13 +58,138 @@ func run() -> void:
 		car.drive(1.0/60,0,false,false)
 		peak = maxf(peak,car.position.y)
 	check(peak> -2.7 and car.position.x>10 and car.is_on_floor(),"jump and landing, peak "+str(peak))
+	# Now the city itself. These independent runs share its collision shapes and
+	# the same physics ticks. No car collides with another.
+	track.free()
+	root.add_child(preload("../world/blockout.gd").new())
+	graph = preload("../world/road_graph.gd").build()
+	await physics_frame
+	await physics_frame
+	# Avenues without a pillar or a plinth standing on them: this is about the driving, and
+	# whether the way is clear is a matter for the test of the map.
+	for title in ["Rua da Consolação","Avenida Nove de Julho","Avenida São João","Avenida Rio Branco"]:
+		for direction: int in [1,-1]:
+			crossing(title,direction)
+	car.home = null
 	car.reset()
+	for i in 90:
+		await physics_frame
+		car.drive(1.0/60,0,i>30,false)
+	check(car.is_on_floor(),"the match starts on the ground")
+	# A match may go down to the river without being sent back to the start.
+	var lowest := Vector2.ZERO
+	for n in graph.nodes:
+		if n.level==0 and n.pos.y<Plan.point(lowest.x,lowest.y).y:
+			lowest = n.grid
+	car.reset()
+	car.position = Plan.point(lowest.x,lowest.y)+Vector3.UP*0.3
+	for i in 60:
+		await physics_frame
+		car.drive(1.0/60,0,i>20,false)
+	check(Vector2(car.position.x,car.position.z).distance_to(lowest)<20,"the lowest street is not a fall")
+	car.reset()
+	# From the ring road in the north, straight at the edge of the map.
+	var gate: Vector2 = graph.nodes[graph.edges.filter(func(e): return e.road_name=="Anel Norte")[0].from].grid
+	car.position = Plan.point(gate.x,gate.y)+Vector3.UP*0.3
+	car.rotation = Vector3.ZERO
+	var entry := car.position
 	for i in 800:
 		await physics_frame
 		car.drive(1.0/60,0,false,true)
-	check(car.position.z< -120 and car.position.z> -148 and car.boost==0,"outer barrier and cooldown")
+	check(car.position.z<=gate.y+1 and car.position.z> -960 and car.boost==0,"outer barrier and cooldown")
 	for i in 120:
 		await physics_frame
 		car.drive(1.0/60,1,false,false)
-	check(car.position.x>7,"steer away from wall")
+	check(car.position.distance_to(entry)>3,"steer away from wall")
+	while pending>0:
+		await physics_frame
 	quit(int(failed))
+
+# The longest stretch of a street on the ground, corner by corner, going as
+# straight as it can.
+func avenue(title: String) -> PackedVector2Array:
+	var near := {}
+	for e in graph.edges:
+		if e.road_name==title and e.level==0 and graph.nodes[e.from].level==0 and graph.nodes[e.to].level==0:
+			near.get_or_add(e.from,[]).append(e.to)
+			near.get_or_add(e.to,[]).append(e.from)
+	var best := PackedVector2Array()
+	var longest := 0.0
+	for first: int in near:
+		var line := PackedVector2Array([graph.nodes[first].grid])
+		var used := {first:true}
+		var here := first
+		var length := 0.0
+		while length<700:
+			var next := -1
+			var straight := 0.85
+			for other: int in near[here]:
+				if used.has(other):
+					continue
+				var way: Vector2 = (graph.nodes[other].grid-graph.nodes[here].grid).normalized()
+				var turn := 1.0 if line.size()<2 else way.dot((line[-1]-line[-2]).normalized())
+				if turn>straight:
+					straight = turn
+					next = other
+			if next<0:
+				break
+			used[next] = true
+			length += line[-1].distance_to(graph.nodes[next].grid)
+			line.append(graph.nodes[next].grid)
+			here = next
+		if length>longest:
+			longest = length
+			best = line
+	return best
+
+# The curve only guides the steering and measures departure from the street.
+# The height is only checked against falling through: the drawn street may be some
+# way off the solid ground, which is for the test of the map to say.
+# Every position after launch comes from the normal hatch controller.
+func crossing(title: String,direction: int) -> void:
+	pending += 1
+	var line := avenue(title)
+	if direction<0:
+		line.reverse()
+	var path := Curve3D.new()
+	path.bake_interval = 2.0
+	for i in line.size()-1:
+		var steps := maxi(1,ceili(line[i].distance_to(line[i+1])/2))
+		for k in steps:
+			var at := line[i].lerp(line[i+1],float(k)/steps)
+			path.add_point(Plan.point(at.x,at.y))
+	var length := path.get_baked_length()
+	var vehicle := Hatch.new()
+	vehicle.collision_layer = 4
+	vehicle.collision_mask = 1
+	car.add_sibling(vehicle)
+	vehicle.position = path.sample_baked(0)+Vector3.UP*0.3
+	var ahead := path.sample_baked(6)-vehicle.position
+	vehicle.rotation.y = atan2(-ahead.x,-ahead.z)
+	var reached := false
+	var fastest := 0.0
+	var why := "time"
+	for i in 2400:
+		await physics_frame
+		var before := vehicle.position
+		var travel := path.get_closest_offset(before)
+		var target := vehicle.to_local(path.sample_baked(minf(travel+10,length)))
+		vehicle.drive(1.0/60,clampf(atan2(target.x,-target.z)*7,-1,1),false,true)
+		fastest = maxf(fastest,vehicle.speed)
+		var gap := vehicle.position-path.sample_baked(travel)
+		if vehicle.is_on_ceiling() or vehicle.is_on_wall():
+			why = "wall"
+			break
+		if before.distance_to(vehicle.position)>2:
+			why = "leap"
+			break
+		if Vector2(gap.x,gap.z).length()>6 or gap.y< -4:
+			why = "off the street"
+			break
+		if travel>=length-1:
+			reached = vehicle.speed>15
+			why = "arrived"
+			break
+	check(reached and length>300 and fastest>28,"%s dir %d | %d m, max speed %.1f, %s" % [title,direction,length,fastest,why],vehicle)
+	vehicle.queue_free()
+	pending -= 1
