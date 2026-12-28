@@ -4,6 +4,9 @@ extends SceneTree
 # from above, and the main connections, once from the air and once as the player
 # sees them. tests/phone.sh views brings them to build/views.
 const Network = preload("../world/roads/network.gd")
+const Relief = preload("../world/roads/relief.gd")
+const Streets = preload("../world/streets.gd")
+const Kind = preload("../world/traffic_body.gd").Kind
 const FOLDER := "user://views"
 # name, street, structure, how far along it (0 to 1), backwards, seen from
 # (metres to the right, up and back from there, without the provisional buildings).
@@ -109,7 +112,41 @@ func run() -> void:
 			volumes(true)
 			hud.visible = true
 			tour.set_physics_process(true)
+	await things(cam,hud)
 	quit(int(failed))
+
+# The things of the street that stand on the steepest places, from close by.
+func things(cam: Camera3D,hud: Control) -> void:
+	for kind: int in [Kind.CART,Kind.BARRICADE,Kind.CONE,Kind.TREE,Kind.POLE]:
+		var best: Streets.Spot = null
+		var most := -1.0
+		for s in tour.streets.spots:
+			if s.kind!=kind:
+				continue
+			var slope := Vector2(Relief.height(s.at.x+1,s.at.y)-Relief.height(s.at.x-1,s.at.y),Relief.height(s.at.x,s.at.y+1)-Relief.height(s.at.x,s.at.y-1)).length()/2
+			if slope>most:
+				most = slope
+				best = s
+		tour.restart()
+		await physics_frame
+		var foot := Vector3(best.at.x,best.high,best.at.y)
+		# Down the street, far enough not to be in the picture.
+		var level := Vector3(-Relief.height(foot.x,foot.z+1)+Relief.height(foot.x,foot.z-1),0,Relief.height(foot.x+1,foot.z)-Relief.height(foot.x-1,foot.z)).normalized()
+		# Not from inside of a ramp.
+		var look := PhysicsRayQueryParameters3D.create(foot+Vector3.UP,foot-level*5+Vector3.UP*1.4,1)
+		if not root.world_3d.direct_space_state.intersect_ray(look).is_empty():
+			level = -level
+		tour.car.position = foot+level*14+Vector3.UP
+		for k in 25:
+			await physics_frame
+		tour.set_physics_process(false)
+		cam.position = foot-level*4.5+Vector3.UP*1.3
+		cam.look_at(foot+Vector3.UP*0.8)
+		hud.visible = false
+		await shot("objeto_"+(Kind.keys()[kind] as String).to_lower())
+		print("[views] slope of %.0f%% under the %s" % [most*100,Kind.keys()[kind]])
+		hud.visible = true
+		tour.set_physics_process(true)
 
 # The provisional buildings would stand in front of the streets.
 func volumes(shown: bool) -> void:

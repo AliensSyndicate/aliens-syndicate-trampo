@@ -12,7 +12,7 @@ suite() {
 	grep -q -E 'SCRIPT ERROR|^FAIL' "$out/$name" && code=1
 	echo $code >"$out/$name.code"
 }
-for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge streets minimap drive alley traffic flow flow60 flow60_odd chaos life life_east crowd crowd_push crowd_wreck work work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
+for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge level level_steps streets minimap drive alley traffic flow flow60 flow60_odd chaos life life_east crowd crowd_push crowd_wreck work work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
 	case $name in
 		start|map|streets|minimap) suite $name -s tests/$name.gd & ;;
 		roads) suite $name -s tests/roads.gd -- graph rays blocks edge broken & ;;
@@ -20,6 +20,8 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		roads_drive2) suite $name --fixed-fps 60 -s tests/roads.gd -- streets_2 & ;;
 		roads_turns) suite $name --fixed-fps 60 -s tests/roads.gd -- turns & ;;
 		roads_edge) suite $name --fixed-fps 60 -s tests/roads.gd -- escape & ;;
+		level) suite $name -s tests/level.gd -- exits objects footing drawing masses & ;;
+		level_steps) suite $name -s tests/level.gd -- steps & ;;
 		crowd) suite $name --fixed-fps 60 -s tests/crowd.gd -- population routine crossings jump chain & ;;
 		crowd_push) suite $name --fixed-fps 60 -s tests/crowd.gd -- sidewalks reverse cornered & ;;
 		crowd_wreck) suite $name --fixed-fps 60 -s tests/crowd.gd -- weaving debris chase & ;;

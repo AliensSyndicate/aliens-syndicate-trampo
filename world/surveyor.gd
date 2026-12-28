@@ -781,6 +781,8 @@ const WALK := 1.9
 const PATHS := [-1.05,-0.35,0.75,1.4]
 const LOW := -1.65
 const HIGH := 1.65
+# Under a deck people need room for the head too: a ball of 30 cm at this height.
+const HEADROOM := 1.9
 var low := Vector2.ZERO
 var wide := 0
 var field := PackedFloat32Array()
@@ -936,13 +938,16 @@ func close(line: PackedVector2Array) -> void:
 func open_walk(p: Vector2,side: Vector2) -> float:
 	(ball.shape as SphereShape3D).radius = 0.3
 	var from := p-side*1.3
-	var start := Soil.ground(from)+Vector3.UP*0.95
-	ball.transform = Transform3D(Basis.IDENTITY,start)
-	ball.motion = Soil.ground(p+side*3.4)+Vector3.UP*0.95-start
-	if not space.intersect_shape(ball,1).is_empty():
-		ball.motion = Vector3.ZERO
-		return -INF
-	var safe := space.cast_motion(ball)[0]
+	var safe := 1.0
+	# Where the chest fits and where the head does.
+	for high: float in [0.95,HEADROOM]:
+		var start := Soil.ground(from)+Vector3.UP*high
+		ball.transform = Transform3D(Basis.IDENTITY,start)
+		ball.motion = Soil.ground(p+side*3.4)+Vector3.UP*high-start
+		if not space.intersect_shape(ball,1).is_empty():
+			ball.motion = Vector3.ZERO
+			return -INF
+		safe = minf(safe,space.cast_motion(ball)[0])
 	ball.motion = Vector3.ZERO
 	return -1.3+4.7*safe
 
@@ -1093,6 +1098,7 @@ func dry(a: Vector2,b: Vector2) -> bool:
 # --- what stands on the sidewalk --------------------------------------------
 
 const Kind = preload("traffic_body.gd").Kind
+const SIZES = preload("traffic_body.gd").SIZES
 # Company for the crowd, beyond the kinds of traffic_body.gd.
 enum Scene { TALK = 20, SWEEP, CAT, FLOCK }
 
@@ -1160,7 +1166,7 @@ func furnish(random: RandomNumberGenerator) -> void:
 							put(l,i,k,Kind.BARRICADE,-0.6,out,Vector2(1.2,0.3))
 							for d in [-4,4]:
 								if clear[posmod(k+d,count)]:
-									put(l,i,k+d,Kind.CONE,-1.35,0.0,Vector2.ZERO)
+									put(l,i,k+d,Kind.CONE,-1.0,0.0,Vector2.ZERO)
 
 static func vacant(clear: PackedByteArray,k: int,reach: int) -> bool:
 	for d in range(-reach,reach+1):
@@ -1171,9 +1177,47 @@ static func vacant(clear: PackedByteArray,k: int,reach: int) -> bool:
 func put(l: Loop,i: int,k: int,kind: int,offset: float,turn: float,half: Vector2,middle := INF) -> void:
 	k = posmod(k,l.points.size())
 	var at := l.points[k]+l.inward(k)*offset
+	if not roomy(kind,at,turn):
+		return
 	spots.append([kind,at.x,at.y,turn,i,k,-1])
 	if half!=Vector2.ZERO:
 		l.clutter.append([k,offset if middle==INF else middle,half.x,half.y])
+
+# Places over the foot of each kind, on its own axes, that have to be free up to its
+# height: nothing grows through the deck of a viaduct.
+const CROWNS := {Kind.TREE:[Vector2(-1.6,-1.6),Vector2(1.6,-1.6),Vector2(1.6,1.6),Vector2(-1.6,1.6)],
+	Kind.POLE:[Vector2(-1.2,0),Vector2(-2.4,0)],Kind.CART:[Vector2(-1.1,-0.9),Vector2(1.1,-0.9),Vector2(1.1,0.8),Vector2(-1.1,0.8)]}
+
+func roomy(kind: int,at: Vector2,turn: float) -> bool:
+	if not space or kind>Kind.SIGNAL:
+		return true
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = 1
+	for part: Vector2 in [Vector2.ZERO]+CROWNS.get(kind,[]):
+		var foot := Soil.ground(at+part.rotated(-turn))
+		ray.from = foot+Vector3.UP*0.4
+		ray.to = foot+Vector3.UP*(SIZES[kind].y+0.5)
+		if not space.intersect_ray(ray).is_empty():
+			return false
+	return true
+
+# How a thing stands: [height of its foot, lean of what is upright along x, along z].
+# Posts and trees are upright, in the ground up to the lowest corner. Carts,
+# barricades and cones lie on the slope with all of their feet.
+func footing(kind: int,at: Vector2,turn: float) -> Array:
+	if not space:
+		return [NAN,0.0,0.0]
+	if kind>Kind.SIGNAL:
+		return [Soil.height(at),0.0,0.0]
+	var half := Vector2(SIZES[kind].x,SIZES[kind].z)/2
+	var h := []
+	for corner: Vector2 in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+		h.append(Soil.exact(at+(corner*half).rotated(-turn)))
+	if kind in [Kind.POLE,Kind.TREE,Kind.SIGNAL]:
+		return [h.min()-0.015,0.0,0.0]
+	var slope := Vector2(h[1]+h[2]-h[0]-h[3],h[2]+h[3]-h[0]-h[1])/4/half
+	var lean := -slope.rotated(-turn)
+	return [(h[0]+h[1]+h[2]+h[3])/4,lean.x,lean.y]
 
 func stand(at: Vector2i,p: Vector2,half: Vector2) -> void:
 	var l := loops[at.x]
@@ -1202,6 +1246,9 @@ func pave() -> void:
 			# Smoothing may not push anybody into the corner of a wall.
 			for k in count:
 				line[k] = minf(line[k],maxf(LOW,minf(l.limit[k],minf(l.limit[k-1],l.limit[(k+1)%count]))-0.15))
+				# Around a tight corner the edge comes closer than the line says.
+				while line[k]<0 and kerb(l.points[k]+l.inward(k)*line[k])<0.45:
+					line[k] += 0.05
 			l.paths.append(line)
 		if space:
 			walk_through(l)
@@ -1213,13 +1260,21 @@ func walk_through(l: Loop) -> void:
 	(ball.shape as SphereShape3D).radius = 0.18
 	var closed := {}
 	for line: PackedFloat32Array in l.paths:
-		var before := Soil.ground(l.points[-1]+l.inward(count-1)*line[-1])+Vector3.UP*0.95
+		var before := Soil.ground(l.points[-1]+l.inward(count-1)*line[-1])
 		for k in count:
-			var here := Soil.ground(l.points[k]+l.inward(k)*line[k])+Vector3.UP*0.95
+			var here := Soil.ground(l.points[k]+l.inward(k)*line[k])
 			if l.limit[k]>=-0.9 or l.limit[k-1]>=-0.9:
-				ball.transform.origin = before
-				ball.motion = here-before
-				if space.cast_motion(ball)[0]<1:
+				var at := Vector2(here.x,here.z)
+				var blocked := not Soil.firm(at) or absf(Soil.exact(at)-here.y)>0.09
+				for high: float in [0.95,HEADROOM]:
+					ball.transform.origin = before+Vector3.UP*high
+					ball.motion = here-before
+					blocked = blocked or space.cast_motion(ball)[0]<1
+					# What it is already inside of does not stop a motion.
+					ball.transform.origin = here+Vector3.UP*high
+					ball.motion = Vector3.ZERO
+					blocked = blocked or not space.intersect_shape(ball,1).is_empty()
+				if blocked:
 					closed[k] = true
 					closed[posmod(k-1,count)] = true
 			before = here
@@ -1233,6 +1288,16 @@ func walk_through(l: Loop) -> void:
 				for e in d:
 					l.limit[(k+e)%count] = -INF
 				break
+	# A few metres left open between two closed places lead nowhere.
+	for k in count:
+		if l.limit[k-1]>=-0.9 or l.limit[k]<-0.9:
+			continue
+		var size := 1
+		while size<8 and l.limit[(k+size)%count]>=-0.9:
+			size += 1
+		if size<8 and not range(size).any(func(e): return l.gates.has((k+e)%count)):
+			for e in size:
+				l.limit[(k+e)%count] = -INF
 
 func pass_by(l: Loop,k: int,want: float,things: Array) -> float:
 	var top := minf(HIGH,l.limit[k]-0.15)
@@ -1345,5 +1410,5 @@ func pack() -> Dictionary:
 	for s: Array in spots:
 		if s[0]==Kind.SIGNAL:
 			s[6] = lit[s[6]/2]*2+s[6]%2
-		s.append(Soil.height(Vector2(s[1],s[2])) if space else NAN)
+		s.append_array(footing(s[0],Vector2(s[1],s[2]),s[3]))
 	return out

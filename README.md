@@ -72,6 +72,7 @@ Para mudar uma rua, altere atlas.gd e rode os comandos acima. Não edite os arqu
 - **Escala:** 2.000 × 2.000 m, 1 unidade por metro, X para leste, Z para sul, com a Avenida Paulista na margem sul. As distâncias reais foram reduzidas a 48% e o norte foi girado 43° para isso.
 - **Inspeção:** nas builds debug, toque em Aérea e depois em Malha. Cada toque alterna entre a malha sobre a cidade, a colisão, a planta e desligado. Verde é válido, vermelho é erro, amarelo é revisão, azul é elevado e roxo é subterrâneo.
 - **Testes:** `tests/phone.sh roads` confere o grafo e lança raios em toda a malha, e também estraga a rede de propósito para provar que cada defeito é encontrado. `roads_drive1`, `roads_drive2` e `roads_turns` dirigem o hatch por todas as ruas, pelo circuito periférico e por percursos sorteados. `roads_edge` joga 16 carros com nitro contra a borda da cidade: ninguém pode sair.
+- **Nível:** `tests/phone.sh level level_steps` mede a cidade pronta, sem confiar no grafo nem no validador. Percorre cada rua em duas faixas e procura ruas sem saída, degraus a partir de 2 cm (ao longo e de través da pista, entre uma rua e outra, nas calçadas), objetos com um canto do pé acima ou abaixo do chão, copas atravessando um tabuleiro, pedestres e trânsito fora do nível e paredes que não chegam ao solo.
 - **Limites:** as tolerâncias ficam no começo de validator.gd e os limites de subida, em atlas.gd.
 
 Ruas: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL. Elevação: Copernicus DEM, pela [Open-Meteo](https://open-meteo.com), licença CC BY 4.0. As duas atribuições precisam aparecer nos créditos do jogo.
@@ -105,7 +106,7 @@ Jogar ativa 40 veículos (motos, carros, vans e caminhões) nas ruas reais do ma
 
 ### Contato entre mapa e trânsito
 
-Trânsito, objetos e pedestres não têm posições próprias. world/surveyor.gd lê a rede de world/roads/network.res, mede cada faixa e calçada contra a colisão da cidade e guarda o resultado em world/streets.res, porque medir tudo no celular demoraria demais. A altura vem do chão sólido (world/soil.gd).
+Trânsito, objetos e pedestres não têm posições próprias. world/surveyor.gd lê a rede de world/roads/network.res, mede cada faixa e calçada contra a colisão da cidade e guarda o resultado em world/streets.res, porque medir tudo no celular demoraria demais. A altura vem do chão sólido (world/soil.gd), que só aceita a superfície do nível da rua: tabuleiros, muros e o fundo das valas não contam como chão. Postes, árvores e semáforos ficam na vertical, com o pé enterrado até o canto mais baixo; carrinhos, barreiras e cones acompanham a ladeira. Nada é colocado onde não há altura livre, e a calçada é fechada sob um tabuleiro baixo demais.
 
 **Sempre que o mapa mudar**, refaça o arquivo:
 

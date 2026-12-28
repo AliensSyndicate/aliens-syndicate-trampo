@@ -169,6 +169,8 @@ static func sections(type: int,paint: Color) -> Array:
 		Kind.CART:
 			for side in [-1,1]:
 				list.append([Vector3(side*0.55,0.3,0.42),Vector3(0.12,0.6,0.6),BLACK,true])
+				# It rests on two legs on the side of the customers.
+				list.append([Vector3(side*0.78,0.2,-0.38),Vector3(0.1,0.4,0.1),BLACK])
 			list.append([Vector3(0,0.72,0),Vector3(1.8,0.66,0.95),Color("d8433a")])
 			return [list,
 				[[Vector3(0,1.1,0),Vector3(1.9,0.1,1.1),Color("f3ead2")],[Vector3(-0.45,1.27,0),Vector3(0.6,0.24,0.6),Color("f2b632")],[Vector3(0.45,1.24,0.1),Vector3(0.5,0.18,0.5),Color("6fae4e")]],

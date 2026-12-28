@@ -285,8 +285,7 @@ func arrange() -> void:
 func occupy(prop: Body,s: Streets.Spot) -> void:
 	prop.spot = s
 	s.owner = prop
-	var high := Soil.height(s.at)
-	prop.original = Transform3D(Basis(Vector3.UP,s.turn),Vector3(s.at.x,high+prop.size.y/2+0.015,s.at.y))
+	prop.original = s.frame(prop.size.y)
 	prop.next_slot = prop.original
 	prop.show()
 	if s.kind==Body.Kind.SIGNAL:
@@ -300,7 +299,7 @@ func paint_far() -> void:
 	var from := Vector2i(((focus-Vector2.ONE*HORIZON)/size).floor())
 	var to := Vector2i(((focus+Vector2.ONE*HORIZON)/size).floor())
 	for kind: int in drawing:
-		var high: float = Body.SIZES[kind].y/2
+		var tall: float = Body.SIZES[kind].y
 		var buffer := PackedFloat32Array()
 		for x in range(from.x,to.x+1):
 			for y in range(from.y,to.y+1):
@@ -320,9 +319,9 @@ func paint_far() -> void:
 				for s: Streets.Spot in streets.spot_cells[cell]:
 					if s.kind!=kind or close and (s.owner or s.back>clock):
 						continue
-					var c := cos(s.turn)
-					var n := sin(s.turn)
-					part.append_array([c,0,n,s.at.x, 0,1,0,s.high+high, -n,0,c,s.at.y])
+					var f := s.frame(tall)
+					var b := f.basis
+					part.append_array([b.x.x,b.y.x,b.z.x,f.origin.x, b.x.y,b.y.y,b.z.y,f.origin.y, b.x.z,b.y.z,b.z.z,f.origin.z])
 				if not close:
 					drawn[key] = part
 				buffer.append_array(part)

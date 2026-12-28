@@ -487,7 +487,8 @@ func piers(t: Dictionary,rows: Array,first: int,last: int) -> void:
 			along = Vector3(along.x,0,along.z).normalized()*0.7
 			var across := Vector3(-along.z,0,along.x)
 			var foot := Relief.height(p.x,p.z)-0.5
-			var head := p.y-SLAB
+			# Into the slab, which slopes over it.
+			var head := p.y-SLAB+0.2
 			var ring := [p-along-across,p+along-across,p+along+across,p-along+across]
 			for k in 4:
 				var a: Vector3 = ring[k]

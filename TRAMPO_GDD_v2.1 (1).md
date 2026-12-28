@@ -131,7 +131,7 @@ Cones, cavaletes e fitas podem quebrar e voar, mas nunca são a única proteçã
 3. **Alturas.** Elevação pública real como ponto de partida. Terreno e vias são ajustados juntos, até que toda via respeite a inclinação de sua categoria e a altura livre de 6,5 m.
 4. **Malha.** Uma única superfície contínua de pista, meio-fio, calçada e quadra, sem faces sobrepostas. Rampas, túneis e viadutos são peças próprias, ligadas ao grafo.
 5. **Perímetro.** Anel contínuo de vias com fileira fechada de blocos provisórios do lado de fora.
-6. **Validação.** O validador reprova a etapa e interrompe a geração em qualquer erro estrutural. A parte física roda no celular, com raios sob as rodas em todas as faixas e com o veículo do jogo percorrendo todas as vias.
+6. **Validação.** O validador reprova a etapa e interrompe a geração em qualquer erro estrutural. A parte física roda no celular, com raios sob as rodas em todas as faixas e com o veículo do jogo percorrendo todas as vias. Uma medição independente confere a cidade montada: nenhuma rua sem saída, nenhum degrau e nenhum objeto fora do nível do chão.
 
 A geração é determinística e acontece antes da compilação. O jogo só carrega o resultado pronto, dividido em 100 setores. Trânsito, pedestres, navegação, minimapa e áudio leem o mesmo grafo: não existem dois mapas.
 

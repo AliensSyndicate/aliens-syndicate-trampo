@@ -40,7 +40,7 @@ suite() {
 	[ -z "$REAL" ] || grep '^\[perf\]' "$out/log"
 	[ -z "$why" ] && [ -z "$VERBOSE" ] || grep -v -E '^$|Godot Engine|database|^\[perf\]' "$out/log" | tail -60 | cut -c1-240
 }
-for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge streets minimap drive alley traffic flow flow60 flow60_odd chaos life life_east crowd crowd_push crowd_wreck work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
+for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge level level_steps streets minimap drive alley traffic flow flow60 flow60_odd chaos life life_east crowd crowd_push crowd_wreck work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
 	case $name in
 		start) suite $name TestStart false 60 ;;
 		map) suite $name TestMap false 90 ;;
@@ -49,6 +49,8 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		roads_drive2) suite $name TestRoads true 300 streets_2 ;;
 		roads_turns) suite $name TestRoads true 300 turns ;;
 		roads_edge) suite $name TestRoads true 300 escape ;;
+		level) suite $name TestLevel false 200 exits objects footing drawing masses ;;
+		level_steps) suite $name TestLevel false 200 steps ;;
 		streets) suite $name TestStreets false 120 ;;
 		# Not a check: pictures of the network, for people to look at. They stay out of git.
 		views)

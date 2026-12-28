@@ -5,10 +5,15 @@ extends RefCounted
 const CELL := 2.0
 const SIDE := 32
 const SPAN := CELL*SIDE
-# How far above and below the expected height the ground is looked for. Decks of
-# viaducts are higher than this and tunnels are deeper.
+# Streets and sidewalks are this far below and above their expected height at most.
+# Whatever is farther is a deck, a ramp or a wall: nobody stands there, and next to
+# it the ground goes on as planned.
+const BELOW := 0.12
+const ABOVE := 0.25
+const KERB := 0.1
+# Without a plan it is looked for this far up and down.
 const UP := 5.0
-const DOWN := 7.0
+const DOWN := 12.0
 static var space: PhysicsDirectSpaceState3D
 # Expected height at (x,z), from the plan of the map.
 static var guess := Callable()
@@ -29,11 +34,29 @@ static func probe(x: float,z: float) -> float:
 	var middle := expect(x,z)
 	if not space:
 		return NAN
+	if guess.is_valid():
+		var close := look(x,z,middle+ABOVE,middle-BELOW)
+		if not is_nan(close):
+			return close
+		return NAN if is_nan(look(x,z,middle+UP,middle-DOWN)) else middle+KERB
+	return look(x,z,middle+UP,middle-DOWN)
+
+static func look(x: float,z: float,from: float,to: float) -> float:
 	rays += 1
-	ray.from = Vector3(x,middle+UP,z)
-	ray.to = Vector3(x,middle-DOWN,z)
+	ray.from = Vector3(x,from,z)
+	ray.to = Vector3(x,to,z)
 	var hit := space.intersect_ray(ray)
 	return NAN if hit.is_empty() else hit.position.y
+
+# Is there really ground there, or is it the space of a ramp?
+static func firm(at: Vector2) -> bool:
+	var middle := expect(at.x,at.y)
+	return not guess.is_valid() or not is_nan(look(at.x,at.y,middle+ABOVE,middle-BELOW))
+
+# The very height at one place, without the neighbours.
+static func exact(at: Vector2) -> float:
+	var h := probe(at.x,at.y)
+	return height(at) if is_nan(h) else h
 
 static func node(i: int,j: int) -> float:
 	var key := Vector2i(floori(float(i)/SIDE),floori(float(j)/SIDE))

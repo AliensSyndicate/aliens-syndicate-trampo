@@ -119,9 +119,12 @@ class Spot:
 	var id: int
 	var kind: int
 	var at: Vector2
-	# Height of the ground there.
+	# Height of its foot, and whether it was measured.
 	var high: float
+	var sure: bool
 	var turn: float
+	# How far what is upright leans with the slope, along x and along z.
+	var lean: Vector2
 	var loop: int
 	var index: int
 	var light: int
@@ -131,6 +134,13 @@ class Spot:
 	var host: Object
 	# Nothing stands there until this time of the match.
 	var back := 0.0
+
+	# Where the middle of something that tall is, standing there.
+	func frame(tall: float) -> Transform3D:
+		var foot := Vector3(at.x,high if sure else Soil.height(at),at.y)
+		var up := Vector3(lean.x,1,lean.y).normalized()
+		var z := Vector3(cos(turn),0,-sin(turn)).cross(up).normalized()
+		return Transform3D(Basis(up.cross(z),up,z),foot+up*(tall/2+0.015))
 
 var ways: Array[Way] = []
 var knots: Array[Knot] = []
@@ -268,7 +278,9 @@ func unfold() -> void:
 		spot.loop = s[4]
 		spot.index = s[5]
 		spot.light = s[6]
-		spot.high = s[7] if not is_nan(s[7]) else Soil.expect(s[1],s[2])
+		spot.sure = not is_nan(s[7])
+		spot.high = s[7] if spot.sure else Soil.expect(s[1],s[2])
+		spot.lean = Vector2(s[8],s[9])
 		spots.append(spot)
 		spot_cells.get_or_add(cell(spot.at,CELL),[]).append(spot)
 
