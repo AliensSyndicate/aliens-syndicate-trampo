@@ -15,6 +15,8 @@ var rest := 0.0
 # Shouted during the physics step, shown in the next frame.
 var waiting: Array = []
 var balloons: Array[Label] = []
+# The rest of the screen: answers [area, whether to go to its left or below it].
+var taken := Callable()
 
 func setup(language: RefCounted,scene: Node3D) -> void:
 	lang = language
@@ -92,6 +94,13 @@ func follow(label: Label,dt: float) -> void:
 	if local.z<-1.5:
 		at = cam.unproject_position(top)-Vector2(14,extent.y)
 	at = at.clamp(Vector2(24,92),size-extent-Vector2(24,size.y*0.34))
+	if taken.is_valid():
+		for area: Array in taken.call():
+			if area[0].intersects(Rect2(at,extent)):
+				if area[1]:
+					at.x = area[0].position.x-extent.x
+				else:
+					at.y = area[0].end.y
 	# Two at the same place: one above the other.
 	var other := balloons[1-balloons.find(label)]
 	if other.get_meta("left")>label.get_meta("left") and Rect2(other.position,other.size).grow(6).intersects(Rect2(at,extent)):

@@ -1,13 +1,15 @@
+class_name TestFlow
 extends SceneTree
 # Traffic on the real streets, in places as different as the avenue where the
 # match starts and the tightest junctions of the old centre: nobody touches,
 # nobody runs a red light, queues form and dissolve, and nothing seizes up.
+const Phone = preload("phone.gd")
 const Traffic = preload("../world/traffic.gd")
 const Streets = preload("../world/streets.gd")
-const Data = preload("../world/sp_osm_data.gd")
+const Network = preload("../world/roads/network.gd")
 const Plan = preload("../world/city_plan.gd")
 const Soil = preload("../world/soil.gd")
-const PLACES := [Vector2(-530,623),Vector2(150,-450),Vector2(-150,-120),Vector2(-130,20),Vector2(570,-600),Vector2(350,250),
+const PLACES := [Vector2(-230,929),Vector2(-225,-400),Vector2(-455,-78),Vector2(-300,92),Vector2(448,-520),Vector2(445,62),
 	Vector2(-100,-600),Vector2(820,380),Vector2(650,-100),Vector2(-700,0),Vector2(0,850),Vector2(500,600)]
 const SECONDS := 100
 var failed := false
@@ -32,10 +34,10 @@ func check(ok: bool,label: String,detail: Variant = "") -> void:
 func run() -> void:
 	Soil.guess = func(x: float,z: float) -> float: return Plan.point(x,z).y
 	var t := Traffic.new()
-	t.settle_in(Streets.open(Data))
+	t.settle_in(Streets.open(load(Network.HERE)))
 	root.add_child(t)
 	# At sixty steps per second the places are shared by two runs.
-	var args := OS.get_cmdline_user_args()
+	var args := Phone.words()
 	for i in PLACES.size():
 		if not "--60" in args or i%2==int("--odd" in args):
 			live(t,PLACES[i])
@@ -55,7 +57,7 @@ func live(t: Traffic,place: Vector2) -> void:
 	t.look_from(Vector3.ZERO)
 	t.reset()
 	check(t.flow.cars.size()==40,"40 vehicles around %s" % place,t.flow.cars.size())
-	var fps := 60 if "--60" in OS.get_cmdline_user_args() else 30
+	var fps := 60 if "--60" in Phone.words() else 30
 	var dt := 1.0/fps
 	var last := {}
 	var line := {}

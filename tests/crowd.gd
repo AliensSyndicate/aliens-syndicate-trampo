@@ -1,6 +1,8 @@
+class_name TestCrowd
 extends SceneTree
 # Phase 3 acceptance: tries as hard as it can to run people over, in every way
 # the design document lists. A single contact with anyone is a failure.
+const Phone = preload("phone.gd")
 const C = preload("../world/circuit.gd")
 const Walks = preload("../world/crowd/walks.gd")
 const Agent = preload("../world/crowd/agent.gd")
@@ -22,7 +24,7 @@ func _initialize() -> void:
 	run.call_deferred()
 
 func wishes() -> PackedStringArray:
-	return OS.get_cmdline_user_args()
+	return Phone.words()
 
 func check(ok: bool,title: String,detail: Variant = "") -> void:
 	print("PASS " if ok else "FAIL ",title," ",detail)
@@ -97,7 +99,8 @@ func examine(places: Array) -> void:
 			boxes.append([npc.fragments[i].global_transform,npc.parts[i].size*0.96,"debris"])
 	for i in crowd.agents.size():
 		var a: Agent = crowd.agents[i]
-		if a.mode==Agent.Mode.AWAY:
+		# Getting in or out of the car they are inside of it on purpose.
+		if a.mode==Agent.Mode.AWAY or a.mode in crowd.ABOARD:
 			continue
 		var move := a.drawn().distance_to(places[i])
 		if places[i].distance_to(crowd.focus)>100 or move>20 and crowd.unnoticed(places[i]):
@@ -262,6 +265,21 @@ func crossings() -> void:
 		for i in 60*4:
 			await tick(0,false,turn==2)
 		verdict("speeding through the crossing %d" % turn)
+	# Scared out of the queue, somebody gives the place back.
+	var queued: Array = []
+	for i in 60*60:
+		await tick()
+		queued = crowd.agents.filter(func(b): return b.corner>=0)
+		if queued.size()>0:
+			break
+	check(queued.size()>0,"somebody was in the queue")
+	if queued.size()>0:
+		var a: Agent = queued[0]
+		var c = a.crossing
+		var place := a.corner
+		crowd.join(a)
+		check(a.corner<0 and not c.waiting[place],"the place in the queue is given back",a.corner)
+		crowd.leave(a)
 
 # Flying over and landing among people.
 func jump() -> void:

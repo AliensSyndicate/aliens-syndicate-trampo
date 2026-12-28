@@ -10,6 +10,8 @@ signal broke(npc: Node)
 signal struck(npc: Node,relative: Vector3,origin: Vector3)
 const COLORS := [Color("e34936"),Color("158887"),Color("f9edca"),Color("2874ce"),Color("bdc3c9"),Color("942d53")]
 const HATCH := Vector3(1.85,1.5,4.1)
+# Room that the traffic leaves around it while people get in and out.
+const BERTH := Vector3(2.2,0,4)
 # Chaos budget: past it, props topple whole instead of splitting.
 const MAX_PIECES := 45
 const MAX_BREAKS := 4
@@ -358,7 +360,7 @@ func step(dt: float,car: CharacterBody3D,cam: Camera3D) -> void:
 	broken.clear()
 	eye = cam
 	look_from(car.position)
-	var hazards: Array = [Flow.Hazard.new(car.transform,HATCH,car.velocity,car)]
+	var hazards: Array = [Flow.Hazard.new(car.transform,HATCH+BERTH if car.held else HATCH,car.velocity,car)]
 	for npc in fleet:
 		if npc.loose:
 			broken.append(npc)

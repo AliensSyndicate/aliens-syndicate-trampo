@@ -1,3 +1,4 @@
+class_name TestLife
 extends "crowd.gd"
 # The whole game on the real map: a driver goes through the city, sometimes well
 # behaved, sometimes over the sidewalks with nitro. Vehicles, objects and people
@@ -8,7 +9,7 @@ const Soil = preload("../world/soil.gd")
 const Mode = Agent.Mode
 # Where each drive begins: the start of the match, the old centre, the valley of
 # the 23 de Maio and the low districts.
-const DRIVES := {paulista=Vector2(-530,623),centro=Vector2(150,-450),se=Vector2(350,250),baixada=Vector2(650,-100)}
+const DRIVES := {paulista=Vector2(-360,800),centro=Vector2(-225,-400),se=Vector2(280,-250),baixada=Vector2(410,-428)}
 const SECONDS := 50
 var path: Curve3D
 var popped := {}
@@ -73,6 +74,7 @@ func drive(title: String) -> void:
 	wildest = 0
 	var random := RandomNumberGenerator.new()
 	random.seed = title.hash()+int(OS.get_environment("SEED"))
+	tour.work.random.seed = random.seed
 	var along := 0.0
 	var length := path.get_baked_length()
 	car.position = path.sample_baked(0)

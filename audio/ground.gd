@@ -8,6 +8,7 @@ extends RefCounted
 # a table being there: what is missing is simply not told apart.
 const Plan = preload("../world/city_plan.gd")
 const Walks = preload("../world/crowd/walks.gd")
+const Network = preload("../world/roads/network.gd")
 const SOFT := ["terra","grama"]
 # Old streets and squares paved with stone.
 const STONE := ["Ladeira Porto Geral","Largo São Francisco","Pátio do Colégio","Largo Pátio do Colégio","Largo São Bento","Praça do Patriarca","Viaduto Santa Ifigênia",
@@ -33,13 +34,9 @@ static var parks := {}
 static func table(from: Script,name: String,otherwise: Variant) -> Variant:
 	return from.get_script_constant_map().get(name,otherwise) if from else otherwise
 
-# The script with the streets, whatever the plan calls it.
-static func network() -> Script:
-	var plan: Script = Plan
-	for value: Variant in plan.get_script_constant_map().values():
-		if value is Script and value.get_script_constant_map().has("EDGES"):
-			return value
-	return null
+# The tables with the streets, if there are any.
+static func network() -> Dictionary:
+	return load(Network.HERE).tables() if ResourceLoader.exists(Network.HERE) else {}
 
 static func survey() -> void:
 	if ready:
@@ -54,8 +51,8 @@ static func survey() -> void:
 				patches.append([Rect2(Vector2(place[2],place[3])-span/2,span),item[1]])
 	var web := network()
 	# Corners by name or by number: [x,z,...]. Streets: [from,to,name,width,...].
-	var nodes: Variant = table(web,"NODES",[])
-	for edge: Array in table(web,"EDGES",[]):
+	var nodes: Variant = web.get("NODES",[])
+	for edge: Array in web.get("EDGES",[]):
 		if not (nodes.has(edge[0]) and nodes.has(edge[1]) if nodes is Dictionary else maxi(edge[0],edge[1])<nodes.size()):
 			continue
 		var a := Vector2(nodes[edge[0]][0],nodes[edge[0]][1])
@@ -63,8 +60,8 @@ static func survey() -> void:
 		var half: float = edge[3]*0.5
 		var surface := "paralelepipedo" if edge[2] in STONE else ("concreto" if edge[2] in DECK else "asfalto")
 		file(streets,Rect2(a,Vector2.ZERO).expand(b).grow(half),[a,b,half,surface])
-	var greens: Array = table(web,"PARKS",[]).duplicate()
-	for block: Array in table(web,"BLOCKS",[]):
+	var greens: Array = web.get("PARKS",[]).duplicate()
+	for block: Array in web.get("BLOCKS",[]):
 		if block[1]=="park":
 			greens.append(block[2])
 	for green: Array in greens:

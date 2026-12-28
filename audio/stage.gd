@@ -21,6 +21,8 @@ var sky: Weather
 var space: Space
 var was_manual := true
 var beat := 0
+# Sounds of the work still to come: [seconds from now, sound].
+var due: Array = []
 # Microseconds spent, read and cleared by metrics.gd.
 var cost := 0
 
@@ -41,6 +43,15 @@ func _ready() -> void:
 	fleet.noise.connect(fauna.startled)
 	sky.thunder.connect(func(force): fauna.startled(tour.car.position,force))
 	tour.restarted.connect(reset)
+	tour.work.offered.connect(func(_job): hub.play("evento/oferta"))
+	tour.work.accepted.connect(func(_job): hub.play("evento/aceita"))
+	tour.work.loaded.connect(func(_job): hub.play("evento/embarque"))
+	tour.work.hurried.connect(func(_job): hub.play("evento/tempo"))
+	tour.work.paid.connect(func(job):
+		hub.play("evento/entrega")
+		due.append([0.45,"evento/dinheiro"])
+		if job.bonus>0:
+			due.append([0.95,"evento/bonus"]))
 	place_ears()
 	driver.ignite()
 
@@ -54,6 +65,7 @@ func _exit_tree() -> void:
 
 func reset() -> void:
 	hub.hush()
+	due.clear()
 	driver.reset()
 	fleet.reset()
 	town.reset()
@@ -103,6 +115,11 @@ func _physics_process(dt: float) -> void:
 		cruise(dt)
 	fleet.step(dt)
 	fauna.step(dt)
+	for late: Array in due.duplicate():
+		late[0] -= dt
+		if late[0]<=0:
+			hub.play(late[1])
+			due.erase(late)
 	cost += Time.get_ticks_usec()-began
 
 # The guided tour moves the car along a curve: only the engine and the wheels.

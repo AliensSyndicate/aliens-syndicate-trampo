@@ -9,6 +9,9 @@ var speed: Label
 var shouts := preload("shouts.gd").new()
 var pad := HBoxContainer.new()
 var minimap := preload("minimap.gd").new()
+var jobs := preload("jobs.gd").new()
+# Debug builds only: the road network over the picture, or as a plan.
+var inspection: Control
 # Keeps the buttons of the top clear of the map.
 var corner := Control.new()
 const RIM := 14.0
@@ -21,15 +24,23 @@ func _ready() -> void:
 	add_child(minimap)
 	minimap.setup(tour)
 	add_child(shouts)
+	if OS.is_debug_build():
+		inspection = preload("inspection.gd").new()
+		add_child(inspection)
 	setup()
+	if inspection:
+		inspection.setup(lang,tour)
 	shouts.setup(lang,tour)
+	add_child(jobs)
+	jobs.setup(lang,tour,minimap)
+	shouts.taken = jobs.busy
 	panel.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var row := HBoxContainer.new()
 	panel.add_child(Control.new())
 	panel.add_child(row)
 	row.add_theme_constant_override("separation",12)
 	row.add_child(corner)
-	for key in ["back","route","view","restart","pause"]:
+	for key in ["back","route","view","restart","pause"]+(["roads"] if inspection else []):
 		var b := button(key,action.bind(key))
 		b.custom_minimum_size = Vector2(146,64)
 		b.add_theme_font_size_override("font_size",23)
@@ -66,6 +77,7 @@ func layout() -> void:
 	super.layout()
 	panel.size.x = size.x-2*panel.position.x
 	minimap.position = safe.position+Vector2(RIM,RIM)
+	jobs.place(Rect2(safe.position,Vector2(panel.position.x+panel.size.x-safe.position.x,safe.size.y)))
 	corner.custom_minimum_size.x = maxf(0,minimap.position.x+minimap.SIDE-panel.position.x)
 
 func action(key: String) -> void:
@@ -83,6 +95,8 @@ func action(key: String) -> void:
 			tour.restart()
 		"view":
 			tour.aerial = not tour.aerial
+		"roads":
+			inspection.next()
 		"pause":
 			tour.paused = not tour.paused
 			Sound.wake(get_tree()).play("interface/pausa" if tour.paused else "interface/retoma")
@@ -96,9 +110,9 @@ func action(key: String) -> void:
 	tour.trigger = false
 
 func _on_top_bar(pos: Vector2) -> bool:
-	for key in ["back","route","view","restart","pause"]:
-		var b: Button = buttons[key]
-		if b.visible and b.get_global_rect().has_point(pos):
+	for key in ["back","route","view","restart","pause","roads"]:
+		var b: Button = buttons.get(key)
+		if b and b.visible and b.get_global_rect().has_point(pos):
 			return true
 	return false
 
@@ -108,6 +122,11 @@ func _input(event: InputEvent) -> void:
 			KEY_SPACE: tour.trigger = true
 			KEY_P: action("pause")
 			KEY_R: action("restart")
+			KEY_E: tour.work.accept()
+	var tapped: bool = event is InputEventScreenTouch and event.pressed and not event.canceled
+	tapped = tapped or event is InputEventMouseButton and event.device!=InputEvent.DEVICE_ID_EMULATION and event.button_index==MOUSE_BUTTON_LEFT and event.pressed
+	if tapped and jobs.tap(event.position):
+		return
 	if tour.aerial:
 		_map_input(event)
 		if tour.paused or not pad.is_visible_in_tree():
@@ -201,6 +220,9 @@ func _process(_dt: float) -> void:
 	speed.text = lang.msg("speed") % roundi(tour.car.speed*3.6)
 	buttons.brake.text = lang.msg("reverse" if tour.car.reversing else "brake")
 	buttons.route.text = lang.msg("route") if tour.manual else lang.msg("route")+" %d/4" % (tour.route_index+1)
+	if inspection:
+		buttons.roads.visible = tour.aerial or inspection.mode>0
+		buttons.roads.text = lang.msg("roads")
 	buttons.view.text = lang.msg("street" if tour.aerial else "view")
 	buttons.pause.text = lang.msg("resume" if tour.paused else "pause")
 	buttons.restart.text = lang.msg("restart" if tour.manual else "manual")

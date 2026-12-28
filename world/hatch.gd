@@ -16,8 +16,12 @@ var cooldown := 0.0
 var drift := false
 var speed := 0.0
 var stuck := false
+# For how long it has been pushing wrecks that do not give way.
+var jam := 0.0
 # Whether the brake is being held, for whoever watches the car.
 var pedal := false
+# Somebody is getting in or out: it stays where it is.
+var held := false
 var model := Node3D.new()
 var wheels: Array[MeshInstance3D] = []
 var lights: Array[MeshInstance3D] = []
@@ -82,9 +86,10 @@ func effects(brake: bool) -> void:
 var home: Variant = null
 
 func reset() -> void:
-	position = Vector3(-529.7,0.55,622.85)
+	# Avenida Paulista, towards the east.
+	position = Vector3(-232,0.55,934)
 	position.y += Relief.terrain(position.x,position.z)
-	rotation = Vector3(0,0.8827,0)
+	rotation = Vector3(0,-1.5815,0)
 	model.rotation = Vector3.ZERO
 	velocity = Vector3.ZERO
 	speed = 0
@@ -92,12 +97,25 @@ func reset() -> void:
 	reversing = false
 	pedal = false
 	brake_hold = 0
+	jam = 0
+	held = false
 	if home!=null:
 		transform = home
 	effects(false)
 
 # Touching a loose wreck must not act as a wall. How much speed it costs is
 # settled by its mass in traffic_body.shove().
+# Where two triangles of the ground meet, the engine now and then reports a ceiling
+# under the wheels, and the car would stop dead on a smooth road. Nothing that is
+# below the car can press it down.
+func phantom() -> bool:
+	for i in get_slide_collision_count():
+		var contact := get_slide_collision(i)
+		for j in contact.get_collision_count():
+			if contact.get_normal(j).y< -0.5 and contact.get_position(j).y<position.y+0.5:
+				return true
+	return false
+
 func pushing() -> bool:
 	var wreck := false
 	for i in get_slide_collision_count():
@@ -112,6 +130,12 @@ func pushing() -> bool:
 	return wreck
 
 func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
+	if held:
+		steer = 0
+		brake = true
+		nitro = false
+		reversing = false
+		brake_hold = 0
 	pedal = brake
 	if boost>0:
 		boost = maxf(0,boost-dt)
@@ -162,15 +186,27 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 	else:
 		velocity.y -= 21.0*dt
 	var before := velocity
-	var height := position.y
+	var from := position
 	move_and_slide()
+	if is_on_ceiling() and phantom():
+		velocity = before
 	# Walls on both sides hold it up without counting as floor: it falls and falls
 	# and goes nowhere. A real fall covers the distance its speed says.
-	stuck = before.y<-1 and not is_on_floor() and height-position.y< -before.y*dt*0.3
-	if pushing():
-		velocity.x = before.x
-		velocity.z = before.z
+	stuck = before.y<-1 and not is_on_floor() and from.y-position.y< -before.y*dt*0.3
 	speed = Vector2(velocity.x,velocity.z).length()
+	if pushing():
+		var kept := Vector2(before.x,before.z)
+		var moved := Vector2(position.x-from.x,position.z-from.z).length()
+		jam = jam+dt if moved<kept.length()*dt*0.25 else 0.0
+		speed = kept.length()
+		if jam>0.25:
+			# Wedged in: it leans on them no harder than at a walk, and stands still.
+			kept = kept.limit_length(3)
+			speed = moved/dt
+		velocity.x = kept.x
+		velocity.z = kept.y
+	else:
+		jam = 0
 	var slope := get_floor_normal() if is_on_floor() else Vector3.UP
 	var pitch := atan2(slope.dot(basis.z),slope.y)
 	model.rotation.x = lerp_angle(model.rotation.x,pitch,1-exp(-10*dt))

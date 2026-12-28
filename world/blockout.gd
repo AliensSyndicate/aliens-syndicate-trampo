@@ -4,9 +4,7 @@ const GLASS := Color("375670")
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
-	begin_city()
 	preload("city.gd").new().build(self)
-	finish_city()
 
 func slab(x: float,z: float,w: float,l: float,tint: Color,y := 0.0,solid := false) -> void:
 	var up := Vector3.UP*y

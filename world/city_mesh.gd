@@ -21,6 +21,13 @@ var road_graph: RefCounted
 var alleys: Array[Dictionary] = []
 
 func begin_city() -> void:
+	frame()
+	for id: Vector2i in sectors:
+		batches[id] = Batch.new()
+	scenic_batch = Batch.new()
+
+# One node for each square of the city, and one for what lies beyond.
+func frame() -> void:
 	alleys.clear()
 	for z in Plan.COUNT:
 		for x in Plan.COUNT:
@@ -30,14 +37,12 @@ func begin_city() -> void:
 			cell.set_meta("bounds",Plan.bounds(id))
 			add_child(cell)
 			sectors[id] = cell
-			batches[id] = Batch.new()
 	scenic_node = Node3D.new()
 	scenic_node.name = "ScenicHorizon"
 	scenic_node.set_meta("playable",false)
 	scenic_node.set_meta("inner_bounds",Rect2(-Plan.HALF,-Plan.HALF,Plan.HALF*2,Plan.HALF*2))
 	scenic_node.set_meta("outer_bounds",Rect2(-Plan.SCENIC_OUTER,-Plan.SCENIC_OUTER,Plan.SCENIC_OUTER*2,Plan.SCENIC_OUTER*2))
 	add_child(scenic_node)
-	scenic_batch = Batch.new()
 
 # A face que atravessa um limite pertence a um só setor. Nunca fechamos
 # a malha nas divisas. Os triângulos da física e do desenho são os mesmos.

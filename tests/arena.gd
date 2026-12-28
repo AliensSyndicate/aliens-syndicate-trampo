@@ -57,6 +57,11 @@ func _init() -> void:
 	for side in [-1,1]:
 		for z in range(-148,148,8):
 			wall(C.point(side*88.4,z+4)+Vector3.UP*0.6,Vector3(0.8,3.4,8.1),"barreira")
+	# The fences are low and there is a ramp beside one of them. Nobody jumps out of the
+	# track, just as nobody jumps out of the city.
+	for side in [-1,1]:
+		wall(Vector3(0,25,side*148.4),Vector3(296,60,0.8),"barreira")
+		wall(Vector3(side*88.4,25,0),Vector3(0.8,60,296),"barreira")
 	# Open ground all around, for whatever leaves the track.
 	body(WorldBoundaryShape3D.new(),Vector3.DOWN*7)
 	# Fronts of buildings along the outer streets.

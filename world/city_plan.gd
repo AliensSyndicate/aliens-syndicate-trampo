@@ -1,98 +1,95 @@
 extends RefCounted
-# Plano de implantação métrico OFICIAL do Centro de São Paulo (Norte = -Z, Leste = +X).
-# Coordenadas projetadas diretamente do OpenStreetMap (ODbL) no recorte:
-#   lat: -23.5692 .. -23.5328 | lon: -46.6625 .. -46.6260
-# Condensado em [-944..944] dentro do mapa jogável de 2.000 x 2.000 m (4 km²).
+# Plano do Centro de São Paulo: 2.000 x 2.000 m, 1 unidade = 1 m, X para a direita,
+# Z para baixo, Y para cima. Um só referencial para tudo; está descrito em
+# roads/atlas.gd, com a origem dos dados. A Avenida Paulista é a margem sul.
 const HALF := 1000.0
 const SECTOR := 200.0
 const COUNT := 10
 const Relief = preload("city_relief.gd")
-const SPData = preload("sp_osm_data.gd")
 
-const PERIM_WEST := -944
-const PERIM_EAST := 944
-const PERIM_NORTH := -944
-const PERIM_SOUTH := 944
-const PLAYABLE_BOUNDS := Rect2(-952,-952,1904,1904)
+# Tudo o que se pode alcançar com o carro. O circuito periférico passa por dentro e
+# é fechado por fora por uma fila contínua de prédios.
+const PLAYABLE_BOUNDS := Rect2(-944,-944,1888,1892)
 const SCENIC_OUTER := 1600.0
 
-# 14 bairros oficiais nas suas coordenadas reais do OpenStreetMap.
+# 14 bairros nas suas posições reais.
 const DISTRICTS := {
-	"Centro Histórico":Vector2(504.3,-176.4),
-	"Sé":Vector2(535.4,-36.3),
-	"São Bento":Vector2(535.4,-383.8),
-	"República":Vector2(90.5,-409.8),
-	"Rua 25 de Março":Vector2(633.6,-440.9),
-	"Parque Dom Pedro II":Vector2(731.9,-207.5),
-	"Vale do Anhangabaú":Vector2(385.4,-269.7),
-	"Praça da Bandeira":Vector2(297.4,-166.0),
-	"Consolação":Vector2(-504.3,155.6),
-	"Bela Vista":Vector2(-219.8,311.2),
-	"Bixiga":Vector2(-7.8,472.0),
-	"Liberdade":Vector2(556.1,217.8),
-	"Avenida Paulista":Vector2(-530.2,596.5),
-	"Luz":Vector2(462.9,-829.9),
+	"Centro Histórico":Vector2(176,-336),
+	"Sé":Vector2(295,-251),
+	"São Bento":Vector2(54,-512),
+	"República":Vector2(-274,-246),
+	"Rua 25 de Março":Vector2(82,-618),
+	"Parque Dom Pedro II":Vector2(313,-506),
+	"Vale do Anhangabaú":Vector2(29,-330),
+	"Praça da Bandeira":Vector2(40,-195),
+	"Consolação":Vector2(-295,562),
+	"Bela Vista":Vector2(12,496),
+	"Bixiga":Vector2(271,481),
+	"Liberdade":Vector2(486,-73),
+	"Avenida Paulista":Vector2(-6,910),
+	"Luz":Vector2(-307,-802),
 }
 
-# 57 marcos, eixos e estações de metrô oficiais nas suas coordenadas reais.
+# 57 marcos, eixos e estações de metrô nas suas posições reais, no quarteirão certo:
+# [nome, tipo, x, z, largura, comprimento].
 const PLACES := [
-	["Impostômetro","site",566.4,-290.5,18,16],
-	["Rua 25 de Março","axis",633.6,-440.9,12,180],
-	["Ladeira Porto Geral","axis",654.3,-332.0,90,12],
-	["Praça da Sé","park",535.4,-36.3,70,50],
-	["Catedral da Sé","site",525.0,10.4,60,60],
-	["Viaduto do Chá","axis",359.5,-212.7,110,14],
-	["Vale do Anhangabaú","park",385.4,-269.7,60,120],
-	["Theatro Municipal","site",292.3,-295.6,58,50],
-	["Mosteiro de São Bento","site",535.4,-383.8,60,60],
-	["Terminal Parque Dom Pedro II","site",731.9,-207.5,85,60],
-	["Mercado Municipal","site",778.5,-482.4,80,70],
-	["Pátio do Colégio","site",607.8,-150.4,65,55],
-	["Edifício Martinelli","site",473.3,-290.5,44,44],
-	["Edifício Altino Arantes","site",525.0,-274.9,44,48],
-	["Viaduto Santa Ifigênia","axis",457.8,-420.1,110,14],
-	["Largo São Francisco","park",375.0,-67.4,55,50],
-	["Praça do Patriarca","park",421.6,-181.5,55,50],
-	["Galeria do Rock","site",281.9,-373.5,48,48],
-	["Praça Ramos de Azevedo","park",333.6,-269.7,50,24],
-	["Praça da República","park",90.5,-409.8,75,65],
-	["Edifício Copan","site",-7.8,-228.2,68,48],
-	["Edifício Itália","site",38.8,-290.5,48,38],
-	["Avenida São João","axis",168.1,-440.9,360,16],
-	["Avenida Ipiranga","axis",178.5,-389.0,320,16],
-	["Ipiranga × São João","axis",219.8,-409.8,20,20],
-	["Avenida São Luís","axis",90.5,-217.8,180,14],
-	["Praça Roosevelt","park",-121.6,-119.3,70,55],
-	["Praça da Bandeira","park",297.4,-166.0,60,60],
-	["Terminal Bandeira","site",266.4,-98.5,60,55],
-	["Avenida Prestes Maia","axis",457.8,-570.5,18,220],
-	["Túnel São João Paulo II","axis",400.9,-285.3,18,160],
-	["Rua da Consolação","axis",-504.3,129.7,18,450],
-	["Rua Augusta","axis",-633.6,207.5,14,420],
-	["Avenida Brigadeiro Luís Antônio","axis",12.9,466.8,16,420],
-	["Avenida Nove de Julho","axis",-375.0,285.3,20,420],
-	["Praça da Liberdade","park",556.1,217.8,65,55],
-	["Rua Galvão Bueno","axis",504.3,389.0,12,240],
-	["Rua Treze de Maio","axis",-116.4,544.6,12,260],
-	["Praça Dom Orione","park",-7.8,472.0,58,55],
-	["Escadaria do Bixiga","site",-69.8,373.5,22,52],
-	["Ligação Leste-Oeste","axis",168.1,93.4,680,18],
-	["Avenida Paulista","axis",-530.2,596.5,620,24],
-	["MASP","site",-597.4,523.9,72,44],
-	["Mirante 9 de Julho","park",-581.9,492.7,60,26],
-	["Túnel Nove de Julho","axis",-649.2,570.5,18,140],
-	["Parque Trianon","park",-669.9,580.9,72,56],
-	["Edifício da FIESP","site",-540.5,658.7,50,50],
-	["Conjunto Nacional","site",-825.0,409.8,68,62],
-	["Estação da Luz","site",462.9,-829.9,75,70],
-	["Pinacoteca","site",545.7,-861.0,65,56],
-	["Metrô Consolação","metro",-861.2,337.1,12,8],
-	["Metrô Brigadeiro","metro",-194.0,886.9,12,8],
-	["Metrô Sé","metro",566.4,-51.9,12,8],
-	["Metrô São Bento","metro",525.0,-352.7,12,8],
-	["Metrô República","metro",85.3,-357.9,12,8],
-	["Metrô Anhangabaú","metro",240.5,-166.0,12,8],
-	["Metrô Trianon-MASP","metro",-525.0,643.2,12,8],
+	["Impostômetro","site",142,-422,18,16],
+	["Rua 25 de Março","axis",73,-614,12,180],
+	["Ladeira Porto Geral","axis",126,-540,90,12],
+	["Praça da Sé","park",331,-259,70,50],
+	["Catedral da Sé","site",329,-209,36,36],
+	["Viaduto do Chá","axis",49,-266,110,14],
+	["Vale do Anhangabaú","park",29,-330,42,84],
+	["Theatro Municipal","site",-38,-294,35,30],
+	["Mosteiro de São Bento","site",78,-520,51,51],
+	["Terminal Parque Dom Pedro II","site",313,-502,85,60],
+	["Mercado Municipal","site",146,-743,68,60],
+	["Pátio do Colégio","site",290,-383,65,55],
+	["Edifício Martinelli","site",95,-378,37,37],
+	["Edifício Altino Arantes","site",90,-425,44,48],
+	["Viaduto Santa Ifigênia","axis",-29,-480,110,14],
+	["Largo São Francisco","park",154,-151,39,35],
+	["Praça do Patriarca","park",115,-307,39,35],
+	["Galeria do Rock","site",-124,-342,34,34],
+	["Praça Ramos de Azevedo","park",-40,-320,35,17],
+	["Praça da República","park",-278,-246,45,39],
+	["Edifício Copan","site",-216,-42,48,34],
+	["Edifício Itália","site",-214,-82,48,38],
+	["Avenida São João","axis",-251,-355,360,16],
+	["Avenida Ipiranga","axis",-237,-288,320,16],
+	["Ipiranga × São João","axis",-223,-362,20,20],
+	["Avenida São Luís","axis",-153,-90,180,14],
+	["Praça Roosevelt","park",-225,164,60,47],
+	["Praça da Bandeira","park",74,-200,36,44],
+	["Terminal Bandeira","site",82,-146,44,34],
+	["Avenida Prestes Maia","axis",-77,-646,18,220],
+	["Túnel São João Paulo II","axis",17,-350,18,160],
+	["Rua da Consolação","axis",-476,502,18,450],
+	["Rua Augusta","axis",-366,683,14,420],
+	["Avenida Brigadeiro Luís Antônio","axis",321,458,16,420],
+	["Avenida Nove de Julho","axis",-97,577,20,420],
+	["Praça da Liberdade","park",466,-53,65,55],
+	["Rua Galvão Bueno","axis",556,98,12,240],
+	["Rua Treze de Maio","axis",335,612,12,260],
+	["Praça Dom Orione","park",271,481,58,55],
+	["Escadaria do Bixiga","site",139,459,22,52],
+	["Ligação Leste-Oeste","axis",-230,116,680,18],
+	["Avenida Paulista","axis",-5,931,620,24],
+	["MASP","site",-115,887,72,44],
+	["Mirante 9 de Julho","park",-150,850,51,22],
+	["Túnel Nove de Julho","axis",-58,869,18,140],
+	["Parque Trianon","park",-114,961,60,28],
+	["Edifício da FIESP","site",30,961,44,28],
+	["Conjunto Nacional","site",-335,961,60,28],
+	["Estação da Luz","site",-315,-818,75,70],
+	["Pinacoteca","site",-303,-878,55,48],
+	["Metrô Consolação","metro",-417,905,8,5],
+	["Metrô Brigadeiro","metro",430,908,8,5],
+	["Metrô Sé","metro",306,-290,8,6],
+	["Metrô São Bento","metro",68,-482,8,6],
+	["Metrô República","metro",-229,-196,8,6],
+	["Metrô Anhangabaú","metro",4,-159,8,6],
+	["Metrô Trianon-MASP","metro",36,941,8,5],
 ]
 
 static func sector(p: Vector3) -> Vector2i:
@@ -114,9 +111,6 @@ static func nearby(players: PackedVector3Array,margin: float) -> Dictionary:
 
 static func point(x: float,z: float) -> Vector3:
 	return Vector3(x,Relief.terrain(x,z),z)
-
-static func along_level(x: float,z: float,level: int) -> Vector3:
-	return Vector3(x,Relief.point_level(x,z,level),z)
 
 static func nearest_district(p: Vector3) -> String:
 	var best := ""

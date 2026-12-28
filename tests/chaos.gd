@@ -1,3 +1,4 @@
+class_name TestChaos
 extends SceneTree
 # Phase 2 acceptance: traffic reacts to obstacles, the driver is favoured and
 # street furniture breaks, stays within budget and comes back out of sight.
@@ -245,8 +246,12 @@ func stress() -> void:
 	var wrecks := 0
 	var top := 0.0
 	var fallen := 0.0
-	for i in 120*60:
-		if i%25==0:
+	# Five minutes in steps: the phone takes several of them in each frame.
+	var begun := Engine.get_physics_frames()
+	var step := 0
+	var past := -1
+	while step<5*60*60:
+		if past<0 or step/25!=past/25:
 			tour.controls.clear()
 			var roll := randf()
 			if roll<0.3:
@@ -256,12 +261,15 @@ func stress() -> void:
 			# Reverse out like a player would when pressed against a wall.
 			if stuck>1 or randf()<0.07:
 				tour.controls["brake"] = true
-		tour.trigger = i%600==0
+		tour.trigger = past<0 or step/600!=past/600
+		var tally := past<0 or step/30!=past/30
 		await physics_frame
-		stuck = stuck+DT if car.speed<0.6 else 0.0
+		past = step
+		step = Engine.get_physics_frames()-begun
+		stuck = stuck+DT*(step-past) if car.speed<0.6 else 0.0
 		longest = maxf(longest,stuck)
 		worst = maxf(worst,maxf(absf(car.position.x)-1000,absf(car.position.z)-1000))
-		if i%30==0:
+		if tally:
 			wrecks = maxi(wrecks,traffic.broken.size())
 			for body in traffic.broken:
 				fallen = maxf(fallen,-body.position.y)
@@ -275,4 +283,4 @@ func stress() -> void:
 	check(worst<=0,"driver stays inside the boundary",worst)
 	check(longest<6,"driver is never stuck for long",longest)
 	check(top<41 and is_finite(top),"no runaway impulses",top)
-	check(traffic.impacts>5,"plenty of chaos",[traffic.impacts,wrecks])
+	check(traffic.impacts>5 and step<5*60*60+60,"plenty of chaos",[traffic.impacts,wrecks,step])

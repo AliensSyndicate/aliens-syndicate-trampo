@@ -1,0 +1,86 @@
+#!/bin/sh
+# Runs the suites on the phone connected by USB, one after the other, inside the
+# app that is already installed there ("Android Local").
+# Usage: tests/phone.sh [suite ...]
+# VERBOSE=1 shows every check. REAL=1 draws the city and runs at the speed of the clock,
+# to watch a suite or to measure: then the [perf] lines are shown too.
+cd "$(dirname "$0")/.."
+app=org.godotengine.trampo.local
+adb=$(command -v adb || echo "$HOME/Library/Android/sdk/platform-tools/adb")
+out=$(mktemp -d)
+"$adb" start-server >/dev/null 2>&1
+"$adb" get-state >/dev/null 2>&1 || { echo "no phone connected"; exit 2; }
+clean() { "$adb" shell run-as $app rm -f files/tests.cfg; "$adb" shell am force-stop $app; rm -rf "$out"; }
+trap clean EXIT
+trap 'exit 1' INT TERM
+failed=0
+# suite <name> <class> <quick> <seconds> [part ...]
+suite() {
+	name=$1; class=$2; quick=${REAL:+false}; quick=${quick:-$3}; limit=$4; shift 4
+	"$adb" shell am force-stop $app
+	"$adb" logcat -c
+	printf '[application]\nrun/main_loop_type="%s"\nrun/main_scene="res://tests/blank.tscn"\n[autoload]\nPhone="*res://tests/phone.gd"\n[tests]\nparts="%s"\nquick=%s\n' "$class" "$*" "$quick" >"$out/cfg"
+	"$adb" shell "run-as $app sh -c 'cat > files/tests.cfg'" <"$out/cfg"
+	"$adb" shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+	began=$(date +%s)
+	while sleep 1; do
+		"$adb" logcat -d -v raw -s godot:V >"$out/log" 2>/dev/null
+		grep -q 'SUITE ends' "$out/log" && break
+		[ $(($(date +%s)-began)) -gt "$limit" ] && break
+	done
+	took=$(($(date +%s)-began))
+	# The map counts its own checks.
+	good=$(($(grep -c '^PASS' "$out/log")+$(sed -n 's/^\[city\] \([0-9]*\) checks, 0 failures.*/\1/p' "$out/log" | grep . || echo 0)))
+	why=""
+	grep -q 'SUITE begins' "$out/log" || why="did not start"
+	grep -q 'SUITE ends' "$out/log" || why="${why:-did not finish}"
+	grep -q -E 'SCRIPT ERROR|^FAIL' "$out/log" && why="failed"
+	[ "$good" -gt 0 ] || why="${why:-checked nothing}"
+	if [ -z "$why" ]; then echo "ok   $name ($good checks, $took s)"; else failed=1; echo "FAIL $name: $why ($good checks, $took s)"; fi
+	[ -z "$REAL" ] || grep '^\[perf\]' "$out/log"
+	[ -z "$why" ] && [ -z "$VERBOSE" ] || grep -v -E '^$|Godot Engine|database|^\[perf\]' "$out/log" | tail -60 | cut -c1-240
+}
+for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge streets minimap drive alley traffic flow flow60 flow60_odd chaos life life_east crowd crowd_push crowd_wreck work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
+	case $name in
+		start) suite $name TestStart false 60 ;;
+		map) suite $name TestMap false 90 ;;
+		roads) suite $name TestRoads false 200 graph rays blocks edge broken ;;
+		roads_drive1) suite $name TestRoads true 300 streets_1 ;;
+		roads_drive2) suite $name TestRoads true 300 streets_2 ;;
+		roads_turns) suite $name TestRoads true 300 turns ;;
+		roads_edge) suite $name TestRoads true 300 escape ;;
+		streets) suite $name TestStreets false 120 ;;
+		# Not a check: pictures of the network, for people to look at. They stay out of git.
+		views)
+			suite $name TestViews false 120
+			mkdir -p build/views; touch build/views/.gdignore
+			for file in $("$adb" shell run-as $app ls files/views 2>/dev/null | tr -d '\r'); do
+				"$adb" exec-out run-as $app cat "files/views/$file" >"build/views/$file"
+			done ;;
+		minimap) suite $name TestMinimap false 90 ;;
+		drive) suite $name TestDrive true 240 ;;
+		alley) suite $name TestAlley true 240 ;;
+		traffic) suite $name TestTraffic true 240 ;;
+		chaos) suite $name TestChaos true 420 ;;
+		flow) suite $name TestFlow true 300 ;;
+		flow60) suite $name TestFlow true 300 --60 ;;
+		flow60_odd) suite $name TestFlow true 300 --60 --odd ;;
+		life) suite $name TestLife true 300 start paulista centro ;;
+		life_east) suite $name TestLife true 300 se baixada ;;
+		crowd) suite $name TestCrowd true 300 population routine crossings jump chain ;;
+		crowd_push) suite $name TestCrowd true 300 sidewalks reverse cornered ;;
+		crowd_wreck) suite $name TestCrowd true 300 weaving debris chase ;;
+		work) suite $name TestWork true 300 offers rules screen ;;
+		work_board) suite $name TestWork true 300 boarding ;;
+		work_rides) suite $name TestWork true 300 rides ;;
+		work_meals) suite $name TestWork true 300 meals ;;
+		work_shift) suite $name TestWork true 400 shift ;;
+		# Sounds end by the clock, so these run in real time.
+		audio_mix) suite $name TestAudio false 150 bank ground mixer pause ;;
+		audio_drive|audio_tires|audio_break|audio_city|audio_life) suite $name TestAudio false 150 ${name#audio_} ;;
+		audio_crash) suite $name TestAudio false 150 crash roll ;;
+		audio_sky) suite $name TestAudio false 150 weather ;;
+		*) echo "no suite called $name"; failed=1 ;;
+	esac
+done
+exit $failed

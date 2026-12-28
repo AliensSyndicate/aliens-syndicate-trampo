@@ -59,9 +59,6 @@ func setup(agents: Array[Agent]) -> void:
 		starts.append(total)
 		total += many.instance_count*16
 	sheet.resize(total)
-	for i in range(5,total,16):
-		# What never changes: everybody is upright.
-		sheet[i] = 1
 
 func pool(mesh: Mesh,room: int,paint: Material) -> void:
 	var many := MultiMesh.new()
@@ -148,10 +145,14 @@ func draw(cam: Camera3D) -> void:
 			var c := cos(yaw)
 			var i := starts[slot]+counts[slot]*16
 			counts[slot] += 1
+			if agent.size<1:
+				s *= agent.size
+				c *= agent.size
 			sheet[i] = c
 			sheet[i+2] = s
 			sheet[i+3] = at.x
 			sheet[i+4] = ground.y*c-ground.z*s
+			sheet[i+5] = agent.size
 			sheet[i+6] = ground.y*s+ground.z*c
 			sheet[i+7] = at.y
 			sheet[i+8] = -s

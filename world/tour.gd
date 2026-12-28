@@ -1,15 +1,17 @@
 extends Node3D
 signal restarted
 const Plan = preload("city_plan.gd")
-const Data = preload("sp_osm_data.gd")
+const Network = preload("roads/network.gd")
 const Soil = preload("soil.gd")
 const Streets = preload("streets.gd")
 const Walks = preload("crowd/walks.gd")
 # The automatic drives start near these places.
-const SIGHTS := [Vector2(-530,623),Vector2(150,-450),Vector2(480,-600),Vector2(350,250)]
+const SIGHTS := [Vector2(-230,929),Vector2(-225,-400),Vector2(80,-610),Vector2(500,260)]
 var route_index := 0
 var path := Curve3D.new()
 var streets: Streets
+# The streets of the city. Everybody who needs them asks here.
+var network: Network = load(Network.HERE)
 # The solid ground can only be measured once the first physics step has begun.
 var landed := false
 var distance := 0.0
@@ -33,6 +35,7 @@ var controls := {}
 var trigger := false
 var traffic := preload("traffic.gd").new()
 var crowd := preload("crowd/crowd.gd").new()
+var work := preload("../work/shift.gd").new()
 var stage := preload("../audio/stage.gd").new()
 var heading := 0.0
 var aerial_sky: Environment
@@ -50,15 +53,17 @@ func _ready() -> void:
 	add_child(car)
 	add_child(traffic)
 	add_child(crowd)
+	add_child(work)
 	traffic.broke.connect(crowd.scatter)
 	if OS.is_debug_build() and DisplayServer.get_name()!="headless":
 		var metrics := preload("metrics.gd").new()
 		metrics.traffic = traffic
 		metrics.crowd = crowd
 		metrics.stage = stage
+		metrics.work = work
 		add_child(metrics)
 	Soil.survey(get_world_3d(),func(x: float,z: float) -> float: return Plan.point(x,z).y)
-	settle_in(Streets.open(Data))
+	settle_in(Streets.open(network))
 	$Camera.position = car.position + Vector3(0,4.7,9)
 	$Camera.look_at(car.position + Vector3.FORWARD*6)
 	add_child(stage)
@@ -78,6 +83,8 @@ func restart() -> void:
 	traffic.visible = manual
 	crowd.reset()
 	crowd.visible = manual
+	work.reset()
+	work.visible = manual
 	heading = 0
 	paused = false
 	trigger = false
@@ -110,6 +117,7 @@ func _physics_process(delta: float) -> void:
 			traffic.walkers = crowd.on_road()
 			traffic.step(delta,car,$Camera)
 			crowd.step(delta,car,before,traffic)
+			work.step(delta)
 			trigger = false
 		else:
 			distance += delta*16

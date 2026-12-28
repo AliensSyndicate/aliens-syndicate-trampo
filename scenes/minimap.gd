@@ -1,7 +1,8 @@
 extends Control
 # Round map of the streets around the car, in the top left corner. Only streets,
 # from the same table the city is built with, so it always is the map of the
-# game. It turns with the view and the arrow stays where it is.
+# game. It turns with the view and the arrow stays where it is. The place to go
+# to is the only thing marked on it, on the rim while it is farther away.
 const SIDE := 196.0
 # Metres from the centre to the rim, and how far below the centre the car stands
 # (as a fraction of the radius) to show more of what comes.
@@ -20,15 +21,17 @@ var strips: Array = []
 var here := Vector2.ZERO
 var ahead := Vector2(0,-1)
 var arrow := Control.new()
+var goal := Control.new()
 var paint := ShaderMaterial.new()
 
 func setup(scene: Node3D) -> void:
 	tour = scene
 	size = Vector2(SIDE,SIDE)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	for e: Array in tour.Data.EDGES:
-		var a: Array = tour.Data.NODES[e[0]]
-		var b: Array = tour.Data.NODES[e[1]]
+	var map: Dictionary = tour.network.tables()
+	for e: Array in map.EDGES:
+		var a: Array = map.NODES[e[0]]
+		var b: Array = map.NODES[e[1]]
 		strips.append([Vector2(a[0],a[1]),Vector2(b[0],b[1]),maxf(e[3],NARROWEST)*BOLD])
 	# Drawn once, all of one colour, so that crossings do not show through.
 	var sheet := SubViewport.new()
@@ -44,6 +47,12 @@ func setup(scene: Node3D) -> void:
 	for part: Array in [["streets",sheet.get_texture()],["span",float(SPAN)],["reach",REACH],["low",LOW],["road",ROAD],["back",BACK]]:
 		paint.set_shader_parameter(part[0],part[1])
 	material = paint
+	add_child(goal)
+	goal.mouse_filter = MOUSE_FILTER_IGNORE
+	goal.visible = false
+	goal.draw.connect(func():
+		goal.draw_circle(Vector2.ZERO,10.5,Color("20252e"),true,-1,true)
+		goal.draw_circle(Vector2.ZERO,7.5,Color.WHITE,true,-1,true))
 	add_child(arrow)
 	arrow.mouse_filter = MOUSE_FILTER_IGNORE
 	arrow.position = spot(here)
@@ -81,6 +90,12 @@ func follow() -> void:
 	paint.set_shader_parameter("ahead",ahead)
 	var nose: Vector3 = -tour.car.global_basis.z
 	arrow.rotation = ahead.angle_to(Vector2(nose.x,nose.z))
+	var job: RefCounted = tour.work.job
+	goal.visible = job!=null and job.active()
+	if goal.visible:
+		var middle := Vector2(SIDE,SIDE)/2
+		goal.position = middle+(spot(job.target().place)-middle).limit_length(SIDE*0.43)
+		goal.modulate = tour.work.TINT[job.app]
 
 # Where a place of the city shows up, in pixels of this control. The shader does
 # the same the other way round.

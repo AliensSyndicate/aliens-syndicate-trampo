@@ -27,7 +27,12 @@ const GONE := Cast.RANGE+14
 const STRETCH := 12
 const SLICE := 15
 # Whoever is doing one of these is never simulated in long steps.
-const SWIFT := [Mode.DODGE,Mode.RUN,Mode.FLY,Mode.LAND]
+const SWIFT := [Mode.DODGE,Mode.RUN,Mode.FLY,Mode.LAND,Mode.COME,Mode.IN,Mode.OUT]
+# Getting in or out: part of the car for a moment.
+const ABOARD := [Mode.IN,Mode.OUT]
+const BOARDING := 0.3
+# Those who take rides or hand over orders, see work/shift.gd.
+const FARES := ["director","clerk","cook","uncle","tourist","student","cook","musician","grandma","skater","uncle","runner","grandpa","wheels"]
 # Half width and half length of the player's car, mirrors included.
 const CAR := Vector2(1.13,2.13)
 signal shouted(agent: Agent,group: String)
@@ -82,6 +87,8 @@ var scenes: Array[Scene] = []
 # Whoever walks the streets: people and stray dogs, not their pets.
 var roamers: Array[Agent] = []
 var pets := {}
+# Out of the world until somebody calls them.
+var fares: Array[Agent] = []
 var focus := Vector2.ZERO
 var town: Node
 var random := RandomNumberGenerator.new()
@@ -268,6 +275,8 @@ func populate() -> void:
 		var dog := create("dog")
 		dog.way = 1 if n%2 else -1
 		roamers.append(dog)
+	for title: String in FARES:
+		fares.append(create(title))
 
 # --- where they are now -----------------------------------------------------
 
@@ -801,7 +810,7 @@ func beware(a: Agent) -> void:
 	if a.kind==Kind.CAT:
 		if a.mode==Mode.STAND and distance<5+driver.speed*0.45 and (a.place-driver.at).dot(driver.dir)>-3:
 			hide_cat(a)
-	elif a.calm<=0 and driver.speed>9 and distance<4.6 and (a.mode==Mode.WALK or a.mode==Mode.STAND):
+	elif a.calm<=0 and not a.eager and driver.speed>9 and distance<4.6 and (a.mode==Mode.WALK or a.mode==Mode.STAND):
 		# A close shave: some jump, some only mind their own business.
 		a.calm = 5
 		if a.id%3!=0:
@@ -810,6 +819,8 @@ func beware(a: Agent) -> void:
 			a.play("startle")
 
 func react(a: Agent,m: Mover,time: float) -> void:
+	if a.mode in ABOARD:
+		return
 	if a.kind==Kind.BIRD:
 		if a.mode==Mode.STAND or a.mode==Mode.RUN:
 			a.mode = Mode.RUN
@@ -1001,9 +1012,23 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 				resume(a)
 		Mode.FLY,Mode.LAND:
 			fly(a,dt)
+		Mode.COME:
+			come(a,dt)
+		Mode.IN,Mode.OUT:
+			a.clock += dt
+			var u := clampf(a.clock/BOARDING,0,1)
+			a.place = a.from.lerp(a.goal,u)
+			a.size = lerpf(1,0.25,u) if a.mode==Mode.IN else lerpf(0.25,1,u)
+			if u>=1:
+				if a.mode==Mode.IN:
+					leave(a)
+				else:
+					walk_off(a)
+	if a.size<1 and not a.mode in ABOARD:
+		a.size = move_toward(a.size,1,dt*3)
 	if a.stride>0:
 		a.frame += old.distance_to(a.place)/a.stride*a.frames
-	a.road = a.mode!=Mode.STAND and (a.mode!=Mode.WALK or a.owner) and a.lift<4.5 and Walks.on_road(a.place)
+	a.road = a.mode!=Mode.STAND and a.mode!=Mode.AWAY and not a.mode in ABOARD and (a.mode!=Mode.WALK or a.owner) and a.lift<4.5 and Walks.on_road(a.place)
 
 # Straight to a point; true on arrival.
 func travel(a: Agent,to: Vector2,pace: float,dt: float) -> bool:
@@ -1142,6 +1167,7 @@ func resume(a: Agent) -> void:
 
 # Return to the nearest free point of the route.
 func join(a: Agent,skip := 0.0) -> void:
+	free_corner(a)
 	a.crossing = null
 	var found := Walks.streets.walk_near(a.place,40)
 	if found.x<0:
@@ -1183,7 +1209,7 @@ func settle(a: Agent) -> void:
 			a.wander = 0
 		resume(a)
 	else:
-		var angry := a.patience>0
+		var angry := a.patience>0 and not a.eager
 		a.patience = 0
 		if angry and Walks.on_road(a.place):
 			# First to safety, then the complaint.
@@ -1203,6 +1229,93 @@ func complain(a: Agent) -> void:
 	a.span = a.frames/a.rate
 	if a.kind==Kind.PERSON or a.kind==Kind.SEAT:
 		shouted.emit(a,"elder" if a.name in ELDERS else ("child" if a.name in KIDS else ("seat" if a.kind==Kind.SEAT else "people")))
+
+# --- rides and orders ------------------------------------------------------
+
+# Puts somebody by the kerb, waiting.
+func post(a: Agent,at: Vector2,loop: int,facing: Vector2) -> void:
+	a.fixed = true
+	a.home_clip = "wait"
+	a.settle(at,atan2(facing.x,facing.y),Mode.STAND)
+	a.eager = true
+	a.loop = loop
+	a.frame = random.randf()*a.frames
+
+# Off to a door of the car: to get in, or only to hand something over.
+func call_over(a: Agent,door: Vector2,ride: bool) -> void:
+	free_corner(a)
+	a.door = door
+	a.there = false
+	a.mode = Mode.COME
+	a.after = Mode.IN if ride else Mode.STAND
+	a.clock = 0
+	rouse(a)
+
+# Which side of the car somebody is on: -1 is the left.
+func side_of(at: Vector2) -> float:
+	return 1.0 if (at-movers[0].at).dot(movers[0].axis_x)>0 else -1.0
+
+# Where a door is on the ground.
+func doorway(door: Vector2) -> Vector2:
+	return movers[0].at+movers[0].axis_x*door.x+movers[0].axis_z*door.y
+
+static func door_for(a: Agent,side: float,along: float) -> Vector2:
+	return Vector2(side*(CAR.x+a.radius+0.12),along)
+
+func come(a: Agent,dt: float) -> void:
+	var car := movers[0]
+	var d := a.place-car.at
+	var across := d.dot(car.axis_x)
+	var along := d.dot(car.axis_z)
+	var to := a.door
+	if a.there:
+		a.play("idle")
+		a.face(car.at-a.place,dt*8)
+		return
+	# Around the corner of the car, never through it.
+	if across*signf(a.door.x)<absf(a.door.x)-0.06:
+		var clear := CAR.y+a.radius+0.12
+		to = Vector2(a.door.x,along) if absf(along)>clear-0.06 else Vector2(across,clear*(1 if along>=0 else -1))
+	a.play("run")
+	if travel(a,doorway(to),maxf(a.haste*0.9,2.6),dt) and to==a.door:
+		if a.after==Mode.IN:
+			a.mode = Mode.IN
+			a.clock = 0
+			a.from = a.place
+			a.goal = doorway(Vector2(0,a.door.y))
+			a.play("leap",2)
+		else:
+			a.there = true
+
+# Out of the car by a door and on to a place on the sidewalk.
+func drop_off(a: Agent,door: Vector2,home: Vector2,loop: int) -> void:
+	var out := doorway(door)
+	var facing := out-movers[0].at
+	a.fixed = false
+	a.settle(doorway(Vector2(0,door.y)),atan2(facing.x,facing.y),Mode.OUT)
+	a.size = 0.25
+	a.from = a.place
+	a.goal = out
+	a.home = home
+	a.loop = loop
+	a.play("leap",2)
+	rouse(a)
+
+# From the car to the sidewalk, and from then on just another person.
+func walk_off(a: Agent) -> void:
+	a.size = 1
+	a.eager = false
+	a.goal = a.home
+	a.after = Mode.WALK
+	a.mode = Mode.GO
+	var found := Walks.streets.walk_near(a.home,8)
+	if found.x>=0:
+		a.loop = found.x
+		a.along = found.y
+		a.way = 1 if random.randf()<0.5 else -1
+		a.lane = 1
+		a.want_lane = 1
+		a.goal = walks.spot(a.loop,a.along,a.lane)
 
 # --- crossing the street ---------------------------------------------------
 
@@ -1513,7 +1626,7 @@ func protect(car: CharacterBody3D,before: Transform3D) -> void:
 	var driver := movers[0]
 	var limit := INF
 	for a in alert:
-		if a.awake<=tick:
+		if a.awake<=tick or a.mode in ABOARD:
 			continue
 		if a.place.distance_squared_to(driver.at)<9 and inside(a,driver,a.place,a.radius):
 			if driver.speed<0.5:
@@ -1734,7 +1847,7 @@ func hold(car: CharacterBody3D,before: Transform3D) -> void:
 	outline(movers[0],before,Vector3(CAR.x*2,1.6,CAR.y*2),before.origin.y+0.8)
 	movers[0].speed = 0
 	for a in alert:
-		if a.awake>tick and a.place.distance_squared_to(movers[0].at)<9 and inside(a,movers[0],a.place,a.radius):
+		if a.awake>tick and not a.mode in ABOARD and a.place.distance_squared_to(movers[0].at)<9 and inside(a,movers[0],a.place,a.radius):
 			if inside(a,movers[0],a.last,a.radius):
 				make_room(a,movers[0])
 			else:

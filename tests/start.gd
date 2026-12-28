@@ -1,3 +1,4 @@
+class_name TestStart
 extends SceneTree
 const Boot = preload("../services/bootstrap.gd")
 const Update = preload("../services/content_update_service.gd")

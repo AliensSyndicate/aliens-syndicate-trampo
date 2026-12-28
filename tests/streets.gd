@@ -1,10 +1,11 @@
+class_name TestStreets
 extends SceneTree
 # The prepared streets against the map as it is now: up to date, connected, and
 # with nothing solid where vehicles drive or people walk.
 const Streets = preload("../world/streets.gd")
 const Soil = preload("../world/soil.gd")
 const Plan = preload("../world/city_plan.gd")
-const Data = preload("../world/sp_osm_data.gd")
+const Network = preload("../world/roads/network.gd")
 const Body = preload("../world/traffic_body.gd")
 const Hatch = preload("../world/hatch.gd")
 const Tour = preload("../world/tour.gd")
@@ -20,9 +21,10 @@ func check(ok: bool,title: String,detail: Variant = "") -> void:
 	failed = failed or not ok
 
 func run() -> void:
+	var net: Network = load(Network.HERE)
 	var saved: Resource = load(Streets.HERE)
-	check(saved.stamp==Streets.mark(Data),"streets.res matches the map","otherwise run tools/godot --headless -s tools/streets.gd")
-	var s := Streets.open(Data) as Streets
+	check(saved.stamp==Streets.mark(net),"streets.res matches the map","otherwise run tools/godot --headless -s tools/streets.gd")
+	var s := Streets.open(net) as Streets
 	root.add_child(preload("../world/blockout.gd").new())
 	for i in 3:
 		await physics_frame

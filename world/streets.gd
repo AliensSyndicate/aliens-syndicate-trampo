@@ -148,10 +148,18 @@ var spot_cells := {}
 
 # --- where they come from ---------------------------------------------------
 
-static func mark(tables: Object) -> int:
-	var sum := 0
+# The tables of a map: those of the road network, or the constants of a script.
+static func read(tables: Object) -> Dictionary:
+	if tables.has_method("tables"):
+		return tables.tables()
 	var script: Script = tables if tables is Script else tables.get_script()
-	var all := script.get_script_constant_map()
+	return script.get_script_constant_map()
+
+static func mark(tables: Object) -> int:
+	if tables.has_method("tables"):
+		return tables.stamp
+	var sum := 0
+	var all := read(tables)
 	for title: String in TABLES:
 		sum = hash([sum,all.get(title)])
 	return sum
@@ -174,11 +182,12 @@ static func open(tables: Object) -> Resource:
 	return city
 
 static func draw(tables: Object,space: PhysicsDirectSpaceState3D) -> Resource:
-	var script: Script = tables if tables is Script else tables.get_script()
-	var all := script.get_script_constant_map()
+	var all := read(tables)
 	var fresh: Resource = load("res://world/streets.gd").new()
 	fresh.stamp = mark(tables)
-	fresh.data = load("res://world/surveyor.gd").new(space).work(all.get("NODES",[]),all.get("EDGES",[]))
+	var surveyor: RefCounted = load("res://world/surveyor.gd").new(space)
+	surveyor.spaces = all.get("SPACES",[])
+	fresh.data = surveyor.work(all.get("NODES",[]),all.get("EDGES",[]))
 	fresh.unfold()
 	return fresh
 

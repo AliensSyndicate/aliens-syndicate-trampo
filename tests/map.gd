@@ -1,6 +1,7 @@
+class_name TestMap
 extends SceneTree
 const Plan = preload("../world/city_plan.gd")
-const SPData = preload("../world/sp_osm_data.gd")
+const Validator = preload("../world/roads/validator.gd")
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -51,10 +52,12 @@ func check_city(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 		verify(not titles.has(title) and lot.has_area() and Rect2(-1000,-1000,2000,2000).encloses(lot),title)
 		titles[title] = true
 	verify(districts==14 and titles.size()==57 and stations==7,[districts,titles.size(),stations])
-	# Verificar relevo oficial DEM/SRTM: Paulista > Centro Histórico > Anhangabaú.
-	var paulista := Plan.point(-530.2,596.5).y
-	var historic := Plan.point(535.4,-36.3).y
-	var valley := Plan.point(385.4,-269.7).y
+	# Relevo real: Paulista > Centro Histórico > Anhangabaú, com a Paulista na margem sul.
+	var paulista := Plan.point(-5,931).y
+	var historic := Plan.point(285,-240).y
+	var valley := Plan.point(-6,-262).y
+	for x in range(-860,861,40):
+		verify(Plan.point(x,914).y>historic,["the Paulista is above the Centro",x])
 	verify(paulista>historic and historic>valley,[paulista,historic,valley])
 	# Verificar piso físico contínuo em uma grade de amostragem pelos 4 km².
 	for z in range(-920,921,160):
@@ -62,23 +65,15 @@ func check_city(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 			var p := Plan.point(x,z)
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*80.0,p-Vector3.UP*5.0))
 			verify(not hit.is_empty(),["ground",x,z])
-	# Verificar fechamento arquitetônico contínuo nos 4 lados do perímetro.
-	for t in range(-920,921,40):
-		for pair in [
-			[Vector2(t,-952),Vector2(t,-990)],
-			[Vector2(t,952),Vector2(t,990)],
-			[Vector2(-952,t),Vector2(-990,t)],
-			[Vector2(952,t),Vector2(990,t)]
-		]:
-			var inner_p := Plan.point(pair[0].x,pair[0].y)
-			var outer_p := Plan.point(pair[1].x,pair[1].y)
-			var dir := (outer_p-inner_p).normalized()
-			var from := inner_p-dir*4.0+Vector3.UP*2.5
-			var to := inner_p+dir*8.0+Vector3.UP*2.5
-			verify(not space.intersect_ray(PhysicsRayQueryParameters3D.create(from,to)).is_empty(),["perim",pair[0]])
+	# O perímetro é fechado por prédios nos quatro lados, sem nenhuma passagem.
+	var check := Validator.new()
+	check.space = space
+	check.closed(city.road_graph)
+	verify(check.looked["perímetro fechado"]>3000 and check.errors()==0,check.report())
 	verify(city.scenic_node != null and city.scenic_node.get_meta("playable")==false,"scenic_horizon")
-	var report: Dictionary = city.road_graph.validate()
-	verify(report.ok,report)
+	check = Validator.new()
+	check.graph(city.road_graph)
+	check.heights(city.road_graph)
+	verify(check.errors()==0,check.report())
 	print("[levels] Paulista %.1f Historic %.1f Valley %.1f" % [paulista,historic,valley])
-	print("[graph] ",report)
-	print("[city] ",checks," checks, ",failures," failures | parks ",SPData.PARKS.size()," buildings ",SPData.BUILDINGS.size()," sectors ",city.sectors.size())
+	print("[city] ",checks," checks, ",failures," failures | sectors ",city.sectors.size())

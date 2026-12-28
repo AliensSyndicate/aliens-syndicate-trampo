@@ -1,6 +1,8 @@
+class_name TestAudio
 extends SceneTree
 # Acceptance of the sound system, activities 1 to 7. Runs in real time, because
 # voices end by the clock. Parts may run apart: -- bank mixer drive crash ...
+const Phone = preload("phone.gd")
 const C = preload("../world/circuit.gd")
 const Catalog = preload("../audio/catalog.gd")
 const Sound = preload("../audio/sound.gd")
@@ -58,7 +60,7 @@ func check(ok: bool,title: String,detail: Variant = "") -> void:
 	failed = failed or not ok
 
 func wishes() -> PackedStringArray:
-	return OS.get_cmdline_user_args()
+	return Phone.words()
 
 func run() -> void:
 	var wanted := wishes()
@@ -153,10 +155,10 @@ func empty_street() -> void:
 func part_ground() -> void:
 	Ground.survey()
 	var web := Ground.network()
-	var nodes: Variant = Ground.table(web,"NODES",[])
+	var nodes: Variant = web.NODES
 	var seen := {}
 	var lost := []
-	for edge: Array in Ground.table(web,"EDGES",[]):
+	for edge: Array in web.EDGES:
 		var a: Array = nodes[edge[0]]
 		var b: Array = nodes[edge[1]]
 		var under := Ground.kind(Vector3((a[0]+b[0])*0.5,0,(a[1]+b[1])*0.5))
@@ -493,8 +495,9 @@ func part_tires() -> void:
 	# Kerb.
 	await put(C.point(5,-30)+Vector3.UP*0.1,Vector3(9,0,-9),-PI/4)
 	empty_street()
-	var kerb := await until(func(): return heard("pneu/meio_fio")>=2,2)
-	check(kerb and stage.driver.surface=="calcada","two axles climb the kerb onto the sidewalk",[heard("pneu/meio_fio"),stage.driver.surface])
+	# Astride it the ground may still read either way, for a moment.
+	var kerb := await until(func(): return heard("pneu/meio_fio")>=2 and stage.driver.surface=="calcada",2)
+	check(kerb,"two axles climb the kerb onto the sidewalk",[heard("pneu/meio_fio"),stage.driver.surface])
 	# Each surface answers by its name, also when the scenery says so itself.
 	var seen := {}
 	for x in range(-940,940,17):
@@ -729,8 +732,8 @@ func part_city() -> void:
 	# From the Sé to the Paulista at full speed: no bed may jump.
 	var worst := 0.0
 	var old := {}
-	var from := Vector2(282,-248)
-	var to := Vector2(-142,766)
+	var from := Vector2(285,-240)
+	var to := Vector2(-5,931)
 	var length := from.distance_to(to)
 	var travelled := 0.0
 	var mixes := {}

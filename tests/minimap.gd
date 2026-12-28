@@ -1,3 +1,4 @@
+class_name TestMinimap
 extends SceneTree
 # The small map in the corner: it is the map of the game, turns with the car, shows
 # only streets and is in nobody's way. With a window it also looks at the pixels.
@@ -39,7 +40,7 @@ func off_street(p: Vector2) -> float:
 	return best
 
 func same_streets() -> void:
-	check(map.strips.size()==tour.Data.EDGES.size() and map.strips.size()>1000,"every street of the city and nothing else",map.strips.size())
+	check(map.strips.size()==tour.network.tables().EDGES.size() and map.strips.size()>=tour.network.edges.size(),"every street of the city and nothing else",map.strips.size())
 	var worst := -INF
 	var count := 0
 	for way in tour.streets.ways:
@@ -57,7 +58,7 @@ func turning() -> void:
 	var middle := Vector2(map.SIDE,map.SIDE)/2
 	var off := 0.0
 	await process_frame
-	for place: Vector2 in [Vector2(-530,623),Vector2(150,-450)]:
+	for place: Vector2 in [Vector2(-230,929),Vector2(-225,-400)]:
 		for i in 8:
 			var yaw := i*TAU/8+0.2
 			# High above the roofs, where no wall pushes the camera aside.
@@ -121,7 +122,7 @@ func pixels() -> void:
 	hud.move_child(sheet,0)
 	var wrong := 0
 	var seen := [0,0]
-	for place: Vector2 in [Vector2(-530,623),Vector2(150,-450),Vector2(650,-100)]:
+	for place: Vector2 in [Vector2(-230,929),Vector2(-225,-400),Vector2(410,-428)]:
 		for yaw: float in [0.0,1.1,2.6,-1.9]:
 			# High above the roofs, where no wall pushes the camera aside.
 			tour.car.position = Vector3(place.x,300,place.y)

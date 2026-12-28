@@ -75,6 +75,9 @@ var ball := PhysicsShapeQueryParameters3D.new()
 # [point added, line that crosses there]
 var meetings := {}
 var notes := {}
+var told := false
+# Other areas without sidewalk: rounded corners, ramps.
+var spaces: Array = []
 
 func _init(world: PhysicsDirectSpaceState3D = null) -> void:
 	space = world
@@ -103,6 +106,10 @@ func gather(nodes: Array,edges: Array) -> void:
 		l.u = (l.b-l.a)/l.length
 		l.half = float(e[3])/2
 		l.title = e[2]
+		if e.size()>5:
+			# The map itself says which streets run one way.
+			told = true
+			l.single = bool(e[5])
 		var id := lines.size()
 		lines.append(l)
 		var margin := Vector2.ONE*(l.half+14)
@@ -129,6 +136,8 @@ func beside(p: Vector2) -> PackedInt32Array:
 # The map draws the two sides of an avenue as two streets, each in the direction
 # of its traffic. Such a twin on the left means that this side runs one way.
 func directions() -> void:
+	if told:
+		return
 	for i in lines.size():
 		var l := lines[i]
 		var votes := 0
@@ -820,6 +829,22 @@ func kerbs() -> void:
 					var d := (at-l.u*clampf(at.dot(l.u),0,l.length)).length()-l.half
 					if d<field[row+x]:
 						field[row+x] = d
+	for area: PackedVector2Array in spaces:
+		var box := Rect2(area[0],Vector2.ZERO)
+		for p in area:
+			box = box.expand(p)
+		box = box.grow(BAND)
+		var from := Vector2i(((box.position-low)/GRID).ceil())
+		var to := Vector2i(((box.end-low)/GRID).floor())
+		for y in range(maxi(from.y,0),mini(to.y,wide-1)+1):
+			for x in range(maxi(from.x,0),mini(to.x,wide-1)+1):
+				var p := low+Vector2(x,y)*GRID
+				var d := INF
+				for i in area.size():
+					d = minf(d,p.distance_to(Geometry2D.get_closest_point_to_segment(p,area[i],area[(i+1)%area.size()])))
+				if Geometry2D.is_point_in_polygon(p,area):
+					d = -d
+				field[y*wide+x] = minf(field[y*wide+x],d)
 
 func kerb(p: Vector2) -> float:
 	var v := (p-low)/GRID

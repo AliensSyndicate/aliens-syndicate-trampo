@@ -1,3 +1,4 @@
+class_name TestTraffic
 extends SceneTree
 const Kind = preload("../world/traffic_body.gd").Kind
 var failures := 0

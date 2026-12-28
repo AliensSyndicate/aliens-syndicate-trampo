@@ -1,11 +1,13 @@
+class_name TestDrive
 extends SceneTree
 const Hatch = preload("../world/hatch.gd")
 const Plan = preload("../world/city_plan.gd")
 const Arena = preload("arena.gd")
+const Network = preload("../world/roads/network.gd")
 var car := Hatch.new()
 var failed := false
 var pending := 0
-var graph: RefCounted
+var graph: Network
 
 func check(value: bool, title: String,vehicle: Hatch = null) -> void:
 	if not vehicle:
@@ -49,6 +51,33 @@ func run() -> void:
 		await physics_frame
 		car.drive(1.0/60,0,false,false)
 	check(not car.reversing and car.velocity.dot(-car.basis.z)>1 and car.cooldown>29,"automatic forward and recharge")
+	# Two wrecks that will not budge, closer together than the car is wide.
+	car.reset()
+	var ahead := -car.basis.z
+	var wrecks: Array[RigidBody3D] = []
+	for side in [-1,1]:
+		var wreck := RigidBody3D.new()
+		var collider := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(2,2,4)
+		collider.shape = shape
+		wreck.add_child(collider)
+		wreck.freeze = true
+		wreck.transform = Transform3D(car.basis,car.position+ahead*14+car.basis.x*side*1.8+Vector3.UP)
+		track.add_child(wreck)
+		wrecks.append(wreck)
+	for i in 240:
+		await physics_frame
+		car.drive(1.0/60,0,false,false)
+	var caught := car.position
+	check(car.speed<1 and caught.distance_to(car.home.origin)>5,"caught between wrecks it does not claim to be moving")
+	for i in 110:
+		await physics_frame
+		car.drive(1.0/60,0,true,false)
+	check(car.reversing and car.speed<=7.01 and (car.position-caught).dot(ahead)< -2,"and backs out of there")
+	for wreck in wrecks:
+		wreck.free()
+	car.reset()
 	car.position = Vector3(-30,-4.95,143.5)
 	car.rotation.y = -PI/2
 	car.velocity = Vector3.RIGHT*22
@@ -62,7 +91,7 @@ func run() -> void:
 	# the same physics ticks. No car collides with another.
 	track.free()
 	root.add_child(preload("../world/blockout.gd").new())
-	graph = preload("../world/road_graph.gd").build()
+	graph = load(Network.HERE)
 	await physics_frame
 	await physics_frame
 	# Avenues without a pillar or a plinth standing on them: this is about the driving, and
@@ -79,8 +108,8 @@ func run() -> void:
 	# A match may go down to the river without being sent back to the start.
 	var lowest := Vector2.ZERO
 	for n in graph.nodes:
-		if n.level==0 and n.pos.y<Plan.point(lowest.x,lowest.y).y:
-			lowest = n.grid
+		if n.level==0 and n.y<Plan.point(lowest.x,lowest.y).y:
+			lowest = n.at
 	car.reset()
 	car.position = Plan.point(lowest.x,lowest.y)+Vector3.UP*0.3
 	for i in 60:
@@ -89,7 +118,7 @@ func run() -> void:
 	check(Vector2(car.position.x,car.position.z).distance_to(lowest)<20,"the lowest street is not a fall")
 	car.reset()
 	# From the ring road in the north, straight at the edge of the map.
-	var gate: Vector2 = graph.nodes[graph.edges.filter(func(e): return e.road_name=="Anel Norte")[0].from].grid
+	var gate: Vector2 = graph.nodes[graph.edges.filter(func(e): return e.name=="Rua Três Rios")[0].to].at
 	car.position = Plan.point(gate.x,gate.y)+Vector3.UP*0.3
 	car.rotation = Vector3.ZERO
 	var entry := car.position
@@ -105,42 +134,14 @@ func run() -> void:
 		await physics_frame
 	quit(int(failed))
 
-# The longest stretch of a street on the ground, corner by corner, going as
-# straight as it can.
+# The middle of a street, from its first junction to its last.
 func avenue(title: String) -> PackedVector2Array:
-	var near := {}
+	var line := PackedVector2Array()
 	for e in graph.edges:
-		if e.road_name==title and e.level==0 and graph.nodes[e.from].level==0 and graph.nodes[e.to].level==0:
-			near.get_or_add(e.from,[]).append(e.to)
-			near.get_or_add(e.to,[]).append(e.from)
-	var best := PackedVector2Array()
-	var longest := 0.0
-	for first: int in near:
-		var line := PackedVector2Array([graph.nodes[first].grid])
-		var used := {first:true}
-		var here := first
-		var length := 0.0
-		while length<700:
-			var next := -1
-			var straight := 0.85
-			for other: int in near[here]:
-				if used.has(other):
-					continue
-				var way: Vector2 = (graph.nodes[other].grid-graph.nodes[here].grid).normalized()
-				var turn := 1.0 if line.size()<2 else way.dot((line[-1]-line[-2]).normalized())
-				if turn>straight:
-					straight = turn
-					next = other
-			if next<0:
-				break
-			used[next] = true
-			length += line[-1].distance_to(graph.nodes[next].grid)
-			line.append(graph.nodes[next].grid)
-			here = next
-		if length>longest:
-			longest = length
-			best = line
-	return best
+		if e.name==title:
+			for p: Vector3 in e.path.slice(0 if line.is_empty() else 1):
+				line.append(Vector2(p.x,p.z))
+	return line
 
 # The curve only guides the steering and measures departure from the street.
 # The height is only checked against falling through: the drawn street may be some
@@ -169,7 +170,7 @@ func crossing(title: String,direction: int) -> void:
 	var reached := false
 	var fastest := 0.0
 	var why := "time"
-	for i in 2400:
+	for i in int(length/20*60)+600:
 		await physics_frame
 		var before := vehicle.position
 		var travel := path.get_closest_offset(before)

@@ -97,7 +97,7 @@ A cidade deverá parecer contínua, sem telas de carregamento durante a partida.
 - Preservar as silhuetas e referências mais reconhecíveis; reduzir distâncias sem reduzir de forma indiscriminada a largura de vias, calçadas e veículos.
 - **Topografia não plana:** a Avenida Paulista posiciona-se na crista elevada em relação ao Centro Histórico e ao Vale do Anhangabaú (região baixa), com transições graduais de altitude, ladeiras, vales, rampas, túneis (São João Paulo II e Nove de Julho) e viadutos (Viaduto do Chá, Santa Ifigênia e Ligação Leste-Oeste) integrados ao terreno e com gabarito livre mínimo de 6,5 m para veículos pesados.
 - Criar combinação variada de avenidas principais, avenidas secundárias, ruas comerciais, ruas estreitas, paralelas, transversais, diagonais (como a Avenida São Luís), curvas, ladeiras, rotatórias, alças de acesso e becos transitáveis com saída.
-- **Continuidade e grafo viário obrigatório:** toda via possui entrada e saída funcionais (zero ruas sem saída, zero trechos isolados e zero vias apontando para fora do perímetro jogável). A malha é representada por um grafo de conexões em níveis (`RoadGraph`) com validação automatizada lógica e física para detectar segmentos desconectados, ruas sem saída, regiões isoladas, cruzamentos inválidos, sobreposições incorretas entre níveis, saída do perímetro e regiões dependentes de um único acesso (grafo 2-aresta-conexo).
+- **Continuidade e grafo viário obrigatório:** toda via possui entrada e saída funcionais (zero ruas sem saída, zero trechos isolados e zero vias apontando para fora do perímetro jogável). A malha é um grafo de cruzamentos e trechos em níveis, definido e aprovado antes de qualquer geometria, conforme a seção 4.4. A validação automatizada detecta segmentos desconectados, ruas sem saída, regiões isoladas, cruzamentos inválidos, sobreposições incorretas entre níveis, saída do perímetro e regiões dependentes de um único acesso.
 - Cada eixo importante deve ter alternativas por rotas paralelas, curvas, praças ou atalhos.
 - Pontos de serviço ficam perto das vias, com acesso legível e espaço para parar.
 - Rampas e cruzamentos não podem ser meros objetos repetidos: devem conectar rotas e permitir decisões.
@@ -121,6 +121,44 @@ O limite da área jogável de 4 km² (2.000 × 2.000 m) é construído naturalme
 | Extensão além dos 4 km² | Área cenográfica não jogável (`ScenicHorizon`) | Malha visual distante sem colisão jogável nem falsas entradas |
 
 Cones, cavaletes e fitas podem quebrar e voar, mas nunca são a única proteção da borda. Os blocos arquitetônicos do perímetro não podem ser destruídos e garantem que o jogador não caia no vazio nem ultrapasse os limites por salto ou colisão.
+
+### 4.4 Metodologia da malha viária
+
+**Adotada em 28/12/2026.** Substitui o método anterior, em que as ruas eram faixas pintadas sobre o terreno. A geometria 3D passa a ser consequência de uma estrutura lógica já validada (*Graph-Based Procedural Road Generation*).
+
+1. **Tabela de vias.** Única parte feita à mão: nome, categoria, pontos de passagem, mão única, túneis e viadutos. O traçado vem do OpenStreetMap, reduzido a 48% por igual e girado para que a Avenida Paulista fique na margem sul. Ângulos e direções continuam reais.
+2. **Grafo.** Nós com id, posição, altitude, tipo e nível. Trechos com id, nós, nome, categoria, largura, faixas, sentido, pontos intermediários, estrutura, superfície e limite de inclinação. Nenhuma geometria é gerada enquanto o grafo não for aprovado.
+3. **Alturas.** Elevação pública real como ponto de partida. Terreno e vias são ajustados juntos, até que toda via respeite a inclinação de sua categoria e a altura livre de 6,5 m.
+4. **Malha.** Uma única superfície contínua de pista, meio-fio, calçada e quadra, sem faces sobrepostas. Rampas, túneis e viadutos são peças próprias, ligadas ao grafo.
+5. **Perímetro.** Anel contínuo de vias com fileira fechada de blocos provisórios do lado de fora.
+6. **Validação.** O validador reprova a etapa e interrompe a geração em qualquer erro estrutural. A parte física roda no celular, com raios sob as rodas em todas as faixas e com o veículo do jogo percorrendo todas as vias.
+
+A geração é determinística e acontece antes da compilação. O jogo só carrega o resultado pronto, dividido em 100 setores. Trânsito, pedestres, navegação, minimapa e áudio leem o mesmo grafo: não existem dois mapas.
+
+| Categoria | Faixas | Largura da pista | Inclinação máxima |
+|---|---|---|---|
+| Avenida principal e via periférica | 4 | 14 m | 6% |
+| Avenida secundária | 4 | 12 m | 8% |
+| Transversal | 2 | 9 m | 10% |
+| Rua local e residencial | 2 | 7,5 a 8 m | 10% |
+| Rua comercial e atalho | 2 | 7 m | 10% |
+| Túnel e viaduto | 4 | 14 m | 8% |
+| Exceções nomeadas na tabela de vias | | | até 15% |
+
+**Malha de 28/12/2026**, a primeira por este método:
+
+| Medida | Valor |
+|---|---|
+| Vias, cruzamentos e trechos | 164 vias, 285 cruzamentos, 485 trechos, 59,7 km |
+| Componentes desconectados e ruas sem saída | nenhum |
+| Regiões com uma única ligação | nenhuma, nem com túneis e viadutos fechados |
+| Circuito periférico | contínuo, com 51 trechos e 51 ligações para dentro |
+| Níveis separados | túneis Nove de Julho e São João Paulo II; viadutos do Chá, Santa Ifigênia, Nove de Julho, Júlio de Mesquita Filho e Jaceguai |
+| Altitude relativa | Paulista a 46 m, Sé a 11 m, Anhangabaú a 1 m |
+
+Vias com exceção de inclinação: Rua da Consolação, Avenida Brigadeiro Luís Antônio, Avenida Rangel Pestana e Rua Pires da Mota (7,5%), Viaduto Nove de Julho e Túnel Nove de Julho (8,5%), Avenida São João (10%), Túnel São João Paulo II (10,5%), Ladeira General Carneiro (12%) e Ladeira Porto Geral (15%).
+
+Mudanças de traçado são feitas na tabela de vias, seguidas de nova geração e validação. Editar a malha final à mão não é permitido, porque a próxima geração desfaz a edição. Arquivos e comandos estão no README, em "Malha viária".
 
 ## 5. Modelagem e construção do cenário
 
@@ -512,7 +550,7 @@ Definições de veículos, objetos destrutíveis, zonas e missões devem ser Res
 
 ### 20.2 Streaming
 
-O mapa de 4 km² usa 100 setores de 200 m de lado. Manter a continuidade de viadutos e segmentos de rota entre setores. Carregar recursos em background e instanciar em lotes; processamento de scene tree e recursos GPU respeita as restrições da engine. Antecipar o carregamento pela velocidade do veículo, não apenas pelo raio fixo. Com nitro, o jogador precisa ter estrada carregada antes de chegar nela.
+O mapa de 4 km² usa 100 setores de 200 m de lado, um arquivo por setor, gerados conforme a seção 4.4. Manter a continuidade de viadutos e segmentos de rota entre setores. Carregar recursos em background e instanciar em lotes; processamento de scene tree e recursos GPU respeita as restrições da engine. Antecipar o carregamento pela velocidade do veículo, não apenas pelo raio fixo. Com nitro, o jogador precisa ter estrada carregada antes de chegar nela.
 
 Evitar carregar todos os interiores e props. O grafo de ruas e os dados essenciais de serviço podem ficar leves e disponíveis separadamente das malhas. Em multiplayer, a área ativa considera jogadores distantes e a arquitetura do servidor.
 
@@ -535,7 +573,7 @@ Orçamento final de RAM/VRAM, polígonos, draw calls e NPCs depende dos aparelho
 
 ## 21. Pipeline de produção e uso de IA
 
-1. Definir o blockout, estradas, níveis, rotas e pontos de referência. Congelar a versão aprovada.
+1. Definir o grafo viário, níveis, rotas e pontos de referência, e só depois gerar o blockout (seção 4.4). Congelar a versão aprovada.
 2. Produzir um corredor completo de teste, com iluminação, poucas fachadas modulares, quatro veículos funcionais e uma pequena variedade de objetos destrutíveis.
 3. Validar dirigibilidade, colisão, tráfego e pedestrian safety antes de ornamentar a cidade inteira.
 4. Desenvolver kit de materiais e assets, produzir variações sob especificação de escala/pivô/materiais. Usar IA para conceito, referências, propostas de variação, scripts de automação e testes; revisar retopologia, UV, escala e colisores de modelos gerados.

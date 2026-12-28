@@ -8,6 +8,8 @@ const LANES := 4
 static var streets: Streets
 # Points of the four lanes of each sidewalk, worked out when somebody gets there.
 var lanes := {}
+# The streets that those lanes belong to.
+var known: Streets
 
 static func height(at: Vector2) -> float:
 	return Soil.plane(at.x,at.y).x
@@ -23,6 +25,9 @@ func length(loop: int) -> float:
 
 func point(loop: int,k: int,lane: int) -> Vector2:
 	var line: PackedVector2Array
+	if known!=streets:
+		known = streets
+		lanes.clear()
 	if lanes.has(loop):
 		line = lanes[loop]
 	else:

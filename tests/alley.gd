@@ -1,3 +1,4 @@
+class_name TestAlley
 extends SceneTree
 # The gaps between the buildings of the circuit are barely wider than the car,
 # and turning inside one leaves it askew between two walls, with the ground

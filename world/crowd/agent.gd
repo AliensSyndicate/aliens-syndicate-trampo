@@ -1,7 +1,8 @@
 extends RefCounted
 # One person or animal. Positions are Vector2(x,z) on the ground plus a lift.
 enum Kind { PERSON, SEAT, DOG, CAT, BIRD }
-enum Mode { WALK, STAND, GO, WAIT, CROSS, DODGE, SHOCK, PLAINT, RUN, FLY, LAND, PAUSE, AWAY }
+# The last three belong to the car: walking up to a door, getting in, getting out.
+enum Mode { WALK, STAND, GO, WAIT, CROSS, DODGE, SHOCK, PLAINT, RUN, FLY, LAND, PAUSE, AWAY, COME, IN, OUT }
 var id := 0
 var type := 0
 var look := 0
@@ -72,6 +73,14 @@ var gap := 0.0
 var seen := false
 var owner: RefCounted
 var wander := 0.0
+# The door of the car being used, across and along from its middle, and whether
+# somebody who only came to hand something over is standing there.
+var door := Vector2.ZERO
+var there := false
+# Expects the car: gets out of its way without taking offence.
+var eager := false
+# Smaller than one only while getting in or out.
+var size := 1.0
 # Animation.
 var clip := "idle"
 var first := 0
@@ -139,6 +148,7 @@ func settle(at: Vector2,facing: float,first_mode: Mode) -> void:
 	home = at
 	home_yaw = facing
 	lift = 0; speed = 0; calm = 0; patience = 0; clock = 0; wander = 0
+	size = 1; there = false; eager = false
 	crossing = null
 	corner = -1
 	crossed = -999
