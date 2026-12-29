@@ -119,8 +119,9 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		crowd_cross) suite $name TestCrowd true 300 crossings jump chain ;;
 		crowd_push) suite $name TestCrowd true 300 sidewalks reverse cornered ;;
 		crowd_wreck) suite $name TestCrowd true 300 weaving debris chase ;;
-		places) suite $name TestPlaces true 300 map se marco paulista ;;
-		places_more) suite $name TestPlaces true 300 republica comum ;;
+		# In real time: on the fast clock the crowd is dealt only once in many steps.
+		places) suite $name TestPlaces false 300 map se marco paulista ;;
+		places_more) suite $name TestPlaces false 300 republica comum ;;
 		work) suite $name TestWork true 300 offers rules screen ;;
 		work_board) suite $name TestWork true 300 boarding ;;
 		work_rides) suite $name TestWork true 300 rides ;;

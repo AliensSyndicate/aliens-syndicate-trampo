@@ -131,14 +131,17 @@ func _draw() -> void:
 		"brake":
 			_draw_brake(Vector2.ZERO)
 		"nitro":
-			_draw_nitro_bottle(mid)
+			draw_nitro_bottle(self, mid, tilt - 0.36, 0.98, firing, charge >= 0.999)
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+static func _round_seg_on(item: CanvasItem, a: Vector2, b: Vector2, color: Color, width: float) -> void:
+	item.draw_line(a, b, color, width, true)
+	item.draw_circle(a, width * 0.5, color, true, -1, true)
+	item.draw_circle(b, width * 0.5, color, true, -1, true)
+
 func _round_seg(a: Vector2, b: Vector2, color: Color, width: float) -> void:
-	draw_line(a, b, color, width, true)
-	draw_circle(a, width * 0.5, color, true, -1, true)
-	draw_circle(b, width * 0.5, color, true, -1, true)
+	_round_seg_on(self, a, b, color, width)
 
 func _draw_arrow(mid: Vector2, dir_x: float) -> void:
 	var col := INK
@@ -182,20 +185,37 @@ func _draw_brake(mid: Vector2) -> void:
 		var pos := badge + Vector2(-9.5, _font.get_ascent(12) * 0.36)
 		draw_string(_font, pos, "R", HORIZONTAL_ALIGNMENT_CENTER, 19.0, 12, bg)
 
-func _draw_nitro_bottle(pivot: Vector2) -> void:
-	var ready := firing or charge >= 0.999
-	var body_col := PAPER if ready else Color(PAPER.r, PAPER.g, PAPER.b, 0.85)
+static func hex_points(center: Vector2, r: float, cut := 0.26) -> PackedVector2Array:
+	var corners := PackedVector2Array()
+	for i in 6:
+		var a := -PI * 0.5 + i * (TAU / 6.0)
+		corners.append(center + Vector2(cos(a), sin(a)) * r)
+	var pts := PackedVector2Array()
+	var steps := 5
+	for i in 6:
+		var prev := corners[(i + 5) % 6]
+		var curr := corners[i]
+		var next := corners[(i + 1) % 6]
+		var p0 := curr.lerp(prev, cut)
+		var p2 := curr.lerp(next, cut)
+		for s in steps + 1:
+			var t := float(s) / float(steps)
+			var inv := 1.0 - t
+			pts.append(p0 * (inv * inv) + curr * (2.0 * inv * t) + p2 * (t * t))
+	return pts
+
+static func draw_nitro_bottle(item: CanvasItem, pivot: Vector2, angle: float, scale_xy: float, is_firing: bool, is_ready: bool) -> void:
+	var body_col := PAPER if is_ready else Color(PAPER.r, PAPER.g, PAPER.b, 0.85)
 	var line_col := INK
 
-	# Compose button corner tilt with classic bottle tilt so they stay aligned.
-	draw_set_transform(pivot, tilt - 0.36, Vector2(0.98, 0.98))
+	item.draw_set_transform(pivot, angle, Vector2(scale_xy, scale_xy))
 
-	if firing:
-		draw_circle(Vector2(0.0, 22.0), 6.2, INK, true, -1, true)
-		draw_colored_polygon(PackedVector2Array([Vector2(-5.5, 21.0), Vector2(0.0, 32.0), Vector2(5.5, 21.0)]), INK)
-		draw_circle(Vector2(0.0, 31.2), 1.6, INK, true, -1, true)
-		draw_circle(Vector2(0.0, 21.8), 3.6, PAPER, true, -1, true)
-		draw_colored_polygon(PackedVector2Array([Vector2(-3.1, 21.2), Vector2(0.0, 28.0), Vector2(3.1, 21.2)]), PAPER)
+	if is_firing:
+		item.draw_circle(Vector2(0.0, 22.0), 6.2, INK, true, -1, true)
+		item.draw_colored_polygon(PackedVector2Array([Vector2(-5.5, 21.0), Vector2(0.0, 32.0), Vector2(5.5, 21.0)]), INK)
+		item.draw_circle(Vector2(0.0, 31.2), 1.6, INK, true, -1, true)
+		item.draw_circle(Vector2(0.0, 21.8), 3.6, PAPER, true, -1, true)
+		item.draw_colored_polygon(PackedVector2Array([Vector2(-3.1, 21.2), Vector2(0.0, 28.0), Vector2(3.1, 21.2)]), PAPER)
 
 	var body_rect := Rect2(-11.0, -9.5, 22.0, 27.5)
 	var cyl := StyleBoxFlat.new()
@@ -207,14 +227,14 @@ func _draw_nitro_bottle(pivot: Vector2) -> void:
 	cyl.corner_radius_bottom_left = 7
 	cyl.corner_radius_bottom_right = 7
 	cyl.anti_aliasing = true
-	draw_style_box(cyl, body_rect)
+	item.draw_style_box(cyl, body_rect)
 
-	_round_seg(Vector2(-5.2, -1.5), Vector2(-5.2, 4.0), Color(line_col, 0.25), 2.4)
-	_round_seg(Vector2(-7.8, 8.8), Vector2(7.8, 4.6), line_col, 7.2)
-	_round_seg(Vector2(-6.8, 8.6), Vector2(6.8, 4.9), body_col, 2.0)
-	_round_seg(Vector2(-3.0, -13.0), Vector2(3.0, -13.0), line_col, 6.2)
-	_round_seg(Vector2(-6.0, -18.5), Vector2(6.0, -18.5), line_col, 4.4)
-	draw_circle(Vector2(0.0, -21.8), 2.6, line_col, true, -1, true)
-	_round_seg(Vector2(4.5, -17.0), Vector2(10.2, -17.0), line_col, 2.6)
-	draw_circle(Vector2(10.2, -17.0), 4.0, PAPER, true, -1, true)
-	draw_circle(Vector2(10.2, -17.0), 4.0, line_col, false, 2.0, true)
+	_round_seg_on(item, Vector2(-5.2, -1.5), Vector2(-5.2, 4.0), Color(line_col, 0.25), 2.4)
+	_round_seg_on(item, Vector2(-7.8, 8.8), Vector2(7.8, 4.6), line_col, 7.2)
+	_round_seg_on(item, Vector2(-6.8, 8.6), Vector2(6.8, 4.9), body_col, 2.0)
+	_round_seg_on(item, Vector2(-3.0, -13.0), Vector2(3.0, -13.0), line_col, 6.2)
+	_round_seg_on(item, Vector2(-6.0, -18.5), Vector2(6.0, -18.5), line_col, 4.4)
+	item.draw_circle(Vector2(0.0, -21.8), 2.6, line_col, true, -1, true)
+	_round_seg_on(item, Vector2(4.5, -17.0), Vector2(10.2, -17.0), line_col, 2.6)
+	item.draw_circle(Vector2(10.2, -17.0), 4.0, PAPER, true, -1, true)
+	item.draw_circle(Vector2(10.2, -17.0), 4.0, line_col, false, 2.0, true)

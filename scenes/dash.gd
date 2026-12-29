@@ -1,23 +1,24 @@
 extends "sheet.gd"
-# Speed and nitro bars modeled strictly after the reference bottom-left cluster:
-# a white rounded hexagon holding ONLY the speed number on the left, whose height
-# exactly matches [km/h text + upper speed bar + lower shorter nitro bar] beside it.
+# Bottom-center speedometer and nitro bar modeled after the reference HUD:
+# bold italic outlined "NITRO", large speed number, and "km/h" sitting above
+# a slanted 10-segment mint-teal nitro bar inside a thick black housing, anchored
+# on the left by the same rounded hexagon shape and nitro bottle icon from pedal.gd.
 const Car = preload("../world/car.gd")
-const SPEED_SEGMENTS := 10
-const NITRO_SEGMENTS := 5
-const BADGE_W := 66.0
-const BADGE_GAP := 10.0
-const BARS_W := 280.0
-const UNIT_SIZE := 15
-const UNIT_H := 18.0
-const UNIT_GAP := 4.0
-const SPEED_H := 22.0
-const BAR_GAP := 4.0
-const NITRO_H := 14.0
-const NITRO_W := 172.0
-const TOTAL_H := UNIT_H + UNIT_GAP + SPEED_H + BAR_GAP + NITRO_H # 62.0 px
-const BARS := Vector2(BARS_W, SPEED_H + BAR_GAP + NITRO_H)
-const SHADOW := Color(0.06, 0.07, 0.10, 0.28)
+const Pedal = preload("pedal.gd")
+const NITRO_SEGMENTS := 10
+const WIDE := 356.0
+const TOTAL_H := 88.0
+const HEX_R := 26.0
+const BAR_H := 28.0
+const BAR_PAD := 3.5
+const SEG_GAP := 3.5
+const SLANT := 6.0
+const LABEL_SIZE := 16
+const SPEED_SIZE := 50
+const UNIT_SIZE := 22
+const MINT := Color(0.45, 0.96, 0.82)
+const EMPTY_SEG := Color(0.32, 0.34, 0.36, 0.82)
+const SHADOW := Color(0.06, 0.07, 0.10, 0.30)
 var car: Car
 var bars := Control.new()
 var foot := 20.0
@@ -26,32 +27,40 @@ var shown := -1
 var pace := 0.0
 var fuel := 1.0
 var firing := false
+var italic := FontVariation.new()
 var _frame := StyleBoxFlat.new()
-var _seg := StyleBoxFlat.new()
 
 func setup(language: RefCounted,tour: Node3D) -> void:
 	prepare(language)
 	car = tour.car
-	bars.size = BARS
+	italic.base_font = ThemeDB.fallback_font
+	italic.variation_embolden = 0.95
+	italic.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(0.22, 1.0), Vector2.ZERO)
 	bars.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bars)
-	_frame.bg_color = Color(INK.r,INK.g,INK.b,0.90)
-	_frame.border_color = INK
-	_frame.set_border_width_all(2)
-	_frame.set_corner_radius_all(3)
+	_frame.bg_color = Color(INK.r, INK.g, INK.b, 0.94)
+	_frame.set_border_width_all(0)
+	_frame.set_corner_radius_all(6)
 	_frame.anti_aliasing = true
-	_seg.set_corner_radius_all(2)
-	_seg.anti_aliasing = true
 	resized.connect(arrange)
+
+func _hex_center(b: Rect2) -> Vector2:
+	return Vector2(b.position.x + HEX_R, b.end.y - HEX_R)
+
+func _bar_rect(b: Rect2) -> Rect2:
+	var hc := _hex_center(b)
+	var x := hc.x + 6.0
+	return Rect2(x, hc.y - BAR_H * 0.5, b.end.x - x, BAR_H)
 
 func arrange() -> void:
 	var b := box()
-	bars.position = Vector2(b.position.x + BADGE_W + BADGE_GAP, b.end.y - BARS.y).round()
+	var br := _bar_rect(b)
+	bars.position = br.position.round()
+	bars.size = br.size.round()
 	queue_redraw()
 
 func box() -> Rect2:
-	var wide := BADGE_W + BADGE_GAP + BARS_W
-	return Rect2((size.x - wide) / 2.0, size.y - foot - TOTAL_H, wide, TOTAL_H)
+	return Rect2((size.x - WIDE) / 2.0, size.y - foot - TOTAL_H, WIDE, TOTAL_H)
 
 # Full with nitro at full speed: without it the bar ends in the yellow.
 static func share(of: Car) -> float:
@@ -75,74 +84,89 @@ func _process(_dt: float) -> void:
 	firing = is_firing
 	queue_redraw()
 
-func _hex_points(center: Vector2, r: float, cut := 0.24) -> PackedVector2Array:
-	var corners := PackedVector2Array()
-	for i in 6:
-		var a := -PI * 0.5 + i * (TAU / 6.0)
-		corners.append(center + Vector2(cos(a), sin(a)) * r)
-	var pts := PackedVector2Array()
-	var steps := 5
-	for i in 6:
-		var prev := corners[(i + 5) % 6]
-		var curr := corners[i]
-		var next := corners[(i + 1) % 6]
-		var p0 := curr.lerp(prev, cut)
-		var p2 := curr.lerp(next, cut)
-		for s in steps + 1:
-			var t := float(s) / float(steps)
-			var inv := 1.0 - t
-			pts.append(p0 * (inv * inv) + curr * (2.0 * inv * t) + p2 * (t * t))
-	return pts
+static func _slanted_poly(x0: float, x1: float, y0: float, y1: float, slant: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		Vector2(x0 + slant, y0),
+		Vector2(x1 + slant, y0),
+		Vector2(x1, y1),
+		Vector2(x0, y1),
+	])
 
-func _draw_segmented_bar(rect: Rect2, count: int, value: float, color_fn: Callable) -> void:
-	draw_style_box(_frame, rect)
-	var pad := 3.0
-	var inner_w := rect.size.x - pad * 2.0
-	var inner_h := rect.size.y - pad * 2.0
-	var gap := 3.0
-	var seg_w := (inner_w - gap * float(count - 1)) / float(count)
-	for i in count:
-		var sx := rect.position.x + pad + float(i) * (seg_w + gap)
-		var cell := Rect2(sx, rect.position.y + pad, seg_w, inner_h)
-		var fill_amt := clampf(value * float(count) - float(i), 0.0, 1.0)
-		_seg.bg_color = Color(0.18, 0.22, 0.28, 0.68)
-		draw_style_box(_seg, cell)
-		if fill_amt > 0.01:
-			_seg.bg_color = color_fn.call(i)
-			draw_style_box(_seg, Rect2(cell.position, Vector2(cell.size.x * fill_amt, cell.size.y)))
+func _draw_rounded_slanted_frame(rect: Rect2, slant: float, color: Color) -> void:
+	var poly := _slanted_poly(rect.position.x, rect.end.x, rect.position.y, rect.end.y, slant)
+	draw_colored_polygon(poly, color)
+	var line := poly.duplicate()
+	line.append(poly[0])
+	draw_polyline(line, color, 8.0, true)
+	for p: Vector2 in poly:
+		draw_circle(p, 4.0, color, true, -1, true)
 
 func _draw() -> void:
 	var b := box()
-	# Left white hexagon badge holding ONLY the speed number, exact height = TOTAL_H.
-	var hex_r := TOTAL_H * 0.5
-	var mid := Vector2(b.position.x + BADGE_W * 0.5, b.position.y + TOTAL_H * 0.5)
-	draw_colored_polygon(_hex_points(mid + Vector2(1.5, 2.5), hex_r + 0.5), SHADOW)
-	draw_colored_polygon(_hex_points(mid, hex_r), Color(PAPER.r, PAPER.g, PAPER.b, 0.90))
-	var outline := _hex_points(mid, hex_r)
-	outline.append(outline[0])
-	draw_polyline(outline, INK, 2.6, true)
-	var num_str: String = str(maxi(0, shown))
-	var fsize := 28 if num_str.length() < 3 else 23
-	var num_y := mid.y - font.get_height(fsize) * 0.5 + font.get_ascent(fsize) + 1.0
-	draw_string(font, Vector2(mid.x - BADGE_W * 0.5, num_y).round(), num_str, HORIZONTAL_ALIGNMENT_CENTER, BADGE_W, fsize, INK)
+	var hc := _hex_center(b)
+	var br := _bar_rect(b)
 
-	# ONLY the unit text (km/h) directly above both bars, left-aligned.
+	# Soft drop shadow under bar and hexagon for daylight separation.
+	var shd_poly := _slanted_poly(br.position.x - 2.5, br.end.x + 5.5, br.position.y - 1.5, br.end.y + 6.5, SLANT)
+	draw_colored_polygon(shd_poly, SHADOW)
+	var hex_shd := Pedal.hex_points(hc + Vector2(1.5, 2.5), HEX_R + 1.0)
+	draw_colored_polygon(hex_shd, SHADOW)
+
+	# Thick rounded jet-black housing for the 10-segment slanted nitro bar.
+	_draw_rounded_slanted_frame(br, SLANT, Color(INK, 0.96))
+
+	var inner_y0 := br.position.y + BAR_PAD
+	var inner_y1 := br.end.y - BAR_PAD
+	# Leave clean space past the overlapping hexagon badge on the left.
+	var inner_left := hc.x + HEX_R * 0.88 + 4.0
+	var inner_right := br.end.x - BAR_PAD - SLANT
+	var total_w := inner_right - inner_left
+	var seg_w := (total_w - SEG_GAP * float(NITRO_SEGMENTS - 1)) / float(NITRO_SEGMENTS)
+	var ready := firing or fuel >= 0.999
+	var fill_col: Color = MINT.lerp(PAPER, 0.22) if firing else (MINT if ready else Color(MINT.r, MINT.g, MINT.b, 0.92))
+
+	for i in NITRO_SEGMENTS:
+		var sx := inner_left + float(i) * (seg_w + SEG_GAP)
+		var empty_poly := _slanted_poly(sx, sx + seg_w, inner_y0, inner_y1, SLANT)
+		draw_colored_polygon(empty_poly, EMPTY_SEG)
+		var fill_amt := clampf(fuel * float(NITRO_SEGMENTS) - float(i), 0.0, 1.0)
+		if fill_amt > 0.01:
+			var fill_poly := _slanted_poly(sx, sx + seg_w * fill_amt, inner_y0, inner_y1, SLANT)
+			draw_colored_polygon(fill_poly, fill_col)
+			# Crisp anti-aliased edge for full/partial segments.
+			var edge := fill_poly.duplicate()
+			edge.append(fill_poly[0])
+			draw_polyline(edge, fill_col, 0.9, true)
+
+	# Left rounded hexagon badge (exact pedal.gd geometry) overlapping the bar cap.
+	var face: Color = MINT.lerp(PAPER, 0.20) if firing else (MINT if ready else Color(MINT.r, MINT.g, MINT.b, 0.90))
+	var hex_poly := Pedal.hex_points(hc, HEX_R)
+	draw_colored_polygon(hex_poly, face)
+	var hex_outline := hex_poly.duplicate()
+	hex_outline.append(hex_poly[0])
+	draw_polyline(hex_outline, INK, 3.8, true)
+
+	# Exact nitro bottle vector icon from pedal.gd, scaled to fit cleanly inside the hexagon.
+	var icon_offset := Vector2(0.5, -2.5) if firing else Vector2(0.0, 0.5)
+	Pedal.draw_nitro_bottle(self, hc + icon_offset, -0.36, 0.58, firing, ready)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Top row: bold italic outlined "NITRO", big speed number, and "km/h".
+	var base_y := br.position.y - 8.0
+	var nitro_str: String = lang.msg("nitro").to_upper()
+	var nitro_at := Vector2(inner_left + 1.0, base_y - 1.0).round()
+	draw_string_outline(italic, nitro_at, nitro_str, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, 6, INK)
+	draw_string(italic, nitro_at, nitro_str, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, Color.WHITE)
+
+	var speed_str := str(maxi(0, shown))
 	var unit_str: String = lang.msg("speed_unit")
-	var unit_at := Vector2(bars.position.x + 2.0, b.position.y + font.get_ascent(UNIT_SIZE) + 1.0).round()
-	draw_string_outline(font, unit_at, unit_str, HORIZONTAL_ALIGNMENT_LEFT, -1, UNIT_SIZE, 4, Color(INK, 0.88))
-	draw_string(font, unit_at, unit_str, HORIZONTAL_ALIGNMENT_LEFT, -1, UNIT_SIZE, PAPER)
+	var speed_w := italic.get_string_size(speed_str, HORIZONTAL_ALIGNMENT_LEFT, -1, SPEED_SIZE).x
+	var unit_w := italic.get_string_size(unit_str, HORIZONTAL_ALIGNMENT_LEFT, -1, UNIT_SIZE).x
+	var right_end := br.end.x - 2.0
+	var unit_at := Vector2(right_end - unit_w, base_y - 1.0).round()
+	var speed_at := Vector2(unit_at.x - speed_w - 8.0, base_y).round()
 
-	# Upper chunky speed bar (full width): white -> solar yellow -> coral red.
-	var speed_rect := Rect2(bars.position, Vector2(BARS_W, SPEED_H))
-	_draw_segmented_bar(speed_rect, SPEED_SEGMENTS, pace, func(i: int) -> Color:
-		var part := (float(i) + 0.5) / float(SPEED_SEGMENTS)
-		if part < 0.60:
-			return PAPER
-		return GOLD if part < 0.80 else RED)
-
-	# Lower shorter electric-teal nitro bar hugging directly underneath.
-	var nitro_rect := Rect2(bars.position + Vector2(0.0, SPEED_H + BAR_GAP), Vector2(NITRO_W, NITRO_H))
-	_draw_segmented_bar(nitro_rect, NITRO_SEGMENTS, fuel, func(_i: int) -> Color:
-		if firing:
-			return TEAL.lerp(PAPER, 0.25)
-		return TEAL if fuel >= 0.999 else Color(TEAL.r, TEAL.g, TEAL.b, 0.72))
+	draw_string_outline(italic, speed_at, speed_str, HORIZONTAL_ALIGNMENT_LEFT, -1, SPEED_SIZE, 9, INK)
+	draw_string(italic, speed_at, speed_str, HORIZONTAL_ALIGNMENT_LEFT, -1, SPEED_SIZE, Color.WHITE)
+	draw_string_outline(italic, unit_at, unit_str, HORIZONTAL_ALIGNMENT_LEFT, -1, UNIT_SIZE, 7, INK)
+	draw_string(italic, unit_at, unit_str, HORIZONTAL_ALIGNMENT_LEFT, -1, UNIT_SIZE, Color.WHITE)

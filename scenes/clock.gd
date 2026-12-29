@@ -1,21 +1,30 @@
 extends "sheet.gd"
-# What is left of the match, in the middle of the top. The server counts it.
-const WIDE := 136.0
-const TALL := 52.0
-# Seconds of a match, shown until it starts.
+# Match countdown clock sitting at the top of the right column above the ranking.
+const WIDE := 120.0
+const TALL := 40.0
 const WHOLE := 600
-# From here on it is red.
 const LAST := 30
 var net: Node
 var top := 20.0
+var right_x := -1.0
 var shown := -1
+var _bg := StyleBoxFlat.new()
 
 func setup(language: RefCounted,client: Node) -> void:
 	prepare(language)
 	net = client
+	_bg.set_corner_radius_all(8)
+	_bg.set_border_width_all(2)
+	_bg.anti_aliasing = true
+
+func place(at_right: float,at_top: float) -> void:
+	right_x = at_right
+	top = at_top
+	queue_redraw()
 
 func box() -> Rect2:
-	return Rect2((size.x-WIDE)/2,top,WIDE,TALL)
+	var x := (size.x-WIDE)/2.0 if right_x<0.0 else right_x-WIDE
+	return Rect2(x,top,WIDE,TALL)
 
 func seconds() -> int:
 	match net.phase:
@@ -35,7 +44,9 @@ func _process(_dt: float) -> void:
 func _draw() -> void:
 	var at := box()
 	var late: bool = shown<=LAST and net.phase==net.Phase.RUNNING
-	plate(at.grow_individual(2,2,2,2),PAPER)
-	plate(at,RED if late else INK)
-	plate(Rect2(at.position,Vector2(WIDE,6)),PAPER if late else GOLD)
-	text(at.position+Vector2(0,(TALL-font.get_height(38))/2+2),words(shown),38,PAPER,WIDE,HORIZONTAL_ALIGNMENT_CENTER)
+	_bg.bg_color = RED if late else Color(INK,0.92)
+	_bg.border_color = PAPER if late else GOLD
+	draw_style_box(_bg,at)
+	var txt := words(shown)
+	var y := at.position.y+(TALL-font.get_height(28))*0.5+font.get_ascent(28)
+	draw_string(font,Vector2(at.position.x,y).round(),txt,HORIZONTAL_ALIGNMENT_CENTER,WIDE,28,PAPER)

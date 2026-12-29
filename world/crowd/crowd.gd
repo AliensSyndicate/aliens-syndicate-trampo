@@ -283,13 +283,13 @@ func populate() -> void:
 			var angle := i*2.4
 			act(flock,"pigeon",cos(angle)*(0.22+0.13*i),sin(angle)*(0.22+0.13*i),random.randf()*TAU,"wait" if i%3 else "idle").along = flocks.size()
 		flocks.append(flock.members)
-	var cast_list := ["clerk","director","tourist","student","skater","runner","musician","courier","cook","uncle","boy","girl","grandpa","grandma","wheels"]
+	var cast_list := ["clerk","director","tourist","student","skater","runner","musician","courier","cook","uncle","boy","girl","grandpa","grandma","wheels","police"]
 	for n in WALKERS:
 		var a := create(cast_list[(n+n/15*4)%cast_list.size()])
 		a.way = 1 if n%2 else -1
 		roamers.append(a)
 		# One in ten takes a dog for a walk.
-		if n>=pets.size()*10+3 and a.kind==Kind.PERSON and not a.name in KIDS:
+		if n>=pets.size()*10+3 and a.kind==Kind.PERSON and not a.name in KIDS and a.name!="police":
 			var pet := create("dog" if pets.size()%2 else "pup")
 			pet.owner = a
 			pets[a] = pet

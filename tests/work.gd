@@ -364,17 +364,15 @@ func screen() -> void:
 	await process_frame
 	check(hud.minimap.goal.visible and hud.minimap.goal.position.distance_to(hud.minimap.size/2)<hud.minimap.SIDE/2,"the place is on the small map")
 	check(not hud.jobs.offering() and hud.jobs.guiding(),"and an arrow leads there")
-	# Ahead on the route is where it points.
+	# The arrow always points straight toward the destination.
 	stand_at(PLACES[0])
 	work.aim()
 	tour.camera_step(1.0)
 	await process_frame
 	for i in 80:
 		hud.jobs._process(0.05)
-	var line: PackedVector2Array = work.route.line
-	var k := work.route.marks.bsearch(18.0)
-	var real: Vector2 = line[k]-flat()
-	check(absf(angle_difference(hud.minimap.ahead.angle_to(real),hud.jobs.turn))<0.5,"along the street",[snappedf(hud.jobs.turn,0.01),snappedf(hud.minimap.ahead.angle_to(real),0.01)])
+	var real: Vector2 = work.job.target().place-flat()
+	check(absf(angle_difference(hud.minimap.ahead.angle_to(real),hud.jobs.turn))<0.5,"points to destination",[snappedf(hud.jobs.turn,0.01),snappedf(hud.minimap.ahead.angle_to(real),0.01)])
 	job = await ask("ifome",6)
 	hud.action("pause")
 	touch(0,hud.jobs.card().get_center(),true)

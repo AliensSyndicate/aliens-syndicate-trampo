@@ -218,34 +218,33 @@ func layout() -> void:
 		var box := Rect2(Vector2(side_of if i==0 else size.x-side_of-extent.x,size.y-bottom_gap-extent.y),extent)
 		groups[i].size = extent
 		groups[i].position = Edges.clear(box,holes,size).position
-	# Top-left minimap, street name, and pause/settings hexagon below for easy thumb reach.
+	# Left column: minimap -> street name -> notification stack.
 	var side: float = minimap.SIDE
 	minimap.position = Edges.clear_round(Rect2(rim,rim,side,side),holes,size).position
 	var under := Edges.clear(Rect2(rim,minimap.position.y+side+4,side,30),holes,size)
 	whereabouts.place(Vector2(minimap.position.x+side/2,under.position.y),under.position.x)
-	var pause_box := Edges.clear(Rect2(rim,under.end.y+GAP,PAUSE,PAUSE),holes,size)
-	buttons.pause.position = pause_box.position
-	buttons.pause.size = Vector2(PAUSE,PAUSE)
+	var stack_h: float = jobs.TALL + jobs.STACK_PEEK * 2.0
+	var cards := Edges.clear(Rect2(rim,under.end.y+14.0,jobs.WIDE,stack_h),holes,size)
+	jobs.place(cards)
 	if diagnosis:
-		diagnosis.position = Vector2(pause_box.position.x,pause_box.end.y+GAP)
-	# Pull ranking inward from the right edge so the angled strips have clean breathing room.
-	var right_margin := rim + 26.0
-	var list := Rect2(size.x-right_margin-ranking.WIDE,rim+6.0,ranking.WIDE,ranking.LINE*10)
+		diagnosis.position = Vector2(cards.position.x,cards.end.y+GAP)
+	# Right column (aligned straight like notifications): clock -> ranking -> pause/settings hexagon.
+	var right_margin := rim + 20.0
+	var list_top := rim
+	if clock:
+		var clock_box := Edges.clear(Rect2(size.x-right_margin-clock.WIDE,rim,clock.WIDE,clock.TALL),holes,size)
+		clock.place(clock_box.end.x,clock_box.position.y)
+		list_top = clock_box.end.y+8.0
+	var list := Rect2(size.x-right_margin-ranking.WIDE,list_top,ranking.WIDE,ranking.height_of(10))
 	list = Edges.clear(list,holes,size)
 	ranking.place(Vector2(list.end.x,list.position.y))
-	# Left-side notification stack directly below minimap / street name / pause button.
-	var stack_h: float = jobs.TALL + jobs.STACK_PEEK * 2.0
-	var cards := Edges.clear(Rect2(rim,pause_box.end.y+12.0,jobs.WIDE,stack_h),holes,size)
-	jobs.place(cards)
+	var pause_box := Edges.clear(Rect2(list.end.x-PAUSE,list.position.y+ranking.height_of(ranking.most())+12.0,PAUSE,PAUSE),holes,size)
+	buttons.pause.position = pause_box.position
+	buttons.pause.size = Vector2(PAUSE,PAUSE)
 	dash.foot = rim * 2.0
 	dash.arrange()
-	var top := rim
-	nitro_timer.size = Vector2(72,PAUSE)
-	if clock:
-		clock.top = rim+(PAUSE-clock.TALL)/2
-		nitro_timer.position = Vector2(size.x/2+clock.WIDE/2+12.0,top)
-	else:
-		nitro_timer.position = Vector2((size.x-nitro_timer.size.x)/2.0,top)
+	nitro_timer.size = Vector2(72,44)
+	nitro_timer.position = Vector2((size.x-nitro_timer.size.x)/2.0,rim)
 	var at := Edges.clear(Rect2(rim+PAUSE*LEAN,rim,190,PAUSE),holes,size).position
 	for key in ["street","layer"]:
 		if buttons.has(key):

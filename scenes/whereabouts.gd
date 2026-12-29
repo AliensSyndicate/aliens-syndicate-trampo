@@ -21,7 +21,7 @@ var shown := ""
 var coming := ""
 var lasted := 0.0
 
-const TILT := 0.065
+const TILT := 0.0
 var _strip := StyleBoxFlat.new()
 
 func setup(language: RefCounted,scene: Node3D) -> void:
@@ -101,14 +101,14 @@ func show_name(title: String) -> void:
 
 func box() -> Rect2:
 	var wide := width(shown,LETTERS)
-	return Rect2(maxf(from,spot.x-wide/2),spot.y,wide,font.get_height(LETTERS))
+	return Rect2(from,spot.y,wide+16.0,font.get_height(LETTERS))
 
 func _draw() -> void:
 	var r := box()
-	var strip := Rect2(r.position-Vector2(8,1),r.size+Vector2(16,2))
+	var strip := Rect2(r.position-Vector2(0,1),r.size+Vector2(0,2))
 	var pivot := Vector2(strip.position.x,strip.get_center().y)
 	draw_set_transform(pivot,TILT,Vector2.ONE)
 	draw_style_box(_strip,Rect2(strip.position-pivot,strip.size))
-	var at := (r.position-pivot+Vector2(0,font.get_ascent(LETTERS))).round()
+	var at := (r.position-pivot+Vector2(8.0,font.get_ascent(LETTERS))).round()
 	draw_string(font,at,shown,HORIZONTAL_ALIGNMENT_LEFT,-1,LETTERS,INK)
 	draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)

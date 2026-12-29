@@ -14,8 +14,9 @@ const LOGOS := {
 	"mercado": preload("res://mercado-aberto.svg"),
 }
 const WIDE := 312.0
-const TALL := 122.0
+const TALL := 146.0
 const STACK_PEEK := 30.0
+const BTN_H := 38.0
 const GAP := 6.0
 const LINE := 92.0
 const SLATE := Color("334155")
@@ -38,8 +39,10 @@ var sorry := 0.0
 var regret := ""
 var slots: Array[Shift.Job] = []
 var _card_bg := StyleBoxFlat.new()
+var _card_border := StyleBoxFlat.new()
 var _card_shd := StyleBoxFlat.new()
 var _chip_bg := StyleBoxFlat.new()
+var _dist_bg := StyleBoxFlat.new()
 var _btn_bg := StyleBoxFlat.new()
 
 func setup(language: RefCounted,scene: Node3D,map: Control) -> void:
@@ -52,6 +55,10 @@ func setup(language: RefCounted,scene: Node3D,map: Control) -> void:
 	_card_bg.set_border_width_all(1)
 	_card_bg.set_corner_radius_all(16)
 	_card_bg.anti_aliasing = true
+	_card_border.draw_center = false
+	_card_border.set_border_width_all(1)
+	_card_border.set_corner_radius_all(16)
+	_card_border.anti_aliasing = true
 	_card_shd.bg_color = Color(INK,0.18)
 	_card_shd.set_corner_radius_all(16)
 	_card_shd.anti_aliasing = true
@@ -60,6 +67,9 @@ func setup(language: RefCounted,scene: Node3D,map: Control) -> void:
 	_chip_bg.set_border_width_all(1)
 	_chip_bg.set_corner_radius_all(5)
 	_chip_bg.anti_aliasing = true
+	_dist_bg.set_border_width_all(0)
+	_dist_bg.set_corner_radius_all(10)
+	_dist_bg.anti_aliasing = true
 	_btn_bg.set_corner_radius_all(10)
 	_btn_bg.anti_aliasing = true
 	work.paid.connect(func(job):
@@ -136,7 +146,8 @@ func _process(dt: float) -> void:
 	sorry = maxf(0,sorry-dt)
 	arrange()
 	if guiding():
-		var to: Vector2 = work.heading()-minimap.here
+		# Always point straight to the destination (not the next route turn).
+		var to: Vector2 = work.job.target().place-minimap.here
 		if to.length()>0.5:
 			turn = lerp_angle(turn,minimap.ahead.angle_to(to),1-exp(-9*dt))
 	queue_redraw()
@@ -242,16 +253,16 @@ func draw_offer(job: Shift.Job,box: Rect2,depth: int) -> void:
 
 	# Front card: rounded company logo on the left spanning the first two lines.
 	var logo_s := 44.0
-	_draw_rounded_logo(Rect2(px,box.position.y+10.0,logo_s,logo_s),job.app,10.0,alpha)
+	_draw_rounded_logo(Rect2(px,box.position.y+14.0,logo_s,logo_s),job.app,10.0,alpha)
 	var tx := px+logo_s+12.0
 	var tw := right_x-tx
 	# Line 1: bold pay value.
-	text(Vector2(tx,box.position.y+8.0),pay,20,INK,tw)
+	text(Vector2(tx,box.position.y+12.0),pay,20,INK,tw)
 	# Line 2: distance chip + compact route text.
 	var away: float = Vector2(tour.car.position.x,tour.car.position.z).distance_to(job.from.place)
 	var chip_txt: String = lang.msg("metres") % (roundi(job.length/10)*10)
 	var chip_w := width(chip_txt,12)+12.0
-	var chip := Rect2(tx,box.position.y+35.0,chip_w,19.0)
+	var chip := Rect2(tx,box.position.y+39.0,chip_w,19.0)
 	draw_style_box(_chip_bg,chip)
 	text(Vector2(chip.position.x,chip.position.y+1.5),chip_txt,12,INK,chip.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 	var route_txt := "%s → %s" % [job.from.title,job.to.title]
@@ -259,15 +270,17 @@ func draw_offer(job: Shift.Job,box: Rect2,depth: int) -> void:
 
 	# Progress bar with rounded company logo marker (no white border).
 	var part := clampf(job.patience/Market.PATIENCE,0.0,1.0)
-	_draw_bolt_track(px,right_x,box.position.y+70.0,part,app_col,job.app)
+	_draw_bolt_track(px,right_x,box.position.y+76.0,part,app_col,job.app)
 
-	# Clean bottom rounded Accept button.
-	var btn := Rect2(px,box.end.y-37.0,inner_w,27.0)
-	_btn_bg.bg_color = INK if chosen else TEAL
+	# Tall rounded Accept button in the company's color, respecting card padding (14px).
+	var btn := Rect2(px,box.end.y-14.0-BTN_H,inner_w,BTN_H)
+	var btn_col: Color = INK if chosen else _arrow_color(job.app)
+	var btn_fg: Color = PAPER if (chosen or btn_col.get_luminance()<0.48) else INK
+	_btn_bg.bg_color = btn_col
 	draw_style_box(_btn_bg,btn)
 	var btn_label: String = "…" if chosen else lang.msg("offer_btn_accept")
-	var btn_y := btn.position.y+(btn.size.y-font.get_height(14))*0.5
-	text(Vector2(btn.position.x,btn_y),btn_label,14,PAPER if chosen else INK,btn.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+	var btn_y := btn.position.y+(btn.size.y-font.get_height(16))*0.5
+	text(Vector2(btn.position.x,btn_y),btn_label,16,btn_fg,btn.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 
 func draw_sorry() -> void:
 	var fade := clampf(sorry*4,0,1)
@@ -328,26 +341,74 @@ func time_of(job: Shift.Job) -> String:
 		return "%d:%02d" % [seconds/60,seconds%60]
 	return lang.msg("job_late") % absi(job.extra()) if job.aboard() else "0:00"
 
+func _arrow_points(middle: Vector2,scale_f := 1.0,offset := Vector2.ZERO) -> PackedVector2Array:
+	# Sleek rounded GPS navigation dart matching the 3D reference silhouette.
+	var corners := [
+		Vector2(0.0,-38.0),
+		Vector2(30.0,28.0),
+		Vector2(0.0,10.0),
+		Vector2(-30.0,28.0),
+	]
+	var cuts := [0.16,0.18,0.22,0.18]
+	var steps := 5
+	var pts := PackedVector2Array()
+	for i in 4:
+		var prev: Vector2 = corners[(i+3)%4]
+		var curr: Vector2 = corners[i]
+		var next: Vector2 = corners[(i+1)%4]
+		var cut: float = cuts[i]
+		var p0 := curr.lerp(prev,cut)
+		var p2 := curr.lerp(next,cut)
+		for s in steps+1:
+			var t := float(s)/float(steps)
+			var inv := 1.0-t
+			var local := (p0*(inv*inv)+curr*(2.0*inv*t)+p2*(t*t))*scale_f
+			pts.append(middle+offset+local.rotated(turn)*Vector2(1.0,0.72))
+	return pts
+
+func _arrow_color(app: String) -> Color:
+	match app:
+		"69": return Color("ffdf00")
+		"ifome": return Color("e8141f")
+		_: return Color("1a36b8")
+
 func draw_arrow() -> void:
-	var middle := Vector2(size.x/2,142)
-	var shape := PackedVector2Array()
-	for p: Vector2 in [Vector2(0,-1),Vector2(0.86,0.12),Vector2(0.36,0.12),Vector2(0.36,0.86),Vector2(-0.36,0.86),Vector2(-0.36,0.12),Vector2(-0.86,0.12)]:
-		shape.append(middle+(p*44).rotated(turn)*Vector2(1,0.72))
-	var under := PackedVector2Array()
-	for p in shape:
-		under.append(p+Vector2(0,7))
-	draw_colored_polygon(under,INK)
-	draw_colored_polygon(shape,GOLD)
-	shape.append(shape[0])
-	draw_polyline(shape,INK,3.5,true)
+	# Translucent light rounded pill with bold dark text right above the 3D arrow.
 	var words: String = lang.msg("job_stop") if work.close else lang.msg("metres") % (roundi(work.remaining()/10)*10)
-	var wide := width(words,22)
-	var box := Rect2(middle+Vector2(-wide/2-14,50),Vector2(wide+28,32))
-	_card_bg.bg_color = GOLD if work.close else Color(INK,0.92)
-	_card_bg.border_color = INK if work.close else PAPER
-	_card_bg.set_border_width_all(1)
-	draw_style_box(_card_bg,box)
-	text(box.position+Vector2(0,1),words,22,INK if work.close else PAPER,box.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+	var fsize := 21
+	var wide := width(words,fsize)
+	var box := Rect2(Vector2(size.x/2.0-wide/2.0-12.0,32.0),Vector2(wide+24.0,32.0))
+	_dist_bg.bg_color = GOLD if work.close else Color(PAPER.r,PAPER.g,PAPER.b,0.80)
+	draw_style_box(_dist_bg,box)
+	var txt_y := box.position.y+(box.size.y-font.get_height(fsize))*0.5+font.get_ascent(fsize)
+	draw_string(font,Vector2(box.position.x,txt_y).round(),words,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,fsize,INK)
+	var middle := Vector2(size.x/2.0,104.0)
+	var base := _arrow_color(work.job.app)
+	var depth := Vector2(0.0,10.0)
+	var top := _arrow_points(middle,1.0,Vector2.ZERO)
+	var bot := _arrow_points(middle,1.0,depth)
+	var n := top.size()
+	# Soft drop shadow under the floating 3D arrow.
+	draw_colored_polygon(_arrow_points(middle,1.02,Vector2(0.0,14.0)),Color(0.0,0.0,0.0,0.28))
+	# Extruded 3D side wall linking bottom and top contours.
+	var side_dark := base.darkened(0.42)
+	var side_mid := base.darkened(0.24)
+	for i in n:
+		var j := (i+1)%n
+		var edge_dir := (top[j]-top[i]).normalized()
+		var facing := clampf(edge_dir.x*0.5+0.5,0.0,1.0)
+		var wall := side_dark.lerp(side_mid,facing)
+		draw_colored_polygon(PackedVector2Array([top[i],top[j],bot[j],bot[i]]),wall)
+	# Bright top face.
+	draw_colored_polygon(top,base)
+	# Crisp 3D inner lip / bevel highlight matching the reference render.
+	var inner := _arrow_points(middle,0.82,Vector2(0.0,-0.5))
+	var inner_loop := inner.duplicate()
+	inner_loop.append(inner[0])
+	draw_polyline(inner_loop,base.lightened(0.38),2.2,true)
+	var top_loop := top.duplicate()
+	top_loop.append(top[0])
+	draw_polyline(top_loop,base.darkened(0.50),1.4,true)
 
 func draw_place() -> void:
 	if not work.job or not work.job.active():

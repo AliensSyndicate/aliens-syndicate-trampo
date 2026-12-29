@@ -8,6 +8,7 @@ const Soil = preload("soil.gd")
 const Plan = preload("city_plan.gd")
 const Company = preload("surveyor.gd").Scene
 const Gardens = preload("roads/gardens.gd")
+const Kind = preload("traffic_body.gd").Kind
 const Massing = preload("roads/massing.gd")
 const SEED := 1307
 # People walk along straight lines between points about this far apart, and as far as
@@ -29,6 +30,8 @@ const STRIPS := [-3.95,0.0,3.95]
 const DENSITY := {"Praça da Sé":0.16,SHARED:0.7,"Avenida Paulista":0.55,"MASP":0.12,
 	"Terminal Parque Dom Pedro II":0.12,"Terminal Bandeira":0.12}
 const COMMON := 0.05
+# Metres between the trees of the beds.
+const GROVE := 13.0
 
 var space: PhysicsDirectSpaceState3D
 var streets: Resource
@@ -56,6 +59,8 @@ func work(parks: Array) -> Dictionary:
 		if not g.is_empty():
 			out.grounds.append(g)
 			gather(g,out.company)
+	for park in gardens.parks:
+		plant(park,out.company)
 	for w in streets.ways:
 		if w.title==SHARED and (not w.twin or w.twin.id>w.id):
 			var g := roadway(w)
@@ -243,6 +248,36 @@ func gather(g: Array,out: Array) -> void:
 		var found: Vector2i = streets.walk_near(p,120)
 		turn += 1
 		out.append([Company.FLOCK if turn%3==0 else Company.TALK,p.x,p.y,random.randf()*TAU,found.x,found.y,-1,Soil.height(p),0.0,0.0])
+
+# Trees in the beds of a square, and by its paths benches and the carts of the vendors.
+# All of it in the grass, where nobody walks, and all of it gives way to a car.
+func plant(park: RefCounted,out: Array) -> void:
+	for way: Vector2 in park.ways:
+		var side := Vector2(-way.y,way.x)
+		var d: float = park.place+5.0
+		var turn := 0
+		while d<park.box.size.length():
+			turn += 1
+			var edge := 1.0 if turn%2 else -1.0
+			var what: int = Kind.CART if turn%4==0 else Kind.BENCH
+			var q: Vector2 = park.middle+way*d+side*edge*(Gardens.PATH+(1.5 if what==Kind.CART else 0.6))
+			var face := -side*edge
+			# A cart shows its counter to the path and stands along it.
+			stand_in_grass(what,q,atan2(face.x,face.y),park,out)
+			d += 15.0
+	for x in ceili(park.box.size.x/GROVE):
+		for y in ceili(park.box.size.y/GROVE):
+			var q: Vector2 = park.box.position+Vector2(x+0.5+random.randf_range(-0.2,0.2),y+0.5+random.randf_range(-0.2,0.2))*GROVE
+			stand_in_grass(Kind.TREE,q,random.randf()*TAU,park,out)
+
+func stand_in_grass(what: int,q: Vector2,turn: float,park: RefCounted,out: Array) -> void:
+	var deep: float = {Kind.TREE:1.2,Kind.BENCH:0.3,Kind.CART:1.1}[what]
+	if not Geometry2D.is_point_in_polygon(q,park.line) or gardens.bed(q,park)<deep or streets.kerb(q)<EDGE or not Soil.firm(q) or starts_here(q):
+		return
+	if not roomy(q,{Kind.TREE:1.6,Kind.BENCH:1.0,Kind.CART:2.2}[what]) or out.any(func(s): return Vector2(s[1],s[2]).distance_to(q)<3.2):
+		return
+	var found: Vector2i = streets.walk_near(q,120)
+	out.append([what,q.x,q.y,turn,found.x,found.y,-1,Soil.height(q),0.0,0.0])
 
 # In the place of a car at the start of a match, or right ahead of it?
 func starts_here(p: Vector2) -> bool:

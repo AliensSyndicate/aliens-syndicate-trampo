@@ -339,6 +339,16 @@ def sweeper():
     return f, [skin_head(f), skin_arms(f, 1.86, 260, grip=.8), shirt(f, .016, -.10, 1.88, hang=.9, extra=collar(f), paint=strips), trousers(f, wide=.022, off=.012, paint=bands), shoes(f, "boot"), hair(f, scalp(.022, .29), 170), cap(f), broom(f)], looks(5, shift=4,
         top=["f2701c e8e23a f1f0e4", "f2701c e8e23a f1f0e4", "3f9a4a e8e23a f1f0e4"], legs=["f2701c e8e23a f1f0e4", "f2701c e8e23a f1f0e4", "3f9a4a e8e23a f1f0e4"], shoes=["2a2019 111111 15110e"], extra=["f2701c f1f0e4 ffffff", "f2701c f1f0e4 ffffff", "3f9a4a f1f0e4 ffffff"], gear=["b98a4b 4a8a3a ffffff", "7a5a3a d8b04a ffffff"])
 
+def police():
+    """Officer on foot: a plain dark blue uniform, with no badge or name of any corps."""
+    f = Figure(1.76, "m", chest=1.04, face=dict(beard=.15, smile=.3, jaw=1.08, brow=1.15, **FULL))
+    def uniform(i, p, n):
+        placket(i, f, p, n)
+        i.second = over(i.second, (np.abs(p[:, 1] - f.at(.82)) < .016) * (np.abs(p[:, 0]) > .10 * f.k) * 1.0)
+    belt = lambda i, p, n: setattr(i, "second", over(i.second, (p[:, 1] > f.at(.06)) * 1.0))
+    return f, [skin_head(f), skin_arms(f, .60, 260, grip=.8), shirt(f, .012, -.06, .62, hang=.85, extra=collar(f), paint=uniform), trousers(f, wide=.012, off=.008, paint=belt), shoes(f, "boot"), hair(f, scalp(.022, .29), 170), cap(f)], looks(6, shift=1,
+        top=["27365c 141a2c c9d2e0"], legs=["1c2438 0d0f16 ffffff"], shoes=["17171c 111111 0c0c10"], extra=["1c2438 c9d2e0 ffffff"])
+
 def uncle():
     """Big belly, sleeveless shirt, waist pouch."""
     f = Figure(1.74, "m", belly=.085, waist=1.22, chest=1.10, hips=1.08, arm=1.18, leg=1.06, neck=.85, face=dict(moustache=1.0, beard=.30, jaw=1.18, nose=1.2, brow=1.3, smile=.5, age=.35))
@@ -376,4 +386,4 @@ def musician():
         gear=["2a2420 d8a04a ffffff", "5a2a24 e8d0a0 ffffff"])
 
 CAST = dict(tourist=tourist, cook=cook, clerk=clerk, director=director, grandpa=grandpa, grandma=grandma, skater=skater, student=student, boy=boy, girl=girl,
-            wheels=wheels, sweeper=sweeper, uncle=uncle, courier=courier, runner=runner, musician=musician)
+            wheels=wheels, sweeper=sweeper, police=police, uncle=uncle, courier=courier, runner=runner, musician=musician)

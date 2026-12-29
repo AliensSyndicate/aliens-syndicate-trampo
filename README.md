@@ -335,7 +335,7 @@ Tudo é gerado por código em art/gente/src, com o Blender em segundo plano. art
 
 tests/life.gd dirige o jogo de verdade por quatro regiões do mapa (Paulista, centro velho, Sé e Baixada) e confere se há trânsito e pessoas o tempo todo, se nada aparece nem some à vista e se ninguém anda no asfalto ou dentro de paredes. `SEED=7` muda o sorteio.
 
-tests/places.gd põe o carro parado em cinco lugares e confere quem usa as praças, a pista da 25 de Março e as lojas, se ninguém está dentro de uma parede e se os pés não deslizam.
+tests/places.gd põe o carro parado em cinco lugares e confere quem usa as praças, a pista da 25 de Março e as lojas, se ninguém está dentro de uma parede e se os pés não deslizam. Confere também as árvores e os bancos da Praça da Sé, plantados por grounds.gd nos canteiros.
 
 tests/crowd.gd tenta atropelar de todas as formas da seção 23.3 do GDD: calçada, nitro, ré, zigue-zague, encurralar contra a parede, travessias, salto, destroços, veículos arremessados e perseguição. Reprova se alguém reage cedo demais, se não reage ou se uma pessoa muda a trajetória do veículo. A verificação usa as caixas reais dos objetos, sem reaproveitar a conta do jogo. Passe partes para rodar só algumas, `SEED=7` para outro sorteio e `DETAIL=1` para ver cada contato:
 

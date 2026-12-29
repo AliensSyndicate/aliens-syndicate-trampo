@@ -103,10 +103,10 @@ func apart() -> void:
 						if a!="map" and parts[a].intersects(hole):
 							wrong.append([extent,language,a,"under the camera"])
 				least = minf(least,parts.left.position.x-maxf(Edges.RIM,phone.get("swipe",0.0)))
-				if absf(clock.box().get_center().x-hud.size.x/2)>1 or absf(parts.dash.get_center().x-hud.size.x/2)>1:
-					wrong.append([extent,language,"not in the middle"])
-				if parts.pause.position.y<parts.name.end.y or parts.pause.position.x>hud.size.x*0.25:
-					wrong.append([extent,language,"the pause is not below the map on the left"])
+				if absf(parts.dash.get_center().x-hud.size.x/2)>1:
+					wrong.append([extent,language,"dash not in the middle"])
+				if parts.clock.end.y>parts.ranking.position.y or parts.ranking.end.y>parts.pause.position.y or parts.pause.position.x<hud.size.x*0.75:
+					wrong.append([extent,language,"right column is not clock -> ranking -> pause"])
 	check(wrong.is_empty(),"everything in its place, apart, 20 pixels from the rim and clear of cameras",wrong.slice(0,5))
 	check(least>=0,"the thumbs keep out of the strip for swipes",least)
 	Edges.pretend = {}

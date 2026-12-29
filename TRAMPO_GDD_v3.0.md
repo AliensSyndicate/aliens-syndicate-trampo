@@ -285,7 +285,7 @@ Primeiro congelar o blockout de vias, cruzamentos, inclinações, alturas e pont
 
 - **Quarteirão fechado:** cada quarteirão é uma massa única, dividida em prédios que compartilham a parede. A frente fica 60 cm atrás da calçada. As esquinas são chanfradas e nenhuma reentrância estreita sobra na frente.
 - **Colisor separado do desenho:** o que o carro toca é uma casca contínua por quarteirão, sem as divisões entre prédios, os recuos de altura e os detalhes da fachada. Desenho e colisor ficam a no máximo 1 cm um do outro na altura do carro.
-- **Aberturas:** só existem as planejadas, que são praças, adros, marcos, acessos de túneis e viadutos e o Vale do Anhangabaú, aberto sob o Viaduto do Chá. Nenhuma tem menos de 5 m de largura. A escolha de atalhos entre prédios é do idealizador. Abrir os pontos turísticos ao carro, a pedido dele, criou duas passagens: da Avenida Paulista à Rua Antônio Carlos, pelo vão do MASP e pelo Mirante 9 de Julho, e da Rua Rui Barbosa à Rua São Carlos do Pinhal, pela Escadaria do Bixiga. Falta ele confirmar se ficam.
+- **Aberturas:** só existem as planejadas, que são praças, adros, marcos, acessos de túneis e viadutos e o Vale do Anhangabaú, aberto sob o Viaduto do Chá. Nenhuma tem menos de 5 m de largura. A escolha de atalhos entre prédios é do idealizador. Abrir os pontos turísticos ao carro, a pedido dele, criou duas passagens: da Avenida Paulista à Rua Antônio Carlos, pelo vão do MASP e pelo Mirante 9 de Julho, e da Rua Rui Barbosa à Rua São Carlos do Pinhal, pela Escadaria do Bixiga. Ele aprovou as duas em 29/12/2026.
 - **Borda da cidade:** a fileira externa é um único colisor contínuo nos quatro lados.
 - **Ajuste no hatch:** numa rua em subida, o motor de física parava o carro por completo ao raspar uma parede lisa. Isso foi desligado, e o carro preso num canto agora mostra a velocidade real. A física dos veículos continua sendo da atividade 06.
 
@@ -325,7 +325,9 @@ Parque Trianon, FIESP e Conjunto Nacional ficam na fachada que fecha o mapa (se�
 
 **Atividades 13 e 15.** As praças são áreas urbanas vivas, e não vazios entre ruas. Elementos: árvores, bancos, carrinhos de vendedores, pombos, cachorros, gatos, pedestres, turistas, torcedores e elementos urbanos destrutíveis. Os NPCs circulam pelo interior das praças, e não somente pelas calçadas externas. A Praça da Sé concilia essa ambientação com a largada das partidas (seção 4.5).
 
-**Calçamento (atividade 14, 29/12/2026):** as seis áreas verdes do mapa têm caminhos de placas de pedra, um largo central com mosaico de pedra portuguesa e canteiros de grama entre eles. Os dois mosaicos são desenhos próprios. Tudo fica no mesmo nível, então o carro passa por qualquer lugar, e as pessoas andam só pelos caminhos. Cada praça junta a mesma quantidade de gente de antes dos canteiros. Na Praça da Sé, o largo central tem 27 m de raio e nenhum canteiro, para caberem os dez veículos da largada. Árvores, bancos e carrinhos são da atividade 15.
+**Calçamento (atividade 14, 29/12/2026):** as seis áreas verdes do mapa têm caminhos de placas de pedra, um largo central com mosaico de pedra portuguesa e canteiros de grama entre eles. Os dois mosaicos são desenhos próprios. Tudo fica no mesmo nível, então o carro passa por qualquer lugar, e as pessoas andam só pelos caminhos. Cada praça junta a mesma quantidade de gente de antes dos canteiros. Na Praça da Sé, o largo central tem 27 m de raio e nenhum canteiro, para caberem os dez veículos da largada.
+
+**Ambientação (atividade 15, 29/12/2026):** nos canteiros das seis áreas verdes há 130 árvores, bancos voltados para os caminhos e carrinhos de ambulante, todos destrutíveis como os das calçadas. Ficam na grama, então não fecham os caminhos das pessoas nem a largada.
 
 ## 6. Texturas e materiais
 
@@ -758,7 +760,9 @@ O comportamento de reclamação é humor urbano, não incentivo a perseguir pess
 
 **Atividades 13, 14 e 15.** Estética anime 3D, coerente com a referência visual. Muitos tipos, idades e roupas, com personagens originais. Não há bebês.
 
-**Situação (29/12/2026):** os 16 tipos de pessoa têm o rosto no estilo anime: olhos altos com íris grande e brilho, nariz e boca simples, queixo fino e cabeça um pouco maior que a real. O corpo, o esqueleto e as animações não mudaram. Uniformes escolares, policiais, torcedores e camisas são da atividade 15.
+**Situação (29/12/2026):** os 16 tipos de pessoa têm o rosto no estilo anime: olhos altos com íris grande e brilho, nariz e boca simples, queixo fino e cabeça um pouco maior que a real. O corpo, o esqueleto e as animações não mudaram.
+
+**Atividade 15 (29/12/2026):** há um 17º tipo, o policial a pé, de uniforme azul-escuro e boné, sem brasão nem nome de corporação. Os uniformes escolares, os torcedores e as camisas esperam as artes do idealizador.
 
 | Grupo | Definição |
 |---|---|
@@ -1447,8 +1451,8 @@ Substitui as fases da versão 2.1. Cada atividade só começa com aprovação ex
 | 11 | Interface e HUD | 18 | Executada em 29/12/2026 e validada no computador, em quatro formatos de tela, três idiomas e três tipos de recorte, e aberta no Galaxy S10. Não concluída: ranking com dez jogadores já visto no aparelho. Faltam nome e avatar das contas e a aprovação do idealizador |
 | 12 | Trânsito e semáforos | 12, 4.6 | Executada em 29/12/2026 e validada no computador e no Galaxy S10, inclusive numa partida de dez minutos. Não concluída: falta a aprovação do idealizador |
 | 13 | NPCs, navegação e animações | 13, 4.6 | Executada em 29/12/2026 e validada no computador e no Galaxy S10: esquiva a cerca de 2 m, veículo que passa sem contato, praças, 25 de Março, lojas e todos os movimentos da seção 13.6. No S10 passaram as dez suítes de pessoas, animais, trabalhos e rede, com 29,7 FPS na partida em rede. Não concluída: falta a aprovação do idealizador |
-| 14 | Identidade visual, texturas e materiais | 5, 6 | Executada em 29/12/2026: fachadas, lojas, 18 marcos, calçadas, praças, luz e rostos anime. Validada no computador. **Não concluída:** falta medir o desempenho no Galaxy S10 e a aprovação do idealizador |
-| 15 | Ambientação, vegetação, animais e torcedores | 5.6, 13.5 | Aguarda aprovação |
+| 14 | Identidade visual, texturas e materiais | 5, 6 | Executada em 29/12/2026: fachadas, lojas, 18 marcos, calçadas, praças, luz, rostos anime e pontos turísticos abertos ao carro. Validada no computador e no Galaxy S10, com cerca de 30 FPS no perfil Médio (seção 20.5). Pendências: `level` reprova por 45 pontos de viaduto, anteriores a esta atividade, e a licença dos 7 modelos `awbme_*` não está confirmada. **Concluída:** aprovada pelo idealizador em 29/12/2026 |
+| 15 | Ambientação, vegetação, animais e torcedores | 5.6, 13.5 | Em execução (29/12/2026): árvores, bancos e carrinhos nas praças e policiais prontos. **Pendente:** uniformes escolares, torcedores, camisas e eventos de torcida, que dependem das artes do idealizador |
 | 16 | Sistema climático | 7.1 | Aguarda aprovação |
 | 17 | Áudio e dublagem | 19 | Efeitos implementados, sem dublagem |
 | 18 | Testes finais e balanceamento | 23 | Aguarda aprovação |

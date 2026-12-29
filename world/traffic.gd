@@ -46,7 +46,7 @@ const SNUG := 1.6
 const PILE := 10
 # Enough for 19 out of 20 places of the city; elsewhere the nearest ones are bodies.
 const STOCK := {Body.Kind.POLE:30,Body.Kind.TREE:40,Body.Kind.CART:8,Body.Kind.CONE:32,Body.Kind.BARRICADE:6,Body.Kind.SIGNAL:16,
-	Body.Kind.BIN:30,Body.Kind.CRATES:20,Body.Kind.BENCH:12,Body.Kind.SIGN:12,Body.Kind.VASE:20,Body.Kind.BOOTH:11,Body.Kind.STALL:12}
+	Body.Kind.BIN:30,Body.Kind.CRATES:20,Body.Kind.BENCH:34,Body.Kind.SIGN:12,Body.Kind.VASE:20,Body.Kind.BOOTH:11,Body.Kind.STALL:12}
 # Metres from the driver: where vehicles show up and where they are given up.
 const CLOSE := 45.0
 const FAR := 175.0
