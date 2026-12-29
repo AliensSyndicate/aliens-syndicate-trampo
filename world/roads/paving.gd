@@ -10,6 +10,7 @@ const Network = preload("network.gd")
 const Planner = preload("planner.gd")
 const Plan = preload("../city_plan.gd")
 const Tiling = preload("tiling.gd")
+const Atlas = preload("atlas.gd")
 const STATION := 6.0
 # Kerb: a slope a wheel can climb. 0.10 in 0.55 is 10 degrees.
 const KERB := 0.10
@@ -21,6 +22,8 @@ const ROOM := 6.5
 const SLAB := 0.8
 const TIE := 18.0
 const GRID := 15.0
+# From the end of a junction to the middle of a zebra crossing.
+const ZEBRA := 2.5
 
 const ASPHALT := Color("2f3a4a")
 const AVENUE := Color("222b38")
@@ -63,7 +66,7 @@ var stats := {"junctions":0,"stretches":0,"triangles":0}
 
 func _init(network: Network) -> void:
 	net = network
-	Relief.field = net.relief
+	Relief.use(net)
 
 # Paint is seen, not felt: cars that ran along the line in the middle, over triangles
 # as narrow as the line, were stopped dead by the physics now and then. The two sides
@@ -232,10 +235,17 @@ func junction(n: Dictionary) -> void:
 		a.mouth = maxf(a.mouth,(cross-n.at).dot(a.way)+cut+0.6)
 		b.mouth = maxf(b.mouth,(cross-n.at).dot(b.way)+cut+0.6)
 	for l: Dictionary in here:
+		# The mesh has an edge right across the street where its slope breaks.
+		for b in net.brows:
+			if b.node==n.id and b.way.dot(l.way)>0.95:
+				if l.mouth>Atlas.BROW:
+					problems.append("junction %d at %s is %.1f m deep, past the break of %s" % [n.id,n.at.round(),l.mouth,b.street])
+				l.mouth = Atlas.BROW
 		mouths["%d:%d:%d" % [n.id,l.track,l.end]] = l.mouth
 		if l.mouth>tracks[l.track].whole*0.5-1:
 			problems.append("junction %d at %s is %.0f m deep into %s, which is %.0f m long" % [n.id,n.at.round(),l.mouth,tracks[l.track].edge.name,tracks[l.track].whole])
 	var rim := PackedVector2Array()
+	n.arms = []
 	for i in here.size():
 		var a: Dictionary = here[i]
 		var b: Dictionary = here[(i+1)%here.size()]
@@ -244,6 +254,7 @@ func junction(n: Dictionary) -> void:
 		for side: float in [-a.half,-LINE,LINE,a.half]:
 			sill.append(out[0]-out[1].orthogonal()*side)
 		sills["%d:%d:%d" % [n.id,a.track,a.end]] = sill
+		n.arms.append(arm(a,sill))
 		for f: float in [0.36,0.7,1.0]:
 			join(corner(n.at.lerp(sill[1],f)),corner(n.at.lerp(sill[2],f)))
 		rim.append_array(sill)
@@ -297,6 +308,35 @@ func junction(n: Dictionary) -> void:
 		quad(a,c,d,b,colour,Vector3.UP,false)
 		quad(c,corner(p),corner(q),d,colour,Vector3.UP,false)
 	stats.junctions += 1
+
+# Where a crossing, its stop line and its light would be, on the street of that leg.
+# Only places: nothing stands there because of them.
+func arm(l: Dictionary,sill: PackedVector2Array) -> Dictionary:
+	# People cross on the level part of a street that breaks off.
+	var from: float = l.mouth-(ZEBRA*2 if l.mouth==Atlas.BROW else 0.0)
+	var over := leg(l,from+ZEBRA)
+	var stop := leg(l,from+ZEBRA*2+1)
+	var side: Vector2 = over[1].orthogonal()
+	# Cars that come to the junction have their kerb on the side of the first point.
+	var near: Vector2 = over[0]+side*l.half
+	var far: Vector2 = over[0]-side*l.half
+	var post: Vector2 = stop[0]+stop[1].orthogonal()*(l.half+BEVEL+0.4)
+	var id: int = tracks[l.track].edge.id if tracks[l.track].solo else ramp(l)
+	var e := net.edges[id]
+	# On a one-way street they fill the whole width, or never come this way at all.
+	var into: bool = not e.oneway or l.end==1
+	var line: Vector2 = stop[0]+stop[1].orthogonal()*(0.0 if e.oneway else l.half/2)
+	return {"edge":id,"into":into,"mouth":l.mouth,"crossing":[corner(near),corner(far)],
+		"stop":corner(line),"signal":corner(post,KERB),"ramp":not tracks[l.track].solo,"kerbs":[sill[0],sill[3]]}
+
+# The open cut or the bank with which a tunnel or a viaduct begins.
+func ramp(l: Dictionary) -> int:
+	var t: Dictionary = tracks[l.track]
+	var n: int = t.from if l.end==0 else t.to
+	for i: int in net.nodes[n].edges:
+		if net.edges[i].name==t.edge.name and net.edges[i].structure in ["corte","aterro"]:
+			return i
+	return -1
 
 # --- stretches of street ----------------------------------------------------
 

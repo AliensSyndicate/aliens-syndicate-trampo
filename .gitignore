@@ -7,3 +7,5 @@ build/
 .firebridge/
 .tools/
 __pycache__/
+# Gataki's free sample and its converted resources stay in the local game.
+/art/gataki/

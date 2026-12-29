@@ -24,8 +24,9 @@ const SPOTS := [
 	["viaduto_jaceguai","Viaduto Jaceguai","viaduto",0.5,false,Vector3(-70,45,60)],
 	["nove_de_julho","Avenida Nove de Julho","solo",0.5,false,Vector3(-60,55,70)],
 	["ladeira_porto_geral","Ladeira Porto Geral","solo",0.1,false,Vector3(-40,35,50)],
+	["ladeira_da_itapeva","Rua Itapeva","solo",0.62,true,Vector3(-32,14,30)],
 	["periferico_norte","Rua Três Rios","solo",0.5,false,Vector3(-60,50,70)],
-	["periferico_leste","Rua Visconde de Parnaíba","solo",0.5,false,Vector3(-60,50,70)],
+	["periferico_leste","Rua Bresser","solo",0.5,false,Vector3(-60,50,70)],
 ]
 var failed := false
 var game: Node
@@ -52,27 +53,37 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	var cam: Camera3D = tour.get_node("Camera")
 	# The whole city, then the same with the network on it, then the plan alone.
-	hud.panel.visible = false
+	hud.board.visible = false
 	tour.aerial = true
-	tour.map_size = 2100.0
+	tour.map_size = 1500.0
 	tour.map_focus = Vector2.ZERO
 	tour.map_user_pan = true
 	await shot("cidade_de_cima")
-	hud.inspection.mode = hud.inspection.GRAPH
+	hud.inspection.show_mode(hud.inspection.GRAPH)
 	await shot("malha_sobre_a_cidade")
-	hud.inspection.mode = hud.inspection.PLAN
+	hud.inspection.show_mode(hud.inspection.PLAN)
 	await shot("planta")
-	for part: Array in [["planta_centro",Vector2(30,-250)],["planta_nove_de_julho",Vector2(-60,120)],["planta_paulista",Vector2(60,800)]]:
+	hud.inspection.show_mode(hud.inspection.KINDS)
+	await shot("classificacao")
+	hud.inspection.show_mode(hud.inspection.HEIGHTS)
+	await shot("elevacoes")
+	# What a junction has ready for its crossings and lights.
+	hud.inspection.show_mode(hud.inspection.GRAPH)
+	tour.map_size = 240.0
+	tour.map_focus = Vector2(-541,422)
+	await shot("cruzamento_pontos_de_referencia")
+	hud.inspection.show_mode(hud.inspection.PLAN)
+	for part: Array in [["planta_centro",Vector2(-300,9)],["planta_nove_de_julho",Vector2(-390,360)],["planta_paulista",Vector2(-220,560)]]:
 		tour.map_size = 520.0
 		tour.map_focus = part[1]
 		await shot(part[0])
-	hud.inspection.mode = hud.inspection.SOLID
+	hud.inspection.show_mode(hud.inspection.SOLID)
 	tour.map_size = 220.0
-	tour.map_focus = Vector2(20,-265)
+	tour.map_focus = Vector2(-311,-6)
 	await shot("colisao_viaduto_do_cha")
-	hud.inspection.mode = hud.inspection.OFF
+	hud.inspection.show_mode(hud.inspection.OFF)
 	tour.aerial = false
-	hud.panel.visible = true
+	hud.board.visible = true
 	var net: Network = tour.network
 	for spot: Array in SPOTS:
 		var line := PackedVector3Array()

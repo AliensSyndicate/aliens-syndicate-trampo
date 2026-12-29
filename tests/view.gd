@@ -4,8 +4,8 @@ extends "crowd.gd"
 # under the wheels at any speed, no holes between the near and the distant version,
 # nothing visible left out by the occluders, a match that is the same in every graphics
 # profile, and wrecks that stay where they are.
-# These need the clock and the screen: streaming ranges occluders holes. The others go
-# as fast as they can: profiles alive fair ruins debris.
+# These need the clock and the screen: streaming ranges occluders holes panel. The others
+# go as fast as they can: profiles alive fair ruins debris opening lean pace.
 const Traffic = preload("../world/traffic.gd")
 const Profile = preload("../world/view/profile.gd")
 const Ranges = preload("../world/view/ranges.gd")
@@ -13,6 +13,7 @@ const Ruins = preload("../world/ruins.gd")
 const Tiers = preload("../world/tiers.gd")
 const Soil = preload("../world/soil.gd")
 const Sector = preload("../world/roads/sector.gd")
+const Pace = preload("../world/view/pace.gd")
 const Kind = Body.Kind
 # Metres per second with nitro, and the most squares that may be in memory.
 const NITRO := 31.0
@@ -35,7 +36,7 @@ func run() -> void:
 	tour.set_physics_process(false)
 	var only := wishes()
 	var before := Profile.current
-	for title in ["streaming","ranges","occluders","holes","profiles","alive","fair","ruins","debris"]:
+	for title in ["streaming","ranges","occluders","holes","profiles","alive","fair","ruins","debris","opening","lean","pace","panel"]:
 		if only.is_empty() or title in only:
 			await call(title)
 	use(before)
@@ -430,3 +431,113 @@ func debris() -> void:
 	check(most>5 and most<=Traffic.MAX_PIECES+3,"pieces stay within their number",[props.size(),most])
 	check(moving==0,"and come to rest in time",moving)
 	check(short,"and are not drawn from afar")
+
+# --- memory and pace --------------------------------------------------------
+
+# Whoever plays one match after the other has the same memory in each one, and bodies
+# never touch each other just because all of them wait in one place.
+func opening() -> void:
+	var rows := []
+	var most := 0
+	for k in 4:
+		if k>0:
+			change_scene_to_file("res://scenes/home.tscn")
+			await scene_changed
+			for i in 5:
+				await process_frame
+			await open()
+			tour.set_physics_process(true)
+		for i in 60:
+			await physics_frame
+			most = maxi(most,int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)))
+			if i==30:
+				# Everybody changes place at once.
+				tour.restart()
+		rows.append([Performance.get_monitor(Performance.OBJECT_NODE_COUNT),Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),snappedf(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,0.1)])
+	tour.set_physics_process(false)
+	check(most<2000,"bodies that wait do not touch each other",most)
+	check(absf(rows[3][0]-rows[1][0])<30 and absf(rows[3][1]-rows[1][1])<10 and rows[3][2]<rows[1][2]+2,"one match after the other leaves nothing behind: nodes, resources, MB",rows)
+
+# What happens when the phone runs out of memory.
+func lean() -> void:
+	use("ultra")
+	tour.restart()
+	var here := PackedVector3Array([car.position])
+	var still := PackedVector3Array([Vector3.ZERO])
+	for i in 2400:
+		stream.step(here,still)
+		if i%60==0:
+			await physics_frame
+	var full: int = stream.loaded()
+	stream.propagate_notification(NOTIFICATION_OS_MEMORY_WARNING)
+	var kept: int = stream.loaded()
+	check(kept<full*0.8,"squares are given back when the phone asks for memory",[full,kept])
+	var bare := []
+	for c in stream.cells.values():
+		var gap: float = stream.gap(c.bounds,Vector2(car.position.x,car.position.z))
+		if gap<stream.SOLID and not c.ready or gap<stream.FIRM and not c.firm:
+			bare.append(c.id)
+		if not c.far.visible or c.ready and c.far.visibility_range_begin!=stream.LEAN:
+			bare.append(["not seen",c.id])
+	check(bare.is_empty(),"but the solid ground stays, and all of the city is still seen",bare)
+	for i in 1200:
+		stream.step(here,still)
+		if i%60==0:
+			await physics_frame
+	check(stream.loaded()<=kept+2,"and they do not come back in this match",stream.loaded())
+	await open()
+	check(not stream.lean,"the next one starts afresh")
+
+func pace() -> void:
+	var p := Pace.new()
+	p.set_process(false)
+	var feed := func(seconds: float,took: float) -> void:
+		for i in int(seconds/took):
+			p.note(took)
+	feed.call(30,1.0/60)
+	check(p.rate==60,"who holds 60 pictures keeps them")
+	feed.call(3,1.0/35)
+	feed.call(10,1.0/60)
+	check(p.rate==60,"a heavy moment changes nothing")
+	feed.call(8,1.0/40)
+	check(p.rate==30,"who does not gets a steady 30")
+	feed.call(50,1.0/30)
+	check(p.rate==30,"for a while")
+	feed.call(12,1.0/30)
+	check(p.rate==60,"then 60 are tried again")
+	feed.call(8,1.0/45)
+	feed.call(100,1.0/30)
+	check(p.rate==30,"after another failure it waits longer",p.wait)
+	while p.rate==30:
+		p.note(1.0/30)
+	feed.call(70,1.0/60)
+	feed.call(8,1.0/45)
+	check(p.rate==30 and p.wait==Pace.AGAIN,"and starts over once 60 have held",p.wait)
+	p.take(60)
+	for i in 40:
+		p.note(1.2)
+	check(p.rate==60,"being away is not being slow")
+	p.free()
+
+# The numbers on the screen of a debug build, in every language.
+func panel() -> void:
+	var box: Control = current_scene.get_node("HUD").diagnosis
+	check(box!=null,"the diagnosis is there")
+	if not box:
+		return
+	tour.set_physics_process(true)
+	box.rate.pressed.emit()
+	for i in 400:
+		await process_frame
+		if paused:
+			tour.paused = false
+			paused = false
+	var now: Dictionary = tour.metrics.report()
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localization/messages.json"))
+	for tongue: String in words:
+		if words[tongue] is Dictionary and words[tongue].has("diagnosis"):
+			var text: String = words[tongue].diagnosis.format(now)
+			check(not "{" in text,"%s: every number is there" % tongue,text.replace("\n"," / "))
+	check(Engine.max_fps in [0,30,60] and now.fps<=66,"no more than 60 pictures",[Engine.max_fps,now.fps])
+	check(now.peak>=now.ram and now.pairs>0 and now.most!="0.0","percentiles, memory and pairs are measured",[now.peak,now.ram,now.pairs,now.most])
+	tour.set_physics_process(false)

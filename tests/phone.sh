@@ -42,7 +42,7 @@ suite() {
 	grep '^\[bench\]' "$out/log"
 	[ -z "$why" ] && [ -z "$VERBOSE" ] || grep -v -E '^$|Godot Engine|database|^\[perf\]' "$out/log" | tail -60 | cut -c1-240
 }
-for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge level level_steps streets minimap view view_look view_play drive alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
+for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge roads_jumps level level_steps blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners streets minimap view view_look view_play view_steady drive vehicles impacts clash garage controls alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck market work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
 	case $name in
 		start) suite $name TestStart false 60 ;;
 		map) suite $name TestMap false 90 ;;
@@ -51,9 +51,29 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		roads_drive2) suite $name TestRoads true 300 streets_2 ;;
 		roads_turns) suite $name TestRoads true 300 turns ;;
 		roads_edge) suite $name TestRoads true 300 escape ;;
+		roads_jumps) suite $name TestRoads true 120 jumps dives ;;
 		level) suite $name TestLevel false 200 exits objects footing drawing masses ;;
 		level_steps) suite $name TestLevel false 200 steps ;;
+		blocks) suite $name TestBlocks false 200 planned openings seen roofs ;;
+		blocks_scrape1|blocks_scrape2|blocks_scrape3) suite $name TestBlocks true 400 scrape_${name#blocks_scrape} ;;
+		blocks_corners) suite $name TestBlocks true 400 corners ;;
 		streets) suite $name TestStreets false 120 ;;
+		# A match of ten: the phone, over Wi-Fi, and nine players and the server here.
+		# net_long: a whole match of ten minutes.
+		net|net_long)
+			minutes=""; limit=160
+			[ $name = net_long ] && minutes="minutes=10" && limit=800
+			here=$(ipconfig getifaddr en0 || ipconfig getifaddr en1)
+			tools/godot --headless -s tests/net.gd -- phone $minutes >"$out/net_here" 2>&1 &
+			ours=$!
+			mkdir -p build/net; touch build/net/.gdignore
+			"$adb" shell run-as $app rm -rf files/net
+			(sleep "${SHOT:-34}"; "$adb" exec-out screencap -p >build/net/celular.png) &
+			suite $name TestNet false $limit role=bot n=0 phone port=7791 $minutes address="$here"
+			grep '^INFO' "$out/log"
+			"$adb" exec-out run-as $app cat files/net/bot0 >"$out/bot0" && mv "$out/bot0" build/net/bot0
+			wait $ours || failed=1
+			grep -E '^PASS|^FAIL|^INFO|SCRIPT ERROR' "$out/net_here" | cut -c1-240 ;;
 		# Not a check: pictures of the network, for people to look at. They stay out of git.
 		views)
 			suite $name TestViews false 120
@@ -77,8 +97,15 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 				"$adb" exec-out run-as $app cat "files/views/$file" >"build/views/$file"
 			done ;;
 		view_play) suite $name TestView true 400 profiles alive fair ruins debris ;;
+		view_steady) suite $name TestView false 200 opening lean pace panel ;;
 		drive) suite $name TestDrive true 240 ;;
 		alley) suite $name TestAlley true 240 ;;
+		market) suite $name TestMarket true 120 ;;
+		vehicles) suite $name TestVehicles true 240 ;;
+		impacts) suite $name TestImpacts true 240 ;;
+		clash) suite $name TestClash true 240 ;;
+		garage) suite $name TestGarage true 240 ;;
+		controls) suite $name TestControls true 240 ;;
 		traffic) suite $name TestTraffic true 240 ;;
 		chaos) suite $name TestChaos true 420 ;;
 		flow) suite $name TestFlow true 300 ;;
@@ -94,7 +121,7 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		work) suite $name TestWork true 300 offers rules screen ;;
 		work_board) suite $name TestWork true 300 boarding ;;
 		work_rides) suite $name TestWork true 300 rides ;;
-		work_meals) suite $name TestWork true 300 meals ;;
+		work_meals) suite $name TestWork true 300 meals parcels ;;
 		work_shift) suite $name TestWork true 400 shift ;;
 		# Sounds end by the clock, so these run in real time.
 		voices) suite $name TestVoices false 120 ;;

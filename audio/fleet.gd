@@ -233,20 +233,27 @@ func struck(npc: Body,relative: Vector3,origin: Vector3) -> void:
 			hit_object(OBJECT[npc.kind],place,closing)
 		noise.emit(place,clampf(closing/22,0.15,1))
 		return
-	var step := 0 if closing<5.5 else (1 if closing<13 else 2)
-	# Light things ring higher, heavy ones lower.
-	var pitch := clampf(1.12-npc.mass/30000-closing*0.004,0.86,1.12)
-	hub.at("batida/%s_%d" % [TARGET[npc.kind],step],place,clampf(closing*0.3-5,-5,3),pitch)
-	if own and step>0:
-		hub.at("batida/"+preload("driver.gd").side(car.to_local(npc.position)),place,-4 if step==1 else -1,pitch)
-	elif step>1:
-		hub.at("batida/lateral",place,-4,pitch)
-	noise.emit(place,clampf(closing/18,0.2,1))
+	crunch(TARGET[npc.kind],npc.mass,npc.position,place,closing,own)
 	var w := Wreck.new()
 	w.npc = npc
 	w.speed = INF*Vector3.ONE
 	w.rested = 0.12
 	wrecks[npc] = w
+
+func crunch(what: String,mass: float,at: Vector3,place: Vector3,closing: float,own: bool) -> void:
+	var step := 0 if closing<5.5 else (1 if closing<13 else 2)
+	# Light things ring higher, heavy ones lower.
+	var pitch := clampf(1.12-mass/30000-closing*0.004,0.86,1.12)
+	hub.at("batida/%s_%d" % [what,step],place,clampf(closing*0.3-5,-5,3),pitch)
+	if own and step>0:
+		hub.at("batida/"+preload("driver.gd").side(car.to_local(at),car.size),place,-4 if step==1 else -1,pitch)
+	elif step>1:
+		hub.at("batida/lateral",place,-4,pitch)
+	noise.emit(place,clampf(closing/18,0.2,1))
+
+# Another player: it sounds like any other vehicle of that weight.
+func clashed(other: Node3D,place: Vector3,closing: float) -> void:
+	crunch("van" if other.mass>1600 else "carro",other.mass,other.position,place,closing,true)
 
 func wreck_only(npc: Body) -> bool:
 	return not OBJECT.has(npc.kind)

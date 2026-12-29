@@ -67,14 +67,21 @@ func fit(image: Image) -> Image:
 	return image
 
 func fit_texture(texture: Texture2D) -> Texture2D:
-	return texture if maxi(texture.get_width(),texture.get_height())<=textures else ImageTexture.create_from_image(fit(texture.get_image()))
+	if maxi(texture.get_width(),texture.get_height())<=textures:
+		return texture
+	# There is none without a screen, as on a server.
+	var image := texture.get_image()
+	return ImageTexture.create_from_image(fit(image)) if image else texture
 
 func fit_pages(pages: TextureLayered) -> TextureLayered:
 	if maxi(pages.get_width(),pages.get_height())<=textures:
 		return pages
 	var list: Array[Image] = []
 	for i in pages.get_layers():
-		list.append(fit(pages.get_layer_data(i)))
+		var page := pages.get_layer_data(i)
+		if not page:
+			return pages
+		list.append(fit(page))
 	var small := Texture2DArray.new()
 	small.create_from_images(list)
 	return small

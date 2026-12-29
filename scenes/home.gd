@@ -1,7 +1,7 @@
 extends "screen.gd"
-const Profile = preload("../world/view/profile.gd")
+const Vehicle = preload("../world/vehicle.gd")
 var play: Button
-var graphics: Button
+var garage: Button
 
 func _ready() -> void:
 	if not Router.unlocked:
@@ -12,16 +12,26 @@ func _ready() -> void:
 	play = button("play",enter)
 	if not Router.play_text.is_empty():
 		play.text = Router.play_text
-	graphics = button("graphics",func():
-		Profile.next()
-		name_profile())
-	graphics.custom_minimum_size.y = 64
-	graphics.add_theme_font_size_override("font_size",24)
-	name_profile()
+	var small := []
+	if Env.development() or not Env.MATCHES.is_empty():
+		small.append(button("online",open.bind(preload("lobby.gd"))))
+	garage = button("garage",open.bind(preload("garage.gd")))
+	small.append_array([garage,button("settings",open.bind(preload("settings.gd")))])
+	for b: Button in small:
+		b.custom_minimum_size.y = 64
+		b.add_theme_font_size_override("font_size",24)
+	name_vehicle()
 
-func name_profile() -> void:
-	Profile.open()
-	graphics.text = lang.msg("graphics") % lang.msg("graphics_"+Profile.current)
+func name_vehicle() -> void:
+	garage.text = lang.msg("garage") % lang.msg("vehicle_"+Vehicle.chosen().id)
+
+func close() -> void:
+	super.close()
+	name_vehicle()
+
+func layout() -> void:
+	super.layout()
+	lay_sheet()
 
 # Building the street holds the screen for a moment: say so before it starts.
 func enter() -> void:

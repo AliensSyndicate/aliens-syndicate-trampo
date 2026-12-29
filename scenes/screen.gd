@@ -7,6 +7,9 @@ var lang := preload("../services/localization_service.gd").new()
 var panel := VBoxContainer.new()
 # Part of the screen free of cutouts.
 var safe := Rect2()
+# What is open over this screen, as the settings, and the button that closes it.
+var sheet: Control
+var leave: Button
 
 func setup() -> void:
 	Sound.wake(get_tree())
@@ -26,6 +29,38 @@ func layout() -> void:
 	panel.position = safe.position + Vector2(safe.size.x*0.07,0)
 	panel.size = Vector2(minf(500,safe.size.x*0.46),safe.size.y)
 	queue_redraw()
+
+func open(what: GDScript) -> void:
+	sheet = what.new()
+	add_child(sheet)
+	sheet.setup(self)
+	leave = button("back",close)
+	leave.custom_minimum_size = Vector2(170,64)
+	leave.add_theme_font_size_override("font_size",24)
+	leave.reparent(sheet)
+	layout()
+
+func close() -> void:
+	sheet.queue_free()
+	sheet = null
+
+# Where what is open goes, and its button.
+func lay_sheet() -> void:
+	if sheet:
+		sheet.safe = safe.grow_individual(-24,0,-24,0)
+		leave.position = safe.position+Vector2(24,18)
+		sheet.layout()
+
+# The button of Android that goes back: it closes what is open, then this screen.
+func back() -> void:
+	if sheet:
+		close()
+	else:
+		get_tree().quit()
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		back()
 
 func label(key: String, pixels: int, color := Color.WHITE) -> Label:
 	var l := Label.new()

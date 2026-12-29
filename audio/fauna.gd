@@ -8,7 +8,7 @@ const Kind = Agent.Kind
 const Body = preload("../world/traffic_body.gd")
 const VOICES := {"director":"mulher","cook":"mulher","student":"mulher","runner":"mulher","grandma":"idosa","grandpa":"idoso","boy":"crianca","girl":"crianca"}
 const CRIES := ["ei","opa","oh","ah"]
-const JOBS := ["hail","order","hungry","thanks"]
+const JOBS := ["hail","order","hungry","thanks","parcel","expecting"]
 var speech: Sound.Voice
 var started := -1
 var phrase := ""

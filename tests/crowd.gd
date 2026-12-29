@@ -69,18 +69,30 @@ func begin(at: Vector3,heading := 0.0,speed := 0.0) -> void:
 	speeds.clear()
 	jumps = 0
 	wildest = 0
+	owed = 0
 	await physics_frame
 
 # One tick of the real game, then an independent look for contacts.
+# On a slow phone people take several of them together (STEPS), once for each picture.
 func tick(steer := 0.0,brake := false,nitro := false) -> void:
 	await physics_frame
-	var before := car.transform
-	var places: Array = crowd.agents.map(func(a): return a.drawn())
+	if owed==0:
+		was = car.transform
+		stood = crowd.agents.map(func(a): return a.drawn())
+		traffic.walkers = crowd.on_road()
 	car.drive(DT,steer,brake,nitro)
-	traffic.walkers = crowd.on_road()
 	traffic.step(DT,car,cam)
-	crowd.step(DT,car,before,traffic)
-	examine(places)
+	crowd.passed.append_array(traffic.flow.due)
+	owed += 1
+	if owed>=together:
+		crowd.step(DT*owed,car,was,traffic,owed)
+		owed = 0
+		examine(stood)
+
+var together := maxi(1,int(OS.get_environment("STEPS")))
+var owed := 0
+var was: Transform3D
+var stood := []
 
 func overlap(frame: Transform3D,size: Vector3,a: Agent) -> bool:
 	# Several heights of the body against the real box, wherever it is turned.

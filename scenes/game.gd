@@ -1,100 +1,230 @@
 extends "screen.gd"
+# The screen of the match: what stands in each corner, what the fingers do and the menu.
+const Controls = preload("controls.gd")
+const Edges = preload("edges.gd")
+const Preferences = preload("../services/preferences.gd")
+const PEDALS := ["left","right","brake","nitro"]
+# Between two buttons of the same thumb, and how far past the middle of that gap
+# both the brake and an arrow still answer: one thumb there starts a drift.
+const APART := 18
+const SHARED := 28.0
+# Side of the pause button, and how much farther a finger may miss it.
+const PAUSE := 64.0
+const MISS := 12.0
+# Between two things on the screen.
+const GAP := 10.0
+# Buttons lean: how far a corner is outside of its box, for each pixel of height.
+const LEAN := 0.05
 
 @onready var tour := $"../Tour"
 var buttons := {}
+# What each finger holds down: finger -> names of the buttons.
 var fingers := {}
 var map_touches := {}
 var mouse_map_drag := false
-var speed: Label
+# In a match on the network: how it is going, in few words.
+var banner := Label.new()
 var shouts := preload("shouts.gd").new()
-var pad := HBoxContainer.new()
+var pad := Control.new()
+# One for each thumb, and what the player chose to have in them.
+var groups: Array[HBoxContainer] = []
+var sides := []
+# Everything but the inspection, which goes over the picture and under the rest.
+var board := Control.new()
 var minimap := preload("minimap.gd").new()
+var whereabouts := preload("whereabouts.gd").new()
+var ranking := preload("ranking.gd").new()
+var dash := preload("dash.gd").new()
 var jobs := preload("jobs.gd").new()
-# Debug builds only: the road network over the picture, or as a plan.
+var menu := preload("menu.gd").new()
+# Only in a match on the network, which is what has an end.
+var clock: Control
+var results: Control
+# Builds of development have tools that the public one does not show.
+var tools := OS.is_debug_build() and not "--production" in OS.get_cmdline_user_args()
+# The road network over the picture, or as a plan.
 var inspection: Control
-# The same: what each frame costs.
+# What each frame costs.
 var diagnosis: Control
-# Keeps the buttons of the top clear of the map.
-var corner := Control.new()
-const RIM := 14.0
 
 func _ready() -> void:
 	if not Router.unlocked:
 		Router.go.call_deferred(get_tree(),"loading")
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(minimap)
-	minimap.setup(tour)
-	add_child(shouts)
-	if OS.is_debug_build():
+	if tools:
 		inspection = preload("inspection.gd").new()
 		add_child(inspection)
+	add_child(board)
+	board.mouse_filter = MOUSE_FILTER_IGNORE
+	board.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	setup()
+	panel.hide()
 	if inspection:
 		inspection.setup(lang,tour)
-	if tour.metrics:
-		diagnosis = preload("diagnosis.gd").new()
-		add_child(diagnosis)
-		diagnosis.setup(lang,tour)
+	board.add_child(shouts)
 	shouts.setup(lang,tour)
-	add_child(jobs)
+	board.add_child(minimap)
+	minimap.setup(tour)
+	for part: Control in [whereabouts,dash,ranking]:
+		board.add_child(part)
+		part.setup(lang,tour)
+	if tools and tour.metrics:
+		diagnosis = preload("diagnosis.gd").new()
+		board.add_child(diagnosis)
+		diagnosis.setup(lang,tour)
+		diagnosis.visible = Preferences.read("fps",false)
+	board.add_child(jobs)
 	jobs.setup(lang,tour,minimap)
-	shouts.taken = jobs.busy
-	panel.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var row := HBoxContainer.new()
-	panel.add_child(Control.new())
-	panel.add_child(row)
-	row.add_theme_constant_override("separation",12)
-	row.add_child(corner)
-	for key in ["back","route","view","restart","pause"]+(["roads"] if inspection else []):
-		var b := button(key,action.bind(key))
-		b.custom_minimum_size = Vector2(146,64)
-		b.add_theme_font_size_override("font_size",23)
-		b.reparent(row)
-		buttons[key] = b
-	row.add_spacer(false)
-	speed = label("speed",30)
-	speed.text = lang.msg("speed") % 0
-	speed.add_theme_color_override("font_outline_color",Color.BLACK)
-	speed.add_theme_constant_override("outline_size",7)
-	speed.reparent(row)
-	panel.add_spacer(false)
-	panel.add_child(pad)
-	pad.add_theme_constant_override("separation",18)
-	var pedals := VBoxContainer.new()
-	pedals.add_theme_constant_override("separation",16)
-	pad.add_child(pedals)
-	pad.add_spacer(false)
-	for key in ["nitro","brake","left","right"]:
+	shouts.taken = busy
+	add_pedals()
+	add_buttons()
+	if tour.net:
+		clock = preload("clock.gd").new()
+		board.add_child(clock)
+		clock.setup(lang,tour.net)
+		board.add_child(banner)
+		banner.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
+		banner.grow_horizontal = GROW_DIRECTION_BOTH
+		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		banner.offset_top = 150
+		banner.add_theme_font_size_override("font_size",54)
+		banner.add_theme_color_override("font_outline_color",Color.BLACK)
+		banner.add_theme_constant_override("outline_size",12)
+		banner.mouse_filter = MOUSE_FILTER_IGNORE
+		results = preload("results.gd").new()
+		board.add_child(results)
+		results.setup(lang,tour.net)
+		tour.net.lost.connect(func(_why): action("back"))
+	board.add_child(menu)
+	menu.setup(self,tools)
+	arrange()
+	layout()
+
+func add_pedals() -> void:
+	board.add_child(pad)
+	pad.mouse_filter = MOUSE_FILTER_IGNORE
+	for i in 2:
+		groups.append(HBoxContainer.new())
+		groups[i].add_theme_constant_override("separation",APART)
+		groups[i].mouse_filter = MOUSE_FILTER_IGNORE
+		pad.add_child(groups[i])
+	for key: String in PEDALS:
 		var b := button(key,func(): pass)
 		b.custom_minimum_size = Vector2(166,120)
 		b.add_theme_font_size_override("font_size",46 if key in ["left","right"] else 28)
-		b.reparent(pedals if key in ["nitro","brake"] else pad)
-		b.size_flags_vertical = Control.SIZE_SHRINK_END
-		if key == "nitro":
-			b.custom_minimum_size = Vector2(166,82)
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.focus_mode = Control.FOCUS_NONE
+		b.reparent(groups[0])
+		b.mouse_filter = MOUSE_FILTER_IGNORE
+		b.focus_mode = FOCUS_NONE
 		buttons[key] = b
-	panel.add_child(Control.new())
-	layout()
 
+# The pause, and over the map the way back to the street and the next kind of drawing.
+func add_buttons() -> void:
+	for key in ["pause","street"]+(["layer"] if tools else []):
+		var b := button(key,action.bind({"street":"view","layer":"roads"}.get(key,key)))
+		b.custom_minimum_size = Vector2(PAUSE,PAUSE) if key=="pause" else Vector2(190,PAUSE)
+		b.add_theme_font_size_override("font_size",23)
+		b.focus_mode = FOCUS_NONE
+		b.reparent(board)
+		buttons[key] = b
+	var b: Button = buttons.pause
+	b.text = ""
+	# Buttons only follow the first finger, and that one is usually steering: see _input.
+	b.mouse_filter = MOUSE_FILTER_IGNORE
+	b.draw.connect(func():
+		var ink := Color("111529")
+		var middle := b.size/2
+		if tour.paused or tour.menu:
+			b.draw_colored_polygon(PackedVector2Array([middle+Vector2(-10,-16),middle+Vector2(18,0),middle+Vector2(-10,16)]),ink)
+		else:
+			for x in [-13,4]:
+				b.draw_rect(Rect2(middle+Vector2(x,-15),Vector2(9,30)),ink))
+
+# Puts the buttons where the player chose to have them.
+func arrange() -> void:
+	sides = Controls.LAYOUTS[Controls.chosen()]
+	for i in 2:
+		for key: String in sides[i]:
+			buttons[key].reparent(groups[i],false)
+			groups[i].move_child(buttons[key],-1)
+	fingers.clear()
+	tour.controls.clear()
+
+# From the rim of the whole screen: see edges.gd.
 func layout() -> void:
 	super.layout()
-	panel.size.x = size.x-2*panel.position.x
-	minimap.position = safe.position+Vector2(RIM,RIM)
+	if not is_instance_valid(menu) or not menu.hud:
+		return
+	var holes := Edges.cutouts(size)
+	var grip := Edges.grip(size)
+	var rim := Edges.RIM
+	pad.size = size
+	for i in 2:
+		var extent := groups[i].get_combined_minimum_size()
+		var side_of := grip.x+extent.y*LEAN
+		var box := Rect2(Vector2(side_of if i==0 else size.x-side_of-extent.x,size.y-grip.y-extent.y),extent)
+		groups[i].size = extent
+		groups[i].position = Edges.clear(box,holes,size).position
+	var side: float = minimap.SIDE
+	minimap.position = Edges.clear_round(Rect2(rim,rim,side,side),holes,size).position
+	var under := Edges.clear(Rect2(rim,minimap.position.y+side+4,side,30),holes,size)
+	whereabouts.place(Vector2(minimap.position.x+side/2,under.position.y),under.position.x)
 	if diagnosis:
-		diagnosis.position = minimap.position+Vector2(0,minimap.SIDE+8)
-	jobs.place(Rect2(safe.position,Vector2(panel.position.x+panel.size.x-safe.position.x,safe.size.y)))
-	corner.custom_minimum_size.x = maxf(0,minimap.position.x+minimap.SIDE-panel.position.x)
+		diagnosis.position = under.position+Vector2(0,36)
+	# As tall as with everybody in it.
+	var list := Rect2(size.x-rim-ranking.WIDE,rim,ranking.WIDE,ranking.LINE*10)
+	list = Edges.clear(list,holes,size)
+	ranking.place(Vector2(list.end.x,rim))
+	var cards := Edges.clear(Rect2(size.x-rim-jobs.WIDE,rim+ranking.LINE*ranking.most()+GAP,jobs.WIDE,300),holes,size)
+	jobs.place(Rect2(rim,cards.position.y,cards.end.x-rim,size.y-cards.position.y))
+	dash.foot = rim
+	dash.arrange()
+	var top := rim
+	if clock:
+		clock.top = rim+(PAUSE-clock.TALL)/2
+		buttons.pause.position = Vector2(size.x/2+clock.WIDE/2+14,top)
+	else:
+		buttons.pause.position = Vector2((size.x-PAUSE)/2,top)
+	buttons.pause.size = Vector2(PAUSE,PAUSE)
+	var at := Edges.clear(Rect2(rim+PAUSE*LEAN,rim,190,PAUSE),holes,size).position
+	for key in ["street","layer"]:
+		if buttons.has(key):
+			buttons[key].position = at
+			buttons[key].size = Vector2(190,PAUSE)
+			at.x += 204
+	lay_sheet()
+	menu.place(safe)
+
+# What speech balloons must not cover: [area, whether to go to its left or below it].
+func busy() -> Array:
+	return jobs.busy()+[[ranking.box().grow(8),true],[Rect2(minimap.position,minimap.size+Vector2(0,34)).grow(6),false],
+		[buttons.pause.get_global_rect().merge(clock.box() if clock else buttons.pause.get_global_rect()).grow(8),false]]
+
+func open(what: GDScript) -> void:
+	super.open(what)
+	menu.hide()
+
+func close() -> void:
+	super.close()
+	# What may have changed there.
+	tour.vibrates = Preferences.read("vibration",true)
+	tour.quality.apply()
+	arrange()
 
 func action(key: String) -> void:
+	# On the network only the server starts again, and nobody lets go of the wheel.
+	if tour.net and key in ["route","restart"]:
+		return
 	if key in ["route","view","restart"]:
 		shouts.clear()
 	match key:
 		"back":
 			get_tree().paused = false
+			Router.leave()
 			Router.go(get_tree(),"home")
+			return
+		"settings":
+			open(preload("settings.gd"))
 			return
 		"route":
 			tour.next()
@@ -105,9 +235,24 @@ func action(key: String) -> void:
 			tour.aerial = not tour.aerial
 		"roads":
 			inspection.next()
+			return
+		"areas","sectors","limits":
+			inspection.toggle(key)
+			return
+		"fps":
+			if diagnosis:
+				diagnosis.visible = not diagnosis.visible
+				Preferences.write("fps",diagnosis.visible)
+			return
 		"pause":
-			tour.paused = not tour.paused
-			Sound.wake(get_tree()).play("interface/pausa" if tour.paused else "interface/retoma")
+			if sheet:
+				close()
+			# The others go on playing: only this car stops.
+			if tour.net:
+				tour.menu = not tour.menu
+			else:
+				tour.paused = not tour.paused
+			Sound.wake(get_tree()).play("interface/pausa" if tour.paused or tour.menu else "interface/retoma")
 	# O mapa completo deve aparecer mesmo ao alternar a vista com a física pausada.
 	tour.camera_step(0.0)
 	get_tree().paused = tour.paused
@@ -116,25 +261,38 @@ func action(key: String) -> void:
 	mouse_map_drag = false
 	tour.controls.clear()
 	tour.trigger = false
+	buttons.pause.queue_redraw()
 
-func _on_top_bar(pos: Vector2) -> bool:
+# What a tool is called now, and whether it is on.
+func name_of(key: String) -> String:
+	match key:
+		"route": return lang.msg("route") if tour.manual else lang.msg("route")+" %d/4" % (tour.route_index+1)
+		"restart": return lang.msg("restart" if tour.manual else "manual")
+		"roads": return "%s: %s" % [lang.msg("roads"),lang.msg(inspection.NAMES[inspection.mode])]
+	return lang.msg(key)
+
+func showing(key: String) -> bool:
+	return diagnosis!=null and diagnosis.visible if key=="fps" else inspection.layers[key]
+
+func over_button(pos: Vector2) -> bool:
 	if diagnosis and diagnosis.holds(pos):
 		return true
-	for key in ["back","route","view","restart","pause","roads"]:
-		var b: Button = buttons.get(key)
-		if b and b.visible and b.get_global_rect().has_point(pos):
-			return true
-	return false
+	return ["pause","street","layer"].any(func(key): return buttons.has(key) and buttons[key].is_visible_in_tree() and buttons[key].get_global_rect().has_point(pos))
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE: tour.trigger = true
-			KEY_P: action("pause")
+			KEY_P,KEY_ESCAPE: back()
 			KEY_R: action("restart")
 			KEY_E: tour.work.accept()
+	if sheet or menu.visible:
+		return
 	var tapped: bool = event is InputEventScreenTouch and event.pressed and not event.canceled
 	tapped = tapped or event is InputEventMouseButton and event.device!=InputEvent.DEVICE_ID_EMULATION and event.button_index==MOUSE_BUTTON_LEFT and event.pressed
+	if tapped and buttons.pause.is_visible_in_tree() and buttons.pause.get_global_rect().grow(MISS).has_point(event.position):
+		action("pause")
+		return
 	if tapped and jobs.tap(event.position):
 		return
 	if tour.aerial:
@@ -156,16 +314,12 @@ func _input(event: InputEvent) -> void:
 		touch(-1,event.position,event.pressed)
 
 func _on_pedals(pos: Vector2) -> bool:
-	for key in ["left","right","brake","nitro"]:
-		var b: Button = buttons[key]
-		if b.visible and b.get_global_rect().has_point(pos):
-			return true
-	return false
+	return not under(pos).is_empty()
 
 func _map_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and not event.canceled:
-			if _on_top_bar(event.position):
+			if over_button(event.position):
 				return
 			if not tour.paused and pad.is_visible_in_tree() and _on_pedals(event.position):
 				return
@@ -198,7 +352,7 @@ func _map_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			tour.zoom_map(1.0 / 1.18, event.position)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed and not _on_top_bar(event.position) and (tour.paused or not _on_pedals(event.position)):
+			if event.pressed and not over_button(event.position) and (tour.paused or not _on_pedals(event.position)):
 				mouse_map_drag = true
 			elif not event.pressed:
 				mouse_map_drag = false
@@ -206,38 +360,70 @@ func _map_input(event: InputEvent) -> void:
 		tour.pan_map(event.relative)
 
 func touch(id: int,pos: Vector2,down: bool) -> void:
-	var previous: String = fingers.get(id,"")
+	var previous: Array = fingers.get(id,[])
 	fingers.erase(id)
-	if down:
-		for key in ["left","right","brake","nitro"]:
-			var b: Button = buttons[key]
-			if b.visible and b.get_global_rect().has_point(pos):
-				fingers[id] = key
-				if key == "nitro" and previous != key:
-					tour.trigger = true
+	var held := under(pos) if down else []
+	if held:
+		fingers[id] = held
+		if "nitro" in held and not "nitro" in previous:
+			tour.trigger = true
 	tour.controls.clear()
-	for key in fingers.values():
-		tour.controls[key] = true
+	for keys: Array in fingers.values():
+		for key: String in keys:
+			tour.controls[key] = true
+
+# The buttons that a finger here presses: one, or the brake and the arrow beside it.
+func under(pos: Vector2) -> Array:
+	var held := []
+	for side: Array in sides:
+		var both := "brake" in side and ("left" in side or "right" in side)
+		for i in 2:
+			var area: Rect2 = buttons[side[i]].get_global_rect().grow(APART/2.0)
+			if both:
+				area = area.grow_side(SIDE_RIGHT if i==0 else SIDE_LEFT,SHARED)
+			if area.has_point(pos):
+				held.append(side[i])
+	return held
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
-		if not tour.paused:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and menu.hud:
+		if not tour.paused and not tour.menu:
 			action("pause")
 
+# The button of Android that goes back: out of the settings, or into the menu and out of it.
+func back() -> void:
+	if sheet:
+		close()
+	elif menu.hud:
+		action("pause")
+
+func state_of(net: Node) -> String:
+	if not net.online():
+		return lang.msg("net_back")
+	match net.phase:
+		net.Phase.WAITING: return lang.msg("net_waiting") % [net.roster.filter(func(r): return r[1]&1).size(),net.needed]
+		net.Phase.LOADING: return lang.msg("net_loading")
+		net.Phase.GRID: return str(ceili(net.left()))
+		net.Phase.OVER: return lang.msg("net_over")
+	return lang.msg("net_go") if net.now-net.began<1200 else ""
+
 func _process(_dt: float) -> void:
-	if not speed:
+	if not menu.hud:
 		return
-	speed.text = lang.msg("speed") % roundi(tour.car.speed*3.6)
-	buttons.brake.text = lang.msg("reverse" if tour.car.reversing else "brake")
-	buttons.route.text = lang.msg("route") if tour.manual else lang.msg("route")+" %d/4" % (tour.route_index+1)
+	var stopped: bool = tour.paused or tour.menu
+	var clean: bool = not menu.visible and sheet==null and not (results and results.visible)
+	buttons.pause.visible = clean
+	buttons.street.visible = clean and tour.aerial
+	buttons.street.text = lang.msg("street")
 	if inspection:
-		buttons.roads.visible = tour.aerial or inspection.mode>0
-		buttons.roads.text = lang.msg("roads")
-	buttons.view.text = lang.msg("street" if tour.aerial else "view")
-	buttons.pause.text = lang.msg("resume" if tour.paused else "pause")
-	buttons.restart.text = lang.msg("restart" if tour.manual else "manual")
-	pad.visible = tour.manual and not tour.paused
+		buttons.layer.visible = clean and tour.aerial
+		buttons.layer.text = name_of("roads")
+	buttons.brake.text = lang.msg("reverse" if tour.car.reversing else "brake")
+	pad.visible = tour.manual and not stopped
+	dash.visible = not (tour.aerial and stopped)
+	if tour.net:
+		banner.text = "" if results.visible or menu.visible or sheet else state_of(tour.net)
 	var timer: float = maxf(tour.car.boost,tour.car.cooldown)
 	buttons.nitro.text = lang.msg("nitro") if timer<=0 else lang.msg("seconds") % ceili(timer)
-	for key in ["left","right","brake","nitro"]:
+	for key: String in PEDALS:
 		buttons[key].modulate = Color("67edff") if tour.controls.has(key) or (key=="nitro" and tour.car.boost>0) else Color.WHITE

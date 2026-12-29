@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://world/impact.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+push = 0.9
+hold = 9.0
+lift = 0.36
+highest = 5.5
+spin = 0.7
+tumble = 0.3
+loss = 0.11

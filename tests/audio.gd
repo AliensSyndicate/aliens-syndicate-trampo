@@ -176,7 +176,7 @@ func part_ground() -> void:
 	check(Ground.parks.is_empty() or soft>50,"parks of the real map have grass",soft)
 	var t0 := Time.get_ticks_usec()
 	for i in 2000:
-		Ground.kind(Vector3(fmod(i*37.7,1800)-900,0,fmod(i*91.3,1800)-900))
+		Ground.kind(Vector3(fmod(i*37.7,1400)-700,0,fmod(i*91.3,1400)-700))
 	var each := (Time.get_ticks_usec()-t0)/2000.0
 	check(each<60,"asking for the ground is quick",[each,"us"])
 
@@ -741,8 +741,8 @@ func part_city() -> void:
 	# From the Sé to the Paulista at full speed: no bed may jump.
 	var worst := 0.0
 	var old := {}
-	var from := Vector2(285,-240)
-	var to := Vector2(-5,931)
+	var from := Vector2(0,0)
+	var to := Vector2(0,690)
 	var length := from.distance_to(to)
 	var travelled := 0.0
 	var mixes := {}

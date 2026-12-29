@@ -43,7 +43,6 @@ func make() -> bool:
 		return check.errors()==0
 	# 2. Heights.
 	Altimetry.new(net).solve()
-	Relief.field = net.relief
 	Planner.split(net)
 	check = Validator.new()
 	check.graph(net)
@@ -53,8 +52,13 @@ func make() -> bool:
 	# 3. Geometry.
 	net.blocks = []
 	net.spaces = []
+	net.describe()
+	check.details(net)
 	var paving := Paving.new(net)
 	paving.build()
+	check.reference_points(net)
+	if not approved("Dados da malha",check,[]):
+		return false
 	say("pista: %s" % paving.stats)
 	var shape := Validator.new()
 	shape.surface(paving.flat,paving.edges(),paving.span())
@@ -68,10 +72,20 @@ func make() -> bool:
 	paving.pieces = {}
 	var volumes := Volumes.new(paving)
 	volumes.build()
-	say("volumes provisórios: %d" % volumes.count)
+	for p in volumes.problems.slice(0,30):
+		print("  ERRO ",p)
+	if not volumes.problems.is_empty():
+		return false
+	var hard := 0
+	for cell: Vector2i in volumes.shell:
+		hard += volumes.shell[cell].size()/3
+	var seen := 0
+	for cell: Vector2i in paving.pieces:
+		seen += paving.pieces[cell][0].size()/3
+	say("prédios provisórios: %d, com %d triângulos à vista e %d na colisão" % [volumes.count,seen,hard])
 	# 4. Files.
 	net.report = {"found":check.found,"graph":check.looked,"graph_errors":check.errors(),"streets":names.size(),"km":km,"stats":paving.stats,"volumes":volumes.count}
-	net.stamp = hash([net.tables(),net.relief,volumes.count,paving.stats.triangles])
+	net.stamp = hash([net.tables(),net.relief,volumes.count,paving.stats.triangles,net.blocks.map(func(b): return b.masses)])
 	var error := ResourceSaver.save(net,Network.HERE,ResourceSaver.FLAG_COMPRESS)
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
@@ -89,7 +103,7 @@ func make() -> bool:
 			if paving.pieces.has(cell):
 				s.volumes = Paving.mesh(paving.pieces[cell],paint)
 				s.walls = ConcavePolygonShape3D.new()
-				s.walls.set_faces(paving.pieces[cell][0])
+				s.walls.set_faces(volumes.shell[cell])
 			error = maxi(error,ResourceSaver.save(s,Sector.file(cell),ResourceSaver.FLAG_COMPRESS))
 	error = maxi(error,ResourceSaver.save(Paving.mesh(volumes.horizon,paint),"res://world/roads/horizon.res",ResourceSaver.FLAG_COMPRESS))
 	say("arquivos: %s" % error_string(error))

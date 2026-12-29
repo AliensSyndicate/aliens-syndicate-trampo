@@ -1,10 +1,10 @@
 # TRAMPO | Prompt inicial de implementação
 
-Atue como engenheiro sênior de jogos Godot 4. Implemente exclusivamente a etapa Start do TRAMPO, conforme TRAMPO_GDD_v2.1.md. Leia o GDD integralmente antes de alterar arquivos. O GDD é a fonte de requisitos; não implemente o jogo inteiro nesta etapa. Trabalhe no repositório local existente, inspecione sua estrutura e preserve arquivos e decisões anteriores. Se vazio, inicialize um projeto Godot 4 estável com GDScript. Blender e Godot serão executados localmente no Mac. Não introduza infraestrutura de desktop remoto.
+Atue como engenheiro sênior de jogos Godot 4. Implemente exclusivamente a etapa Start do TRAMPO, conforme TRAMPO_GDD_v3.0.md. Leia o GDD integralmente antes de alterar arquivos. O GDD é a fonte de requisitos; não implemente o jogo inteiro nesta etapa. Trabalhe no repositório local existente, inspecione sua estrutura e preserve arquivos e decisões anteriores. Se vazio, inicialize um projeto Godot 4 estável com GDScript. Blender e Godot serão executados localmente no Mac. Não introduza infraestrutura de desktop remoto.
 
 ## Objetivo e escopo
 
-TRAMPO é um jogo 3D de direção arcade em São Paulo condensada (4 km²), inspirado na filosofia de Crazy Taxi, com trânsito intenso, física exagerada e multiplayer futuro de até dez jogadores. Nesta etapa, entregue apenas a fundação de aplicação, não o mapa final, física, tráfego, garagem, economia completa ou multiplayer. Não copiar assets da referência.
+TRAMPO é um jogo 3D de direção arcade em São Paulo condensada (2 km²), inspirado na filosofia de Crazy Taxi, com trânsito intenso, física exagerada e multiplayer futuro de até dez jogadores. Nesta etapa, entregue apenas a fundação de aplicação, não o mapa final, física, tráfego, garagem, economia completa ou multiplayer. Não copiar assets da referência.
 
 ## Plataforma e localização
 

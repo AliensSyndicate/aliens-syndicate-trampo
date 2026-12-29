@@ -7,7 +7,7 @@ const Soil = preload("../world/soil.gd")
 const Plan = preload("../world/city_plan.gd")
 const Network = preload("../world/roads/network.gd")
 const Body = preload("../world/traffic_body.gd")
-const Hatch = preload("../world/hatch.gd")
+const Car = preload("../world/car.gd")
 const Tour = preload("../world/tour.gd")
 var failed := false
 var space: PhysicsDirectSpaceState3D
@@ -64,7 +64,7 @@ func network(s: Streets) -> void:
 	var length := 0.0
 	for w in s.ways:
 		length += w.length
-	check(length>70000,"most streets carry traffic","%.1f km of carriageway" % (length/1000))
+	check(length>45000,"most streets carry traffic","%.1f km of carriageway" % (length/1000))
 	# From any street to any other: forwards and backwards from the first one.
 	for backwards in [false,true]:
 		var links := {}
@@ -79,7 +79,7 @@ func network(s: Streets) -> void:
 					seen[id] = true
 					queue.append(id)
 		check(seen.size()==s.ways.size(),"every street leads to every other"+(" and back" if backwards else ""),[seen.size(),s.ways.size()])
-	var car := Hatch.new()
+	var car := Car.new()
 	car.reset()
 	var start := Vector2(car.position.x,car.position.z)
 	car.free()
@@ -142,7 +142,7 @@ func sidewalks(s: Streets) -> void:
 	check(count>20000,"sidewalks around every block",[s.loops.size(),count])
 	check(walls<count/500,"nobody walks through a wall",[walls,count])
 	check(asphalt<count/200,"nor along the asphalt",[asphalt,count])
-	check(s.crossings.size()>600 and s.crossings.any(func(c): return c.light<0),"crossings, with lights and without",s.crossings.size())
+	check(s.crossings.size()>300 and s.crossings.any(func(c): return c.light<0),"crossings, with lights and without",s.crossings.size())
 
 func places(s: Streets) -> void:
 	var kinds := {}

@@ -84,7 +84,9 @@ func stream(body: Node3D) -> Array:
 				var at: Vector3 = npc.position-body.position
 				if npc==body or npc.basis.z.z<0.7:
 					continue
-				if absf(at.x)<1.2 and at.z>8 and at.z<30:
+				# In its own lane or in the one beside it: with few cars about, most are
+				# already there.
+				if absf(at.x)<(1.2 if body==car else 5.0) and at.z>8 and at.z<30:
 					came[npc] = true
 				elif came.has(npc) and at.z<-8:
 					past[npc] = true)

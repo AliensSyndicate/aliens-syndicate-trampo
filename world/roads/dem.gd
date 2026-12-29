@@ -1,6 +1,7 @@
 extends RefCounted
-# Real heights above the sea, in metres, in the frame of atlas.gd: SIDE points by
-# SIDE, STEP metres apart, from (FROM,FROM) and row by row along Z.
+# Real heights above the sea, in metres: SIDE points by SIDE, STEP metres apart, from
+# (FROM,FROM) and row by row along Z. They are in a frame of their own, of the whole
+# hill, before the rows of blocks that the game leaves out: see origin().
 # Open-Meteo Elevation API, Copernicus DEM GLO-90, read on 2026-12-28.
 const SIDE := 31
 const STEP := 70.0
@@ -37,3 +38,37 @@ const HEIGHTS := [
 	771,781,795,797,788,801,818,823,821,830,831,838,820,826,826,827,816,815,830,825,826,827,822,823,825,825,825,821,816,818,818,
 	787,786,800,803,798,807,821,823,823,831,836,834,826,838,830,824,827,821,833,830,821,822,823,819,819,828,821,821,819,818,819,
 	793,795,813,815,819,818,822,823,821,810,814,812,828,824,824,808,820,805,807,823,824,816,817,802,811,816,815,817,816,812,817]
+
+# Z of the city and Z of the hill it comes from. The Centro keeps its distances; the
+# climb to the Paulista is where the city leaves blocks out, and it is spread so that
+# it is about as steep all the way up.
+const ROWS := [[-1000.0,-1259.0],[150.0,-109.0],[182.0,0.0],[218.0,80.0],[253.0,160.0],[290.0,240.0],[327.0,320.0],[364.0,400.0],
+	[406.0,480.0],[460.0,560.0],[520.0,640.0],[575.0,720.0],[622.0,800.0],[662.0,880.0],[690.0,931.0],[1000.0,1241.0]]
+
+# Too narrow for the points above: the valley of the stream under the Avenida Vinte e
+# Três de Maio. Along these places the ground is so many metres lower than the hill.
+const VALLEY := [Vector3(-121,0,165),Vector3(-35,2,211),Vector3(17,5,312),Vector3(80,5,406),Vector3(205,4.5,500),Vector3(305,3,560),Vector3(410,0,610)]
+const VALLEY_WIDTH := 40.0
+
+static func valley(p: Vector2) -> float:
+	var near := INF
+	var deep := 0.0
+	for i in VALLEY.size()-1:
+		var a := Vector2(VALLEY[i].x,VALLEY[i].z)
+		var b := Vector2(VALLEY[i+1].x,VALLEY[i+1].z)
+		var q := Geometry2D.get_closest_point_to_segment(p,a,b)
+		if q.distance_to(p)<near:
+			near = q.distance_to(p)
+			deep = lerpf(VALLEY[i].y,VALLEY[i+1].y,a.distance_to(q)/a.distance_to(b))
+	return deep*exp(-0.5*pow(near/VALLEY_WIDTH,2))
+
+# Where on the hill a point of the city is.
+static func origin(p: Vector2) -> Vector2:
+	var z := p.y
+	for i in ROWS.size()-1:
+		if p.y<=ROWS[i+1][0] or i==ROWS.size()-2:
+			z = remap(p.y,ROWS[i][0],ROWS[i+1][0],ROWS[i][1],ROWS[i+1][1])
+			break
+	var x := p.x+lerpf(331,280,clampf(inverse_lerp(150,690,p.y),0,1))
+	# The low districts in the east are nearer to each other than they are.
+	return Vector2(x if p.x<400 else x+(p.x-400)*(1/1.53-1),z)

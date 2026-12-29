@@ -1,48 +1,57 @@
-extends Control
-# The work on the screen: the offer to take with one tap, what to do now, the
-# arrow along the streets and the money of the match. It only looks at
-# work/shift.gd; the one thing it asks for is to accept an offer.
+extends "sheet.gd"
+# The work on the screen: the offers, each to take with one tap, what to do now, the
+# arrow along the streets and what each job paid. It only looks at work/shift.gd; the
+# one thing it asks for is to accept an offer.
 const Shift = preload("../work/shift.gd")
 const State = Shift.State
-const INK := Color("111529")
-const GOLD := Color("ffcc36")
-const NAMES := {"meia":"Meia Nove","ifome":"iFome"}
+const Market = preload("../work/market.gd")
+const NAMES := {"69":"69","ifome":"iFome","mercado":"Mercado Aberto"}
 const WIDE := 344.0
-const TALL := 214.0
+const TALL := 96.0
+const GAP := 6.0
 const LINE := 104.0
-const TOP := 146.0
+# Metres in a straight line that take about all the time there is to get there.
+const DISTANT := 700.0
 # Seconds that the pay stays on the screen.
 const CHEER := 2.8
-var lang: RefCounted
+# And that somebody else was faster.
+const SORRY := 1.8
 var tour: Node3D
 var work: Shift
 var minimap: Control
-var font := FontVariation.new()
-# Free part of the screen, without cutouts.
+# Free part of the screen, from under the ranking on: the cards hang from its corner.
 var area := Rect2()
 # Direction of the arrow, 0 is straight ahead.
 var turn := 0.0
 var last: Shift.Job
 var cheer := 0.0
-var money := 0.0
 var flash := 0.0
+var sorry := 0.0
+var regret := ""
+# Each offer keeps its place while it is there, so that no finger lands on another one.
+var slots: Array[Shift.Job] = []
 
 func setup(language: RefCounted,scene: Node3D,map: Control) -> void:
-	lang = language
+	prepare(language)
 	tour = scene
 	work = scene.work
 	minimap = map
-	mouse_filter = MOUSE_FILTER_IGNORE
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	font.base_font = ThemeDB.fallback_font
-	font.variation_embolden = 0.75
 	work.paid.connect(func(job):
 		last = job
 		cheer = CHEER)
+	slots.resize(Market.MOST)
 	work.offered.connect(func(_job): flash = 1)
+	work.taken.connect(func(job):
+		if work.asked==job.id:
+			lament("offer_taken",SORRY))
+	work.failed.connect(func(_job,fetched): lament("job_expired" if fetched else "job_missed",CHEER))
 	tour.restarted.connect(func():
 		cheer = 0
-		money = 0)
+		sorry = 0)
+
+func lament(key: String,seconds: float) -> void:
+	regret = lang.msg(key)
+	sorry = seconds
 
 func place(free: Rect2) -> void:
 	area = free
@@ -52,7 +61,9 @@ func place(free: Rect2) -> void:
 func busy() -> Array:
 	var taken := []
 	if offering():
-		taken.append([card().grow(10),true])
+		for i in slots.size():
+			if slots[i]:
+				taken.append([card(i).grow(GAP/2),true])
 	elif work.job and work.job.active():
 		taken.append([Rect2(card().position,Vector2(WIDE,LINE)).grow(10),true])
 	if guiding():
@@ -60,15 +71,31 @@ func busy() -> Array:
 	return taken
 
 func offering() -> bool:
-	return work.job!=null and work.job.state==State.OFFERED and tour.manual and not tour.paused
+	return not work.offers.is_empty() and tour.manual and not tour.paused and not tour.menu
 
-func card() -> Rect2:
-	return Rect2(area.end.x-WIDE,TOP,WIDE,TALL)
+func card(i := 0) -> Rect2:
+	return Rect2(area.end.x-WIDE,area.position.y+(TALL+GAP)*i,WIDE,TALL)
 
-# True when the finger was for the offer. Buttons only follow the first finger,
+# True when the finger was for an offer. Buttons only follow the first finger,
 # and that one is usually steering.
 func tap(at: Vector2) -> bool:
-	return offering() and card().grow(10).has_point(at) and work.accept()
+	if not offering():
+		return false
+	arrange()
+	for i in slots.size():
+		if slots[i] and card(i).grow(GAP/2).has_point(at):
+			work.accept(slots[i].id)
+			return true
+	return false
+
+func arrange() -> void:
+	for i in slots.size():
+		if not slots[i] in work.offers:
+			slots[i] = null
+	for job in work.offers:
+		var free := slots.find(null)
+		if free>=0 and not job in slots:
+			slots[free] = job
 
 func _process(dt: float) -> void:
 	visible = tour.manual
@@ -76,7 +103,8 @@ func _process(dt: float) -> void:
 		return
 	cheer = maxf(0,cheer-dt)
 	flash = maxf(0,flash-dt*2.5)
-	money = move_toward(money,work.earned,dt*maxf(12,absf(work.earned-money)*4))
+	sorry = maxf(0,sorry-dt)
+	arrange()
 	if guiding():
 		var to: Vector2 = work.heading()-minimap.here
 		if to.length()>0.5:
@@ -88,34 +116,13 @@ func guiding() -> bool:
 
 # --- drawing ----------------------------------------------------------------
 
-func text(at: Vector2,words: String,pixels: int,color := Color.WHITE,wide := -1.0,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	if wide>0:
-		words = fit(words,pixels,wide)
-	draw_string(font,(at+Vector2(0,font.get_ascent(pixels))).round(),words,align,wide,pixels,color)
-
-func fit(words: String,pixels: int,wide: float) -> String:
-	if width(words,pixels)<=wide:
-		return words
-	while words.length()>1 and width(words+"…",pixels)>wide:
-		words = words.left(-1)
-	return words.strip_edges()+"…"
-
-func width(words: String,pixels: int) -> float:
-	return font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x
-
-func plate(box: Rect2,color: Color) -> void:
-	var lean := box.size.y*0.06
-	draw_colored_polygon(PackedVector2Array([box.position+Vector2(lean,0),Vector2(box.end.x+lean,box.position.y),box.end-Vector2(lean,0),Vector2(box.position.x-lean,box.end.y)]),color)
-
 func _draw() -> void:
 	if not work:
 		return
-	var total := width(lang.msg("money") % roundi(money),30)
-	var purse := Rect2(area.end.x-total-32,96,total+32,42)
-	plate(purse,Color(INK,0.88))
-	text(purse.position+Vector2(16,0),lang.msg("money") % roundi(money),30,GOLD)
 	if offering():
-		draw_offer()
+		for i in slots.size():
+			if slots[i]:
+				draw_offer(slots[i],card(i))
 	elif work.job and work.job.active():
 		draw_task()
 	if tour.aerial:
@@ -124,6 +131,8 @@ func _draw() -> void:
 		draw_arrow()
 	if cheer>0:
 		draw_cheer()
+	if sorry>0:
+		draw_sorry()
 
 func icons(at: Vector2,job: Shift.Job,color: Color) -> float:
 	var x := at.x
@@ -131,30 +140,50 @@ func icons(at: Vector2,job: Shift.Job,color: Color) -> float:
 		draw_circle(Vector2(x+9,at.y+6),5.5,color,true,-1,true)
 		draw_colored_polygon(PackedVector2Array([Vector2(x,at.y+25),Vector2(x+3,at.y+14),Vector2(x+15,at.y+14),Vector2(x+18,at.y+25)]),color)
 		x += 24
+	if job.boxes>4:
+		draw_box(Vector2(x,at.y),color)
+		text(Vector2(x+26,at.y-1),"×%d" % job.boxes,23,color)
+		return x+34+width("×%d" % job.boxes,23)
 	for i in job.boxes:
-		draw_rect(Rect2(x,at.y+7,20,18),color)
-		draw_rect(Rect2(x+5,at.y+1,10,6),color,false,2.5)
+		draw_box(Vector2(x,at.y),color)
 		x += 27
 	return x
 
-func draw_offer() -> void:
-	var job := work.job
+func draw_box(at: Vector2,color: Color) -> void:
+	draw_rect(Rect2(at.x,at.y+7,20,18),color)
+	draw_rect(Rect2(at.x+5,at.y+1,10,6),color,false,2.5)
+
+func draw_offer(job: Shift.Job,box: Rect2) -> void:
 	var tint: Color = Shift.TINT[job.app]
-	var box := card()
-	plate(box.grow(3+flash*7),tint)
+	var chosen: bool = work.asked==job.id
+	plate(box.grow(3+(flash*5 if job==work.offers.back() else 0.0)),GOLD if chosen else tint)
 	plate(box,INK)
-	var at := box.position+Vector2(20,10)
-	text(at,NAMES[job.app],26,tint)
-	text(at+Vector2(0,-5),lang.msg("money") % job.pay,38,GOLD,WIDE-40,HORIZONTAL_ALIGNMENT_RIGHT)
-	var x := icons(at+Vector2(0,40),job,Color.WHITE)
-	text(Vector2(x+6,at.y+39),lang.msg("metres") % (roundi(job.length/10)*10),21,Color("b9c0d6"))
-	text(at+Vector2(0,69),lang.msg("offer_from") % job.from.title,20,Color.WHITE,WIDE-40)
-	text(at+Vector2(0,94),lang.msg("offer_to") % job.to.title,20,Color.WHITE,WIDE-40)
+	var at := box.position+Vector2(18,2)
+	var x := icons(at,job,tint)
+	var pay: String = lang.msg("money") % job.pay
+	text(Vector2(x+4,at.y),NAMES[job.app],19,tint,at.x+WIDE-46-width(pay,30)-x)
+	text(at+Vector2(0,-4),pay,30,GOLD,WIDE-34,HORIZONTAL_ALIGNMENT_RIGHT)
+	var far: String = lang.msg("metres") % (roundi(job.length/10)*10)
+	# How far it is to get there, in a minute: red when that is hardly possible.
+	var away: float = Vector2(tour.car.position.x,tour.car.position.z).distance_to(job.from.place)
+	var there: String = lang.msg("offer_away") % (roundi(away/10)*10)
+	text(at+Vector2(0,25),lang.msg("offer_from") % job.from.title,18,Color.WHITE,WIDE-44-width(there,18))
+	text(at+Vector2(0,25),there,18,RED if away>DISTANT else PALE,WIDE-34,HORIZONTAL_ALIGNMENT_RIGHT)
+	text(at+Vector2(0,43),lang.msg("offer_to") % job.to.title,18,Color.WHITE,WIDE-44-width(far,18))
+	text(at+Vector2(0,43),far,18,PALE,WIDE-34,HORIZONTAL_ALIGNMENT_RIGHT)
 	# The time to decide runs out behind the words.
-	var bar := Rect2(box.position+Vector2(12,TALL-62),Vector2(WIDE-24,50))
+	var bar := Rect2(box.position+Vector2(10,TALL-26),Vector2(WIDE-20,22))
 	draw_rect(bar,Color(GOLD,0.35))
-	draw_rect(Rect2(bar.position,Vector2(bar.size.x*clampf(work.patience/Shift.PATIENCE,0,1),bar.size.y)),GOLD)
-	text(bar.position+Vector2(0,8),lang.msg("offer_accept"),25,INK,bar.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(Rect2(bar.position,Vector2(bar.size.x*clampf(job.patience/Market.PATIENCE,0,1),bar.size.y)),GOLD)
+	text(bar.position+Vector2(0,-2),"…" if chosen else lang.msg("offer_accept"),18,INK,bar.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+
+func draw_sorry() -> void:
+	var fade := clampf(sorry*4,0,1)
+	var words := regret
+	var wide := width(words,24)
+	var box := Rect2(Vector2(size.x/2-wide/2-16,262),Vector2(wide+32,38))
+	plate(box,Color(INK,0.88*fade))
+	text(box.position+Vector2(16,2),words,24,Color(1,1,1,fade))
 
 func draw_task() -> void:
 	var job := work.job
@@ -164,20 +193,34 @@ func draw_task() -> void:
 	draw_rect(Rect2(box.position+Vector2(4,0),Vector2(6,LINE)),tint)
 	var at := box.position+Vector2(22,8)
 	var x := icons(at,job,tint)
-	text(Vector2(x+6,at.y-2),NAMES[job.app],23,tint)
-	text(at+Vector2(0,-3),lang.msg("money") % job.pay,25,GOLD,WIDE-42,HORIZONTAL_ALIGNMENT_RIGHT)
+	var pay: String = lang.msg("money") % job.pay
+	text(Vector2(x+6,at.y-1),NAMES[job.app],19,tint,at.x+WIDE-54-width(pay,25)-x)
+	text(at+Vector2(0,-3),pay,25,GOLD,WIDE-42,HORIZONTAL_ALIGNMENT_RIGHT)
 	var words: String
 	match job.state:
 		State.COLLECT: words = lang.msg("job_fetch_"+job.app)
 		State.DELIVER: words = lang.msg("job_take")
 		_: words = lang.msg("job_wait")
-	text(at+Vector2(0,30),words,17,Color("b9c0d6"),WIDE-42)
+	var clock := time_of(job)
+	var late := job.left<0
+	text(at+Vector2(0,30),words,17,PALE,WIDE-54-width(clock,20))
+	text(at+Vector2(0,27),clock,20,RED if job.left<10 else Color.WHITE,WIDE-42,HORIZONTAL_ALIGNMENT_RIGHT)
 	text(at+Vector2(0,50),job.target().title,22,Color.WHITE,WIDE-42)
-	if job.state==State.DELIVER:
-		# What being quick is still worth.
-		var bar := Rect2(box.position+Vector2(12,LINE-8),Vector2(WIDE-24,5))
-		draw_rect(bar,Color(1,1,1,0.2))
-		draw_rect(Rect2(bar.position,Vector2(bar.size.x*job.left/job.limit,5)),GOLD if job.left>10 else Color("ff5b45"))
+	# What is left of the time and, once it is late, until nobody waits any more.
+	var bar := Rect2(box.position+Vector2(12,LINE-8),Vector2(WIDE-24,5))
+	var whole: float = job.limit if job.aboard() else Shift.Job.FETCH
+	var part := clampf(1+job.left/(whole*Shift.Job.LATE) if late else job.left/whole,0,1)
+	draw_rect(bar,Color(1,1,1,0.2))
+	draw_rect(Rect2(bar.position,Vector2(bar.size.x*part,5)),RED if job.left<10 else GOLD)
+	if job.aboard() and not late:
+		# Up to here there is a tip.
+		draw_rect(Rect2(bar.position+Vector2(bar.size.x*(1-Shift.Job.EARLY)-1,-3),Vector2(3,11)),Color.WHITE)
+
+func time_of(job: Shift.Job) -> String:
+	if job.left>=0:
+		var seconds := ceili(job.left)
+		return "%d:%02d" % [seconds/60,seconds%60]
+	return lang.msg("job_late") % absi(job.extra()) if job.aboard() else "0:00"
 
 func draw_arrow() -> void:
 	var tint: Color = Shift.TINT[work.job.app]
@@ -206,7 +249,7 @@ func draw_place() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var stop := work.job.target()
 	var at := cam.unproject_position(Vector3(stop.place.x,stop.high,stop.place.y))
-	at = at.clamp(area.position+Vector2(24,110),area.end-Vector2(24,24))
+	at = at.clamp(Vector2(area.position.x+24,110),area.end-Vector2(24,24))
 	draw_circle(at,15,INK,true,-1,true)
 	draw_circle(at,11,Shift.TINT[work.job.app],true,-1,true)
 
@@ -219,8 +262,8 @@ func draw_cheer() -> void:
 	plate(box.grow(4),Color(GOLD,fade))
 	plate(box,Color(INK,fade))
 	text(box.position+Vector2(28,-3),words,58,Color(GOLD,fade))
-	if last.bonus>0:
-		words = lang.msg("job_quick") % last.bonus
+	if last.bonus!=0:
+		words = lang.msg("job_quick" if last.bonus>0 else "job_was_late") % absi(last.bonus)
 		wide = width(words,24)
 		box = Rect2(middle+Vector2(-wide/2-14,86),Vector2(wide+28,34))
 		plate(box,Color(INK,0.88*fade))

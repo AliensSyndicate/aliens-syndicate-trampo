@@ -4,6 +4,7 @@
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
+crowd=""
 suite() {
 	name=$1; shift
 	perl -e 'alarm 75; exec @ARGV' tools/godot --headless "$@" >"$out/$name" 2>&1
@@ -12,27 +13,39 @@ suite() {
 	grep -q -E 'SCRIPT ERROR|^FAIL' "$out/$name" && code=1
 	echo $code >"$out/$name.code"
 }
-for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge level level_steps streets minimap view_play drive alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck work work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
+for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge roads_jumps level level_steps blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners streets minimap view_play view_steady drive vehicles impacts clash garage controls hud hud_public alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck crowd_slow work work_rides work_meals work_shift market match net net_again audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
 	case $name in
 		start|map|streets|minimap) suite $name -s tests/$name.gd & ;;
+		# Eleven processes each: they wait for the others to end, and for one another.
+		net|net_again) crowd="$crowd $name" ;;
 		# The other parts of view.gd need a screen.
 		view_play) suite $name --fixed-fps 60 -s tests/view.gd -- profiles alive fair ruins debris & ;;
+		view_steady) suite $name --fixed-fps 60 -s tests/view.gd -- opening lean pace & ;;
 		roads) suite $name -s tests/roads.gd -- graph rays blocks edge broken & ;;
 		roads_drive1) suite $name --fixed-fps 60 -s tests/roads.gd -- streets_1 & ;;
 		roads_drive2) suite $name --fixed-fps 60 -s tests/roads.gd -- streets_2 & ;;
 		roads_turns) suite $name --fixed-fps 60 -s tests/roads.gd -- turns & ;;
 		roads_edge) suite $name --fixed-fps 60 -s tests/roads.gd -- escape & ;;
+		roads_jumps) suite $name --fixed-fps 60 -s tests/roads.gd -- jumps dives & ;;
 		level) suite $name -s tests/level.gd -- exits objects footing drawing masses & ;;
 		level_steps) suite $name -s tests/level.gd -- steps & ;;
+		blocks) suite $name -s tests/blocks.gd -- planned openings seen roofs & ;;
+		blocks_scrape1) suite $name --fixed-fps 60 -s tests/blocks.gd -- scrape_1 & ;;
+		blocks_scrape2) suite $name --fixed-fps 60 -s tests/blocks.gd -- scrape_2 & ;;
+		blocks_scrape3) suite $name --fixed-fps 60 -s tests/blocks.gd -- scrape_3 & ;;
+		blocks_corners) suite $name --fixed-fps 60 -s tests/blocks.gd -- corners & ;;
 		crowd) suite $name --fixed-fps 60 -s tests/crowd.gd -- population routine & ;;
 		crowd_cross) suite $name --fixed-fps 60 -s tests/crowd.gd -- crossings jump chain & ;;
 		crowd_push) suite $name --fixed-fps 60 -s tests/crowd.gd -- sidewalks reverse cornered & ;;
 		crowd_wreck) suite $name --fixed-fps 60 -s tests/crowd.gd -- weaving debris chase & ;;
+		# As on a slow phone, which takes two steps of the match for each picture.
+		crowd_slow) STEPS=2 suite $name --fixed-fps 60 -s tests/crowd.gd -- crossings sidewalks weaving & ;;
 		work) suite $name --fixed-fps 60 -s tests/work.gd -- offers rules screen & ;;
 		work_rides) suite $name --fixed-fps 60 -s tests/work.gd -- boarding rides & ;;
-		work_meals) suite $name --fixed-fps 60 -s tests/work.gd -- meals & ;;
+		work_meals) suite $name --fixed-fps 60 -s tests/work.gd -- meals parcels & ;;
 		work_shift) suite $name --fixed-fps 60 -s tests/work.gd -- shift & ;;
 		# Sounds end by the clock, so these run in real time.
+		hud_public) suite $name -s tests/hud.gd -- --production & ;;
 		audio_mix) suite $name -s tests/audio.gd -- bank ground mixer pause & ;;
 		audio_drive) suite $name -s tests/audio.gd -- drive & ;;
 		audio_tires) suite $name -s tests/audio.gd -- tires & ;;
@@ -51,6 +64,12 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 	esac
 done
 wait
+for name in $crowd; do
+	case $name in
+		net) suite net -s tests/net.gd ;;
+		net_again) suite net_again -s tests/net.gd -- again ;;
+	esac
+done
 failed=0
 for code in "$out"/*.code; do
 	name=$(basename "$code" .code)

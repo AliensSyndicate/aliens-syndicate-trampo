@@ -8,6 +8,7 @@ const Network = preload("../world/roads/network.gd")
 const Planner = preload("../world/roads/planner.gd")
 const Relief = preload("../world/roads/relief.gd")
 const Sector = preload("../world/roads/sector.gd")
+const Atlas = preload("../world/roads/atlas.gd")
 const Plan = preload("../world/city_plan.gd")
 const Streets = preload("../world/streets.gd")
 const Soil = preload("../world/soil.gd")
@@ -19,6 +20,8 @@ const STEP := 0.02
 const CLOSE := 0.02
 # The most that the slope may change from one half metre to the next: 12%.
 const CREASE := 0.06
+# As much as the end of a steep slope may bend: 23% in half a metre.
+const BREAK := 0.13
 # People go by a grid of 2 m, which smooths the kerb and the feet of ramps.
 const HAND := 0.10
 const FLOATS := 0.06
@@ -183,6 +186,13 @@ func level(e: Dictionary,d: float) -> float:
 
 # --- steps ------------------------------------------------------------------
 
+# The six slopes that end in a break, where cars leave the ground: see BROWS in
+# world/roads/atlas.gd. Any other bend is a fault.
+func breaks_off(at: Vector3) -> bool:
+	return net.brows.any(func(b):
+		var off := Vector2(at.x,at.z)-b.place as Vector2
+		return absf(off.dot(b.way)-Atlas.BROW)<1.5 and absf(off.cross(b.way))<b.half+1)
+
 # A step is a bend: three points half a metre apart that are not on a line. A change
 # of slope bends too, but close up it hardly shows, and a step stays as it was.
 # A sidewalk that turns a corner on a hill always changes its slope.
@@ -203,7 +213,7 @@ func bends(line: Array,name: String,bad: Array,creases := true) -> void:
 				most = maxf(most,absf(below(p-way*CLOSE,y,1.5)+below(p+way*CLOSE,y,1.5)-2*below(p,y,1.5)))
 			if most>STEP:
 				bad.append([most,name+": degrau",b])
-			elif creases and bend>CREASE:
+			elif creases and bend>CREASE and not (bend<BREAK and breaks_off(b)):
 				bad.append([bend,name+": vinco",b])
 
 func steps() -> void:
@@ -430,7 +440,7 @@ func footing() -> void:
 				var p := w.at(k)+Vector2(-u.y,u.x)*lane
 				looked[1] += 1
 				var off := Soil.height(p)-earth(p)
-				if is_nan(off) or absf(off)>FLOATS:
+				if is_nan(off) or absf(off)>FLOATS and not (absf(off)<BREAK and breaks_off(Vector3(p.x,0,p.y))):
 					wheels.append([9.0 if is_nan(off) else absf(off),"%s %+.2f m" % [w.title,off],Vector3(p.x,Soil.height(p),p.y)])
 		if w.id%30==0:
 			await physics_frame
@@ -521,5 +531,8 @@ func held(p: Vector3,normal: Vector3) -> bool:
 		if not cast(Vector3(q.x,maxf(Relief.height(q.x,q.z)+0.3,q.y),q.z),q+Vector3.DOWN*FLOATS).is_empty():
 			return true
 		if not cast(q+Vector3.UP*0.6,q+Vector3.DOWN*FLOATS).is_empty() or not cast(q+Vector3.DOWN*FLOATS,q+Vector3.UP*0.6).is_empty():
+			return true
+		# A band painted on a wall that goes on below it.
+		if not cast(q+Vector3.DOWN*0.05,p-normal*way+Vector3.DOWN*0.05).is_empty():
 			return true
 	return false

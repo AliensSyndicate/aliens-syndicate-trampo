@@ -1,27 +1,41 @@
 extends Control
 # Round map of the streets around the car, in the top left corner. Only streets,
 # from the same table the city is built with, so it always is the map of the
-# game. It turns with the view and the arrow stays where it is. The place to go
-# to is the only thing marked on it, on the rim while it is farther away.
+# game. It turns with the view and the arrow stays where it is. It also shows where
+# north is, the other players and where there is something to fetch or to deliver, on
+# the rim while that is farther away. Never the traffic or who walks.
 const SIDE := 196.0
 # Metres from the centre to the rim, and how far below the centre the car stands
 # (as a fraction of the radius) to show more of what comes.
 const REACH := 150.0
 const LOW := 0.22
 # Side of the square with every street, one pixel per metre.
-const SPAN := 2048
+const SPAN := 1536
 # On so small a map narrow streets need a little help to be seen.
 const NARROWEST := 9.0
 const BOLD := 1.3
 const ROAD := Color(0.9,0.9,0.88,0.78)
 const BACK := Color(0.2,0.22,0.26,0.34)
+const INK := Color("20252e")
+const Sheet = preload("sheet.gd")
+const State = preload("../work/job.gd").State
+const Market = preload("../work/market.gd")
+# How far from the middle something still is inside, and where the N goes.
+const INSIDE := 0.43
+const NORTH := 0.46
 var tour: Node3D
 # One street each: from, to and width, in metres.
 var strips: Array = []
 var here := Vector2.ZERO
 var ahead := Vector2(0,-1)
 var arrow := Control.new()
+# Where to fetch, a circle, and where to deliver, a diamond.
 var goal := Control.new()
+var drop := Control.new()
+var north := Control.new()
+# What waits at the offers, and the others by seat.
+var waiting: Array[Control] = []
+var others := {}
 var paint := ShaderMaterial.new()
 
 func setup(scene: Node3D) -> void:
@@ -47,21 +61,43 @@ func setup(scene: Node3D) -> void:
 	for part: Array in [["streets",sheet.get_texture()],["span",float(SPAN)],["reach",REACH],["low",LOW],["road",ROAD],["back",BACK]]:
 		paint.set_shader_parameter(part[0],part[1])
 	material = paint
-	add_child(goal)
-	goal.mouse_filter = MOUSE_FILTER_IGNORE
-	goal.visible = false
-	goal.draw.connect(func():
-		goal.draw_circle(Vector2.ZERO,10.5,Color("20252e"),true,-1,true)
+	mark(north,func():
+		var font: Font = ThemeDB.fallback_font
+		north.draw_circle(Vector2.ZERO,11,INK,true,-1,true)
+		north.draw_string(font,Vector2(-10,6),"N",HORIZONTAL_ALIGNMENT_CENTER,20,17,Color.WHITE))
+	north.visible = true
+	for seat in Sheet.CREW.size() if tour.net else 0:
+		others[seat] = Control.new()
+		mark(others[seat],pointer.bind(others[seat],Sheet.CREW[seat]))
+	for i in Market.MOST:
+		var ring := Control.new()
+		waiting.append(ring)
+		mark(ring,func():
+			ring.draw_circle(Vector2.ZERO,7,INK,true,-1,true)
+			ring.draw_circle(Vector2.ZERO,4,Color.WHITE,false,2.5,true))
+	mark(drop,func():
+		for r: float in [12.5,8.5]:
+			drop.draw_colored_polygon(PackedVector2Array([Vector2(0,-r),Vector2(r,0),Vector2(0,r),Vector2(-r,0)]),INK if r>10 else Color.WHITE))
+	mark(goal,func():
+		goal.draw_circle(Vector2.ZERO,10.5,INK,true,-1,true)
 		goal.draw_circle(Vector2.ZERO,7.5,Color.WHITE,true,-1,true))
-	add_child(arrow)
-	arrow.mouse_filter = MOUSE_FILTER_IGNORE
+	mark(arrow,pointer.bind(arrow,Color.WHITE))
+	arrow.visible = true
 	arrow.position = spot(here)
-	arrow.draw.connect(func():
-		var shape := PackedVector2Array([Vector2(0,-15),Vector2(11,12),Vector2(0,6),Vector2(-11,12)])
-		arrow.draw_colored_polygon(shape,Color.WHITE)
-		shape.append(shape[0])
-		arrow.draw_polyline(shape,Color("20252e"),3,true))
 	follow()
+
+# Drawn once: from then on it only moves.
+func mark(sign_of: Control,look: Callable) -> void:
+	add_child(sign_of)
+	sign_of.mouse_filter = MOUSE_FILTER_IGNORE
+	sign_of.visible = false
+	sign_of.draw.connect(look)
+
+func pointer(on: Control,tint: Color) -> void:
+	var shape := PackedVector2Array([Vector2(0,-15),Vector2(11,12),Vector2(0,6),Vector2(-11,12)])
+	on.draw_colored_polygon(shape,tint)
+	shape.append(shape[0])
+	on.draw_polyline(shape,INK,3,true)
 
 func sketch(pen: Node2D) -> void:
 	pen.draw_rect(Rect2(-SPAN/2.0,-SPAN/2.0,SPAN,SPAN),Color.BLACK)
@@ -90,12 +126,55 @@ func follow() -> void:
 	paint.set_shader_parameter("ahead",ahead)
 	var nose: Vector3 = -tour.car.global_basis.z
 	arrow.rotation = ahead.angle_to(Vector2(nose.x,nose.z))
+	north.position = Vector2(SIDE,SIDE)/2+Vector2(-ahead.y,ahead.x).dot(Vector2(0,-1))*Vector2(SIDE*NORTH,0)-ahead.dot(Vector2(0,-1))*Vector2(0,SIDE*NORTH)
 	var job: RefCounted = tour.work.job
-	goal.visible = job!=null and job.active()
+	var busy: bool = job!=null and job.active()
+	goal.visible = busy and not job.aboard()
 	if goal.visible:
-		var middle := Vector2(SIDE,SIDE)/2
-		goal.position = middle+(spot(job.target().place)-middle).limit_length(SIDE*0.43)
+		put(goal,job.from.place)
 		goal.modulate = tour.work.TINT[job.app]
+	drop.visible = busy
+	if busy:
+		put(drop,job.to.place)
+		# Smaller until there is something to deliver.
+		drop.scale = Vector2.ONE*(0.65 if goal.visible else 1.0)
+		drop.modulate = tour.work.TINT[job.app]
+	var offers: Array = tour.work.offers
+	for i in waiting.size():
+		waiting[i].visible = not busy and i<offers.size()
+		if waiting[i].visible:
+			put(waiting[i],offers[i].from.place)
+			waiting[i].modulate = tour.work.TINT[offers[i].app]
+	if tour.net:
+		meet()
+
+# The other players: where they are and where they point, or on the rim, smaller, which
+# way they are.
+func meet() -> void:
+	var rivals: Dictionary = tour.net.rivals
+	for seat: int in others:
+		var sign_of: Control = others[seat]
+		var rival: RefCounted = rivals.get(seat)
+		sign_of.visible = rival!=null and rival.car.visible
+		if not sign_of.visible:
+			continue
+		var at := Vector2(rival.car.position.x,rival.car.position.z)
+		if put(sign_of,at):
+			var nose: Vector3 = -rival.car.global_basis.z
+			sign_of.rotation = ahead.angle_to(Vector2(nose.x,nose.z))
+			sign_of.scale = Vector2.ONE*0.72
+			sign_of.modulate.a = 1
+		else:
+			sign_of.rotation = Vector2(0,-1).angle_to(sign_of.position-Vector2(SIDE,SIDE)/2)
+			sign_of.scale = Vector2.ONE*0.5
+			sign_of.modulate.a = 0.75
+
+# True when the place is inside. Otherwise the mark waits on the rim.
+func put(sign_of: Control,place: Vector2) -> bool:
+	var middle := Vector2(SIDE,SIDE)/2
+	var way := spot(place)-middle
+	sign_of.position = middle+way.limit_length(SIDE*INSIDE)
+	return way.length()<=SIDE*INSIDE
 
 # Where a place of the city shows up, in pixels of this control. The shader does
 # the same the other way round.

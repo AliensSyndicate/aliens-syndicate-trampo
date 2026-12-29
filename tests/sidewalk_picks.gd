@@ -27,9 +27,9 @@ func run() -> void:
 		await process_frame
 
 	# Position camera close along Paulista sidewalk for unmistakable clarity!
-	var q := PhysicsRayQueryParameters3D.create(Vector3(-120, 120, 922), Vector3(-120, -40, 922), 1)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(-400, 120, 681), Vector3(-400, -40, 681), 1)
 	var hit: Dictionary = current_scene.get_world_3d().direct_space_state.intersect_ray(q)
-	var base: Vector3 = hit.position if not hit.is_empty() else Vector3(-120, 46, 922)
+	var base: Vector3 = hit.position if not hit.is_empty() else Vector3(-400, 46, 681)
 	cam.position = base + Vector3(11.5, 4.4, -2.5)
 	cam.look_at(base + Vector3(28.0, 0.2, 11.5))
 

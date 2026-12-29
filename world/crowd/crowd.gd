@@ -21,14 +21,14 @@ const SHIELDS := 32
 const CELL := 8.0
 # How many there are around the player: people who walk, dogs on their own, and scenes
 # of each kind. Scenes need a place of the map that suits them, so some always wait.
-const WALKERS := 270
-const STRAYS := 24
-const CARTS := 8
-const STALLS := 14
-const TALKS := 44
-const SWEEPERS := 8
-const CATS := 12
-const FLOCKS := 12
+const WALKERS := 135
+const STRAYS := 12
+const CARTS := 4
+const STALLS := 7
+const TALKS := 22
+const SWEEPERS := 4
+const CATS := 6
+const FLOCKS := 6
 const BIRDS := 11
 const NOTHING := []
 # People are drawn up to Cast.RANGE metres away. Beyond that nobody sees them
@@ -45,8 +45,8 @@ const ABOARD := [Mode.IN,Mode.OUT]
 const BOARDING := 0.3
 # Those who take rides or hand over orders, see work/shift.gd.
 const FARES := ["director","clerk","cook","uncle","tourist","student","cook","musician","grandma","skater","uncle","runner","grandpa","wheels"]
-# Half width and half length of the player's car, mirrors included.
-const CAR := Vector2(1.13,2.13)
+# Room that the car of the player takes besides its own size, mirrors included.
+const MARGIN := Vector2(0.205,0.08)
 signal shouted(agent: Agent,group: String)
 
 # Anything that moves and could reach a living being.
@@ -93,6 +93,7 @@ class Scene:
 	var spot: Streets.Spot
 
 var walks := Walks.new()
+var others: Array = []
 var cast := Cast.new()
 var agents: Array[Agent] = []
 var flocks: Array = []
@@ -113,10 +114,20 @@ var town: Node
 var random := RandomNumberGenerator.new()
 var types: Array
 var names := {}
+# Steps of the match, and how many of them went by since the last look. People only have
+# to be right in each picture, and a slow phone takes several steps for each one.
 var tick := 0
+var stride := 1
+# How many looks there have been: for whatever takes turns.
+var look := 0
+# Vehicles in the distance that have moved since the last look.
+var passed: Array = []
 var fresh := true
 var turning := 0.0
 var last_yaw := 0.0
+# Half width and half length of the car of the player, and its height.
+var girth := Vector2(1.13,2.13)
+var height := 1.6
 # Index 0 is always the player.
 var movers: Array[Mover] = []
 # How many come before those of ordinary traffic: the driver and what is loose.
@@ -365,9 +376,9 @@ func deal(a: Agent) -> bool:
 # People too far away start again somewhere closer, a couple at a time.
 func renew() -> void:
 	# In a slow car nobody is left behind: there is no hurry to deal the others.
-	var tried := movers[0].speed<4 and tick%6>0
+	var tried := movers[0].speed<4 and look%6>0
 	for k in 3:
-		var a := roamers[(tick*3+k)%roamers.size()]
+		var a := roamers[(look*3+k)%roamers.size()]
 		if a.place.distance_squared_to(focus)<GONE*GONE:
 			continue
 		if a.mode!=Mode.AWAY and unnoticed(a.place) and (not pets.has(a) or unnoticed(pets[a].place)):
@@ -379,7 +390,7 @@ func renew() -> void:
 			for attempt in 4:
 				if deal(a):
 					break
-	if tick%20==0:
+	if look%20==0:
 		arrange()
 
 # The scenes go to the closest places that suit them.
@@ -494,9 +505,18 @@ func _process(_dt: float) -> void:
 
 # --- every physics tick ----------------------------------------------------
 
-func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node) -> void:
+func measure(car: CharacterBody3D) -> void:
+	girth = Vector2(car.size.x,car.size.z)/2+MARGIN
+	height = car.size.y+0.05
+
+# The time of so many steps, in which the car came from `before`.
+func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node,steps := 1) -> void:
 	var began := Time.get_ticks_usec()
-	tick += 1
+	tick += steps
+	stride = steps
+	look += 1
+	var unit := dt/steps
+	measure(car)
 	turning = lerpf(turning,wrapf(car.rotation.y-last_yaw,-PI,PI)/dt,0.5)
 	last_yaw = car.rotation.y
 	flow = traffic.flow
@@ -507,17 +527,18 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node) -> v
 	listen(car)
 	var driver := movers[0]
 	var far := driver.speed*2.3+driver.long+4
-	for i in range(tick%8,agents.size(),8):
-		var a := agents[i]
-		var d := a.place-driver.at
-		var ahead := d.dot(driver.dir)
-		# Everyone around the car, unless it is leaving them behind, and whoever it may
-		# reach before the next look.
-		if d.length_squared()<200 and (ahead>-6 or driver.speed<4) or ahead>0 and ahead<far+6 and absf(d.dot(driver.side))<11:
-			rouse(a)
+	for k in mini(stride,8):
+		for i in range((tick-k)%8,agents.size(),8):
+			var a := agents[i]
+			var d := a.place-driver.at
+			var ahead := d.dot(driver.dir)
+			# Everyone around the car, unless it is leaving them behind, and whoever it may
+			# reach before the next look.
+			if d.length_squared()<200 and (ahead>-6 or driver.speed<4) or ahead>0 and ahead<far+6 and absf(d.dot(driver.side))<11:
+				rouse(a)
 	Agent.now += dt
 	# After a restart or a return to the road the car may appear beside anyone.
-	if fresh or before.origin.distance_squared_to(car.position)>4:
+	if fresh or before.origin.distance_squared_to(car.position)>4*stride*stride:
 		fresh = false
 		for a in agents:
 			rouse(a)
@@ -540,7 +561,7 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node) -> v
 		var d := a.place-driver.at
 		var ahead := d.dot(driver.dir)
 		# Most are not in anyone's way: leave them out with one comparison.
-		if ahead>-6 and ahead<far and ((tick+i)%2==0 or ahead<7) and absf(d.dot(driver.side))<9:
+		if ahead>-6 and ahead<far and ((look+i)%2==0 or ahead<7) and absf(d.dot(driver.side))<9:
 			beware(a)
 		if a.mode==Mode.STAND and a.kind!=Kind.DOG and a.yaw==a.home_yaw:
 			a.done = tick
@@ -551,8 +572,10 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node) -> v
 			var pause := 3 if away<500 else (5 if away<2500 else 8)
 			if tick-a.done<pause:
 				continue
-			a.leap_ahead(dt*pause)
-			advance(a,dt*pause,traffic)
+			# With several steps in each look it does not come out even.
+			pause = maxi(pause,mini(tick-a.done,pause+stride-1))
+			a.leap_ahead(unit*pause)
+			advance(a,unit*pause,traffic)
 		else:
 			advance(a,dt,traffic)
 		if a.place!=a.last and not rubble.is_empty():
@@ -561,7 +584,15 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node) -> v
 			file(a)
 		a.done = tick
 	# Everybody else takes turns: one long step each, drawn as a glide.
-	var part := tick%SLICE
+	for k in range(mini(stride,SLICE)-1,-1,-1):
+		stroll_on(tick-k,unit,traffic)
+	protect(car,before)
+	cover()
+	passed.clear()
+	cost += Time.get_ticks_usec()-began
+
+func stroll_on(now: int,unit: float,traffic: Node) -> void:
+	var part := now%SLICE
 	for i in range(part,agents.size(),SLICE):
 		var a := agents[i]
 		if a.mode==Mode.AWAY:
@@ -576,16 +607,16 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node) -> v
 			var long := SLICE
 			if a.place.distance_squared_to(focus)>REMOTE*REMOTE:
 				long = SLICE*2
-				if tick-a.done<long and (tick/SLICE+a.id)%2:
+				if now-a.done<long and (now/SLICE+a.id)%2:
 					continue
 			a.last = a.place
-			a.leap_ahead(dt*long)
-			advance(a,dt*mini(tick-a.done,long),traffic)
+			a.leap_ahead(unit*long)
+			advance(a,unit*clampi(now-a.done,1,long),traffic)
 			if not rubble.is_empty():
 				tread(a)
 			if a.place!=a.last:
 				meet_tips(a)
-			a.done = tick
+			a.done = now
 			if a.road:
 				rouse(a)
 		if a.place!=a.filed:
@@ -593,9 +624,6 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node) -> v
 	if part==SLICE-1:
 		strollers = roll
 		roll = {}
-	protect(car,before)
-	cover()
-	cost += Time.get_ticks_usec()-began
 
 # From now on, and for a while, simulated at every step.
 func rouse(a: Agent) -> void:
@@ -611,8 +639,8 @@ func watch(car: CharacterBody3D,traffic: Node) -> void:
 	var driver := Mover.new()
 	driver.player = true
 	# The street slopes: the ground under the two may differ.
-	driver.rise = 0.25+absf(car.velocity.y)/60
-	outline(driver,car.transform,Vector3(CAR.x*2,1.6,CAR.y*2),car.position.y+0.8)
+	driver.rise = 0.25+absf(car.velocity.y)*stride/60
+	outline(driver,car.transform,Vector3(girth.x*2,height,girth.y*2),car.position.y+height/2)
 	aim(driver,car.velocity)
 	if driver.speed>2 and not car.reversing:
 		driver.bend = clampf(-turning/driver.speed,-0.25,0.25)
@@ -625,10 +653,17 @@ func watch(car: CharacterBody3D,traffic: Node) -> void:
 		for i in npc.fragments.size():
 			count += 1
 			track(npc.fragments[i],npc.parts[i].size)
+	# The cars of the other players: everybody gets out of their way too.
+	for other in others:
+		var m := Mover.new()
+		m.rise = 0.25
+		outline(m,other.transform,other.size,other.position.y+other.size.y/2)
+		aim(m,other.velocity)
+		movers.append(m)
 	if known.size()>count:
 		# Some were put back in their place.
 		for id: int in known.keys():
-			if known[id].checked<tick-1:
+			if known[id].checked<look-1:
 				unpin(known[id])
 				known.erase(id)
 	solid = movers.size()
@@ -640,17 +675,18 @@ func watch(car: CharacterBody3D,traffic: Node) -> void:
 			for npc in around:
 				npc.folks.clear()
 			around.clear()
-	elif tick%8==0 or not watching or stepped_off:
+	elif tick%8<stride or not watching or stepped_off:
 		watching = true
 		look_around(traffic.flow.cars)
 	# Vehicles that turn cut the corners: their tips sweep over the kerb.
 	# An eighth of them is looked at in every step, and those in the distance, which go
 	# a metre at a time, whenever they move.
-	for i in range(tick%8,traffic.vehicles.size(),8):
-		var npc: Body = traffic.vehicles[i]
-		if not npc.way or npc.tier<Tiers.SLOW:
-			look_at_kerb(npc)
-	for npc in flow.due:
+	for k in mini(stride,8):
+		for i in range((tick-k)%8,traffic.vehicles.size(),8):
+			var npc: Body = traffic.vehicles[i]
+			if not npc.way or npc.tier<Tiers.SLOW:
+				look_at_kerb(npc)
+	for npc: Body in flow.due if stride==1 else passed:
 		if npc.tier==Tiers.SLOW:
 			look_at_kerb(npc)
 	for npc in turners:
@@ -733,27 +769,27 @@ func survey() -> void:
 		if m.rail:
 			# Stopped at the lights, it matters only to who walks right beside it.
 			var touching := m.half.y+2.4+m.speed*0.12
-			var near := touching+(m.speed*1.3 if m.speed>1.5 and (tick+i)%3==0 else 0.0)
+			var near := touching+(m.speed*1.3 if m.speed>1.5 and (look+i)%3==0 else 0.0)
 			for a: Agent in m.rail.folks:
 				var gap := a.place.distance_squared_to(m.at)
 				if gap<near*near:
 					if gap<touching*touching:
 						m.close.append(a)
-					if m.speed>1.5 and (tick+i)%3==0:
+					if m.speed>1.5 and (look+i)%3==0:
 						var time := menace(a,m,0.3)
 						if time<a.warning*0.8:
 							react(a,m,time)
 			if m.sweeps:
 				var npc := m.rail
-				if (npc.done==flow.tick if npc.tier==Tiers.SLOW else (tick+npc.id)%(3 if m.speed>0.3 else 9)==0):
+				if (npc.done>flow.tick-stride if npc.tier==Tiers.SLOW else (look+npc.id)%(3 if m.speed>0.3 else 9)==0):
 					kerb(m)
 				m.close.append_array(m.rail.edge)
 			continue
 		# Whoever was close a moment ago still is: looking around every other step
 		# is enough, since what matters is checked again against the list.
-		if m.looked==tick-1:
+		if m.looked==look-1:
 			continue
-		m.looked = tick
+		m.looked = look
 		m.close.clear()
 		var away := minf(14,m.half.length()+1.9+m.speed*1.4)
 		for x in range(floori((m.at.x-away)/CELL),floori((m.at.x+away)/CELL)+1):
@@ -828,7 +864,7 @@ func track(body: RigidBody3D,size: Vector3) -> void:
 		m = Mover.new()
 		m.body = body
 		known[id] = m
-	m.checked = tick
+	m.checked = look
 	if m.still:
 		if not m.nudged and body.sleeping or not m.nudged and body.position.distance_squared_to(m.pinned)<0.0004 and body.linear_velocity.length_squared()<0.09:
 			return
@@ -837,8 +873,8 @@ func track(body: RigidBody3D,size: Vector3) -> void:
 	aim(m,body.linear_velocity)
 	# How far any point of it may go in one step: the tips of a spinning plank
 	# are much faster than its middle.
-	m.drift = minf((m.speed+body.angular_velocity.length()*m.half.length())/60,0.5)
-	m.rise = 0.15+absf(body.linear_velocity.y)/60
+	m.drift = minf((m.speed+body.angular_velocity.length()*m.half.length())*stride/60,0.5)
+	m.rise = 0.15+absf(body.linear_velocity.y)*stride/60
 	# At rest: a sixth of a second without leaving the spot, even if it trembles.
 	if body.position.distance_squared_to(m.pinned)>0.0009:
 		m.pinned = body.position
@@ -961,7 +997,7 @@ func menace(a: Agent,m: Mover,extra: float) -> float:
 	return maxf(0,ahead-m.long-a.radius)/m.speed
 
 func beware(a: Agent) -> void:
-	a.calm = maxf(0,a.calm-1.0/60)
+	a.calm = maxf(0,a.calm-stride/60.0)
 	a.cornered = false
 	if a.kind==Kind.BIRD:
 		if a.mode==Mode.STAND or a.mode==Mode.RUN or a.mode==Mode.LAND:
@@ -1427,8 +1463,8 @@ func side_of(at: Vector2) -> float:
 func doorway(door: Vector2) -> Vector2:
 	return movers[0].at+movers[0].axis_x*door.x+movers[0].axis_z*door.y
 
-static func door_for(a: Agent,side: float,along: float) -> Vector2:
-	return Vector2(side*(CAR.x+a.radius+0.12),along)
+func door_for(a: Agent,side: float,along: float) -> Vector2:
+	return Vector2(side*(girth.x+a.radius+0.12),along)
 
 func come(a: Agent,dt: float) -> void:
 	var car := movers[0]
@@ -1442,7 +1478,7 @@ func come(a: Agent,dt: float) -> void:
 		return
 	# Around the corner of the car, never through it.
 	if across*signf(a.door.x)<absf(a.door.x)-0.06:
-		var clear := CAR.y+a.radius+0.12
+		var clear := girth.y+a.radius+0.12
 		to = Vector2(a.door.x,along) if absf(along)>clear-0.06 else Vector2(across,clear*(1 if along>=0 else -1))
 	a.play("run")
 	if travel(a,doorway(to),maxf(a.haste*0.9,2.6),dt) and to==a.door:
@@ -1585,8 +1621,8 @@ func on_road() -> Array:
 		if not a.road:
 			continue
 		walkers.append(a)
-		stepped_off = stepped_off or a.walked<tick-1
-		a.walked = tick
+		stepped_off = stepped_off or a.walked<look-1
+		a.walked = look
 		var facing := Vector2(sin(a.yaw),cos(a.yaw))
 		# The space ahead of someone walking is taken too.
 		var ahead := 0.9 if a.mode==Mode.CROSS else 0.2
@@ -1651,7 +1687,7 @@ func listen(car: CharacterBody3D) -> void:
 	pace = car.speed
 	if lost>5 and not fresh:
 		startle(driver.at,6+26*clampf(lost/20,0.2,1))
-	if tick%10:
+	if look%10:
 		return
 	honked = maxi(0,honked-1)
 	var behind: Body
@@ -1782,7 +1818,7 @@ func cover() -> void:
 				guard(a,shields[used])
 				used += 1
 	# Debris at rest may be kicked at any moment.
-	if tick%4==0:
+	if look%4==0:
 		guarded.clear()
 		if not rubble.is_empty():
 			for a in alert:
@@ -1888,7 +1924,7 @@ func protect(car: CharacterBody3D,before: Transform3D) -> void:
 # Was it the car that came closer in this step?
 func pressed(a: Agent,before: Transform3D) -> bool:
 	var m := Mover.new()
-	outline(m,before,Vector3(CAR.x*2,1.6,CAR.y*2),before.origin.y+0.8)
+	outline(m,before,Vector3(girth.x*2,height,girth.y*2),before.origin.y+height/2)
 	return not inside(a,m,a.last,a.radius)
 
 # True when the thing itself had to be moved, which may have put it over others.
@@ -2054,7 +2090,7 @@ func hold(car: CharacterBody3D,before: Transform3D) -> void:
 	car.transform = before
 	car.velocity = Vector3.ZERO
 	car.speed = 0
-	outline(movers[0],before,Vector3(CAR.x*2,1.6,CAR.y*2),before.origin.y+0.8)
+	outline(movers[0],before,Vector3(girth.x*2,height,girth.y*2),before.origin.y+height/2)
 	movers[0].speed = 0
 	for a in alert:
 		if a.awake>tick and not a.mode in ABOARD and a.place.distance_squared_to(movers[0].at)<9 and inside(a,movers[0],a.place,a.radius):

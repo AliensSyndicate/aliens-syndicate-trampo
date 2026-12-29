@@ -1,0 +1,23 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://world/vehicle.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "perua"
+seats = 4
+room = 4
+mass = 1350.0
+top_speed = 24.5
+acceleration = 7.2
+braking = 15.5
+turn_slow = 1.95
+turn_fast = 0.94
+reply = 13.0
+slip = 2.4
+size = Vector3(1.88, 1.62, 4.75)
+axle = 1.45
+paint = Color(0.87, 0.33, 0.16, 1)
+cabin = Vector2(-0.95, 2.2)
+closed = 2.2
+rack = true

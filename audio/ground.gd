@@ -24,7 +24,7 @@ const CELL := 80.0
 static var circuit := Rect2()
 static var ready := false
 # Where the city ends and what closes it is a barrier, not a building.
-static var bounds := Rect2(-990,-990,1980,1980)
+static var bounds := Rect2(-707,-707,1414,1414)
 # Named places that are not streets: [area, surface].
 static var patches := []
 # By square of the map: [from, to, half width, surface] and [outline, surface].

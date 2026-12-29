@@ -4,6 +4,7 @@ config/name="TRAMPO"
 config/icon="res://icon.svg"
 config/project_settings_override.trampo_local="user://tests.cfg"
 run/main_scene="res://scenes/loading.tscn"
+config/quit_on_go_back=false
 config/features=PackedStringArray("4.8", "Mobile")
 [display]
 window/size/viewport_width=1280

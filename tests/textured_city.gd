@@ -54,9 +54,9 @@ func run() -> void:
 
 		# 2. Street-level Centro Histórico (Opção 2: Pedra Portuguesa em Ondas)
 		tour.set_physics_process(false)
-		await _snap(tour, car, cam, Vector2(316, -248), Vector2(342, -210), "user://views/jogo_centro_texturizado.png")
+		await _snap(tour, car, cam, Vector2(-15, 11), Vector2(11, 49), "user://views/jogo_centro_texturizado.png")
 		# 3. Street-level Avenida Paulista (Opção 1: Paulista Moderna)
-		await _snap(tour, car, cam, Vector2(-120, 922), Vector2(80, 922), "user://views/jogo_paulista_predios.png")
+		await _snap(tour, car, cam, Vector2(-400, 681), Vector2(-200, 681), "user://views/jogo_paulista_predios.png")
 		tour.set_physics_process(true)
 
 	print("SUITE ends")

@@ -1051,7 +1051,8 @@ func stripes() -> void:
 				continue
 			var ka := Vector2(a.x,a.y)
 			var kb := Vector2(b.x,b.y)
-			if ka.distance_to(kb)>25 or not dry(ka,kb):
+			# From kerb to kerb of this street, not out over the junction.
+			if ka.distance_to(kb)>minf(25,c.half*2+9) or not dry(ka,kb):
 				continue
 			var cell := Vector2i(((ka+kb)/2/5).round())
 			var again := false
@@ -1241,11 +1242,14 @@ func footing(kind: int,at: Vector2,turn: float) -> Array:
 	var h := []
 	for corner: Vector2 in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
 		h.append(Soil.exact(at+(corner*half).rotated(-turn)))
-	# Too steep for something that stands upright on a wide foot.
-	if kind==Kind.BOOTH and h.max()-h.min()>0.13:
-		return [NAN,0.0,0.0]
 	if kind in [Kind.POLE,Kind.TREE,Kind.SIGNAL,Kind.SIGN,Kind.BOOTH]:
+		# Too steep for something that stands upright: one side of it would be buried.
+		if h.max()-h.min()>0.13:
+			return [NAN,0.0,0.0]
 		return [h.min()-0.015,0.0,0.0]
+	# Nor where the ground twists or sinks under it, with a part of it in the air.
+	if absf(h[0]-h[1]+h[2]-h[3])/4>0.04 or (h[0]+h[1]+h[2]+h[3])/4-Soil.exact(at)>0.04:
+		return [NAN,0.0,0.0]
 	var slope := Vector2(h[1]+h[2]-h[0]-h[3],h[2]+h[3]-h[0]-h[1])/4/half
 	var lean := -slope.rotated(-turn)
 	return [(h[0]+h[1]+h[2]+h[3])/4,lean.x,lean.y]
@@ -1443,5 +1447,5 @@ func pack() -> Dictionary:
 			s[6] = lit[s[6]/2]*2+s[6]%2
 		s.append_array(footing(s[0],Vector2(s[1],s[2]),s[3]))
 	if space:
-		out.spots = spots.filter(func(s): return s[0]!=Kind.BOOTH or not is_nan(s[-3]))
+		out.spots = spots.filter(func(s): return s[0]==Kind.SIGNAL or not is_nan(s[-3]))
 	return out

@@ -1,13 +1,16 @@
 extends Node3D
 signal restarted
+# Another player and this car ran into each other.
+signal clashed(other: Node3D,at: Vector3,closing: float)
 const Plan = preload("city_plan.gd")
 const Network = preload("roads/network.gd")
 const Soil = preload("soil.gd")
 const Streets = preload("streets.gd")
 const Walks = preload("crowd/walks.gd")
 const Profile = preload("view/profile.gd")
+const Traffic = preload("traffic.gd")
 # The automatic drives start near these places.
-const SIGHTS := [Vector2(-230,929),Vector2(-225,-400),Vector2(80,-610),Vector2(500,260)]
+const SIGHTS := [Vector2(-470,688),Vector2(-556,-141),Vector2(-251,-351),Vector2(205,300)]
 var route_index := 0
 var path := Curve3D.new()
 var streets: Streets
@@ -17,34 +20,53 @@ var network: Network = load(Network.HERE)
 var landed := false
 var distance := 0.0
 const MIN_MAP_SIZE := 220.0
-const MAX_MAP_SIZE := 2550.0
+# The whole square, with a margin around it.
+const MAX_MAP_SIZE := 1800.0
 var aerial := false:
 	set(value):
 		aerial = value
 		traffic.billboards(not value)
 		if value:
 			map_user_pan = false
-			map_size = 2550.0 if paused else 720.0
-			map_focus = Vector2(0,-145) if paused else Vector2(car.position.x,car.position.z)
-var map_focus := Vector2(0,-145)
-var map_size := 2550.0
+			map_size = MAX_MAP_SIZE if paused else 720.0
+			map_focus = Vector2.ZERO if paused else Vector2(car.position.x,car.position.z)
+var map_focus := Vector2.ZERO
+var map_size := MAX_MAP_SIZE
 var map_user_pan := false
-var car := preload("hatch.gd").new()
+var car := preload("car.gd").new()
 var paused := false
 var manual := true
 var controls := {}
 var trigger := false
-var traffic := preload("traffic.gd").new()
+# The match on the network, or null when the player drives alone.
+var net: Node = preload("../services/scene_router.gd").session
+# In such a match the menu stops this car, and nothing else.
+var menu := false
+var traffic: Traffic = preload("../net/guest.gd").new() if net else Traffic.new()
 var crowd := preload("crowd/crowd.gd").new()
 var work := preload("../work/shift.gd").new()
 var stage := preload("../audio/stage.gd").new()
+var sparks := preload("sparks.gd").new()
 var quality := preload("view/quality.gd").new()
+var pace := preload("view/pace.gd").new()
 var metrics: Node
 # Brings the city as the car goes. The track of the tests has none.
 var stream: Node3D:
 	get:
 		return stream if is_instance_valid(stream) else null
+# Steps that the people have not taken yet, and where the car was before the first.
+var owed := 0
+var was := Transform3D.IDENTITY
 var heading := 0.0
+# How hard the picture still trembles after a blow, from 0 to 1.
+var shake := 0.0
+# Microseconds spent, read and cleared by metrics.gd.
+var costs := {drive=0,net=0,view=0}
+# Whether the player wants to feel it in the hand, until when nothing else is felt, and
+# the last one: milliseconds and strength.
+var vibrates: bool = preload("../services/preferences.gd").read("vibration",true)
+var quiet := 0
+var hummed := Vector2.ZERO
 var aerial_sky: Environment
 
 func _ready() -> void:
@@ -55,6 +77,11 @@ func _ready() -> void:
 	aerial_sky.fog_enabled = false
 	aerial_sky.background_mode = Environment.BG_COLOR
 	aerial_sky.background_color = Color("273448")
+	car.take(preload("vehicle.gd").chosen())
+	if net:
+		net.tour = self
+		traffic.net = net
+		car.home = net.place()
 	car.collision_layer = 4
 	car.collision_mask = 17
 	add_child(car)
@@ -63,8 +90,16 @@ func _ready() -> void:
 	add_child(work)
 	traffic.broke.connect(crowd.scatter)
 	traffic.struck.connect(crowd.crash)
+	add_child(sparks)
+	traffic.felt.connect(blow)
+	car.bumped.connect(func(at: Vector3,force: float):
+		tremble(force/22)
+		knock(HEAVY,force)
+		sparks.burst(at,-car.velocity.normalized()*force*0.4+Vector3.UP*2,sparks.DUST))
+	car.landed.connect(touch_down)
 	stream = $"../Centro".stream
 	add_child(quality)
+	add_child(pace)
 	if OS.is_debug_build() and DisplayServer.get_name()!="headless":
 		metrics = preload("metrics.gd").new()
 		metrics.tour = self
@@ -87,6 +122,8 @@ func settle_in(map: Streets) -> void:
 	restart()
 
 func restart() -> void:
+	if net:
+		car.home = net.place()
 	car.reset()
 	gather()
 	traffic.visible = manual
@@ -98,6 +135,8 @@ func restart() -> void:
 	trigger = false
 	distance = 0
 	controls.clear()
+	shake = 0
+	sparks.clear()
 	restarted.emit()
 
 # Everybody and everything starts again around the car, wherever it has been put.
@@ -106,6 +145,7 @@ func gather() -> void:
 		stream.arrive(PackedVector3Array([car.position]))
 	traffic.look_from(car.position)
 	crowd.focus = traffic.focus
+	owed = 0
 	traffic.reset()
 	crowd.reset()
 
@@ -127,6 +167,8 @@ func _physics_process(delta: float) -> void:
 	if not landed:
 		landed = true
 		restart()
+		if net:
+			net.landed()
 	if not paused:
 		if stream:
 			stream.step(PackedVector3Array([car.position]),PackedVector3Array([car.velocity if manual else -car.basis.z*16]))
@@ -134,18 +176,144 @@ func _physics_process(delta: float) -> void:
 			var steer := float(controls.has("right") or Input.is_action_pressed("ui_right"))-float(controls.has("left") or Input.is_action_pressed("ui_left"))
 			var brake := controls.has("brake") or Input.is_action_pressed("ui_down")
 			var before: Transform3D = car.transform
+			car.held = work.holding or net!=null and (menu or net.stopped())
+			var began := Time.get_ticks_usec()
 			car.drive(delta,steer,brake,trigger)
-			traffic.walkers = crowd.on_road()
+			costs.drive += Time.get_ticks_usec()-began
+			if net:
+				began = Time.get_ticks_usec()
+				net.step(delta)
+				crowd.others = net.cars()
+				costs.net += Time.get_ticks_usec()-began
+			if owed==0:
+				was = before
+				traffic.walkers = crowd.on_road()
 			traffic.step(delta,car,$Camera)
-			crowd.step(delta,car,before,traffic)
+			owed += 1
+			crowd.passed.append_array(traffic.flow.due)
+			# Called by hand, as tests do, there is no picture to wait for.
+			if not is_physics_processing():
+				people(delta)
 			work.step(delta)
 			trigger = false
+			smoke()
 		else:
 			distance += delta*16
 			car.position = at(0)
 			car.look_at(at(2))
 			car.speed = 16
+	var from := Time.get_ticks_usec()
 	camera_step(delta)
+	costs.view += Time.get_ticks_usec()-from
+
+# A slow phone takes several steps for each picture. The car and the traffic need all of
+# them. People, by far the most expensive, take them together, right before the picture:
+# otherwise a phone that falls behind has even more to do, and never catches up.
+func _process(_dt: float) -> void:
+	if owed>0 and not paused:
+		people(1.0/Engine.physics_ticks_per_second)
+
+func people(step: float) -> void:
+	if net:
+		crowd.passed.append_array(traffic.catch_up())
+		var began := Time.get_ticks_usec()
+		net.dress(step*owed)
+		costs.net += Time.get_ticks_usec()-began
+	crowd.step(step*owed,car,was,traffic,owed)
+	owed = 0
+
+# --- what the server of a match says -----------------------------------------
+
+# The car was not where this phone said it was.
+func put_back(pose: RefCounted) -> void:
+	car.position = pose.at
+	car.rotation = Vector3(0,pose.yaw,0)
+	car.velocity = pose.speed
+	car.speed = 0
+	# What was left of the nitro is lost, and it takes as long as ever to come back.
+	if car.boost>0:
+		car.cooldown = car.boost+car.recharge
+		car.boost = 0
+	car.carry = -INF
+	car.calm()
+	car.reset_physics_interpolation()
+
+# What other players do to the car never makes it faster than the server believes.
+func push(change: Vector3) -> void:
+	var most: float = maxf(car.top_speed*car.NITRO,Vector2(car.velocity.x,car.velocity.z).length())
+	car.velocity += change
+	var flat := Vector2(car.velocity.x,car.velocity.z).limit_length(most)
+	car.velocity.x = flat.x
+	car.velocity.z = flat.y
+
+# Another player ran into the car, or the other way round. How fast they met, and how
+# much of that this car takes: see net/clash.gd.
+func clash(change: Vector3,at: Vector3,closing: float,other: Node3D) -> void:
+	car.reel(change,at)
+	tremble(change.length()/12+closing/120)
+	knock(other.mass,closing)
+	if closing>4:
+		var way := change.normalized()
+		sparks.burst(at,way*closing*0.6+Vector3.UP*2,car.data.paint)
+		sparks.burst(at,-way*closing*0.6+Vector3.UP*2,other.data.paint)
+	clashed.emit(other,at,closing)
+
+# --- what a blow looks like ---------------------------------------------------
+
+func tremble(force: float) -> void:
+	force = clampf(force,0,1)
+	shake = maxf(shake,force)
+
+# Kilos: a cone, and what a building or a truck counts as.
+const LIGHT := 6.0
+const HEAVY := 5400.0
+
+# How a blow feels in the hand, in milliseconds and strength: the bigger the thing, the
+# longer and the stronger. The speed only changes it a little, so that a bin that is hit
+# hard never feels like a bus.
+static func grip(mass: float,speed: float) -> Vector2:
+	var size := clampf(log(mass/LIGHT)/log(HEAVY/LIGHT),0,1)
+	return Vector2(lerpf(25,130,size),lerpf(0.2,1,size)*lerpf(0.75,1,clampf(speed/20,0,1)))
+
+func knock(mass: float,speed: float) -> void:
+	if speed>2:
+		var how := grip(mass,speed)
+		hum(how.x,how.y)
+
+# Not again and again, unless something harder comes.
+func hum(time: float,strength: float) -> void:
+	var now := Time.get_ticks_msec()
+	if not vibrates or now<quiet and strength<hummed.y*1.2:
+		return
+	quiet = now+250
+	hummed = Vector2(time,strength)
+	Input.vibrate_handheld(roundi(time),strength)
+
+# Of something that was hit. The heavier it is, the more the car feels it.
+func blow(at: Vector3,push: Vector3,npc: Node) -> void:
+	var lost: Vector3 = push*npc.resistance(car.mass)
+	tremble(lost.length()/12+push.length()/120)
+	knock(npc.mass,push.length())
+	car.jolt(-lost)
+	if npc.kind<=traffic.Body.Kind.TRUCK:
+		sparks.burst(at,push,npc.key[1])
+	else:
+		sparks.burst(at,push*0.5,sparks.DUST)
+
+func touch_down(force: float) -> void:
+	tremble(force/40)
+	if force>12:
+		hum(20+force*1.25,0.25+minf(force,40)/90)
+	if force>3.5:
+		for i in 4:
+			for k in 1+int(force/5):
+				sparks.puff(car.to_global(car.wheels[i].position*Vector3(1,0,1)),car.velocity*0.35+car.basis.x*(1.5 if i%2 else -1.5),sparks.DUST,0.2)
+
+# Of the back tires, while they slide.
+func smoke() -> void:
+	if car.slide>0.6 and car.is_on_floor() and Engine.get_physics_frames()%3==0:
+		for i: int in [2,3]:
+			sparks.puff(car.to_global(car.wheels[i].position*Vector3(1,0,1)),car.velocity*0.2,sparks.SMOKE,0.2)
 
 func pan_map(delta_px: Vector2) -> void:
 	if not aerial:
@@ -153,8 +321,8 @@ func pan_map(delta_px: Vector2) -> void:
 	var view_h := maxf(1.0,get_viewport().get_visible_rect().size.y)
 	var meters_per_px := map_size/view_h
 	map_focus -= delta_px*meters_per_px
-	map_focus.x = clampf(map_focus.x,-1050.0,1050.0)
-	map_focus.y = clampf(map_focus.y,-1050.0,1050.0)
+	map_focus.x = clampf(map_focus.x,-Plan.HALF,Plan.HALF)
+	map_focus.y = clampf(map_focus.y,-Plan.HALF,Plan.HALF)
 	map_user_pan = true
 	camera_step(0.0)
 
@@ -169,8 +337,8 @@ func zoom_map(factor: float,anchor_px := Vector2(-1,-1)) -> void:
 		var offset_px := anchor_px-view_size*0.5
 		var world_anchor := map_focus+offset_px*(old_size/view_h)
 		map_focus = world_anchor-offset_px*(new_size/view_h)
-		map_focus.x = clampf(map_focus.x,-1050.0,1050.0)
-		map_focus.y = clampf(map_focus.y,-1050.0,1050.0)
+		map_focus.x = clampf(map_focus.x,-Plan.HALF,Plan.HALF)
+		map_focus.y = clampf(map_focus.y,-Plan.HALF,Plan.HALF)
 	map_size = new_size
 	map_user_pan = true
 	camera_step(0.0)
@@ -208,3 +376,8 @@ func camera_step(dt: float) -> void:
 	cam.position = desired if hit.is_empty() else hit.position+hit.normal*0.3
 	cam.look_at(car.position-behind*6)
 	cam.fov = lerpf(cam.fov,65 if car.boost>0 else 58,1-exp(-4*dt))
+	if shake>0.01:
+		var beat := Engine.get_physics_frames()/60.0
+		cam.position += (cam.basis.x*sin(beat*71)+cam.basis.y*sin(beat*97)*0.8)*shake*0.2
+		shake *= exp(-8*dt)
+

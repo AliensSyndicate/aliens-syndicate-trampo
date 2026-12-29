@@ -36,6 +36,8 @@ var plain := Shader.new()
 var mhz := 0.0
 var last := 0
 var counting := false
+var load_on := false
+var random := RandomNumberGenerator.new()
 # The clocks of a phone go up and down on their own, and the same picture takes 20 or
 # 30 ms. Millions of cycles do not change, so they are what variants are compared by.
 # An app may not read them, so tests/phone.sh copies them here while this runs.
@@ -59,6 +61,9 @@ func run() -> void:
 		await process_frame
 	print("[bench] open %d ms" % (Time.get_ticks_msec()-began))
 	process_frame.connect(sample)
+	# As many pictures as it can.
+	tour.pace.set_process(false)
+	Engine.max_fps = 0
 	var scenes := []
 	var variants := []
 	for word in Phone.words():
@@ -135,6 +140,12 @@ func change(name: String,on: bool) -> void:
 		"nobody": tour.crowd.visible = not on
 		"carless": tour.traffic.visible = not on
 		"hudless": current_scene.get_node("HUD").visible = not on
+		# The game as it is played: 60 pictures or a steady 30.
+		"paced":
+			tour.pace.set_process(on)
+			Engine.max_fps = tour.pace.limit(tour.pace.rate) if on else 0
+		# As if on a slower phone: every picture takes from 12 to 24 ms more.
+		"heavy": load_on = on
 		"skyless": cam.environment = tour.aerial_sky if on else null
 
 func line_of(title: String) -> PackedVector3Array:
@@ -184,10 +195,10 @@ func drive(title: String,variant: String) -> void:
 			"high": continue
 			"stand":
 				# Going nowhere and turning nowhere: the junction does the work.
-				car.held = true
+				tour.work.holding = true
 				continue
 			"spin":
-				car.held = true
+				tour.work.holding = true
 				car.rotation.y += (3.2 if i/80%2==0 else -4.0)/60
 				continue
 		var at := car.position
@@ -203,7 +214,7 @@ func drive(title: String,variant: String) -> void:
 			tour.controls["left" if steer<0 else "right"] = true
 		tour.trigger = s[5]=="nitro" and i==30
 	stop(title,variant)
-	car.held = false
+	tour.work.holding = false
 	tour.set_physics_process(true)
 
 func start() -> void:
@@ -215,9 +226,16 @@ func start() -> void:
 	counting = true
 
 func sample() -> void:
+	# On a computer another window may take the focus, and the match pauses by itself.
+	# Not in a step of the physics: the engine complains when bodies wake up in one.
+	if paused:
+		tour.paused = false
+		paused = false
+	var now := Time.get_ticks_usec()
+	if load_on:
+		OS.delay_usec(random.randi_range(12000,24000))
 	if not counting:
 		return
-	var now := Time.get_ticks_usec()
 	frames.append((now-last)/1000.0)
 	last = now
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(view)
@@ -243,7 +261,11 @@ func stop(title: String,variant: String) -> void:
 		total += f
 	var sorted := frames.duplicate()
 	sorted.sort()
-	var text := "[bench] %s %s fps %.1f p50 %.1f p95 %.1f max %.1f" % [variant,title,frames.size()*1000/total,sorted[sorted.size()/2],sorted[int(sorted.size()*0.95)],sorted[-1]]
+	# How much one picture differs from the next: what is seen as a tremble.
+	var tremble := 0.0
+	for i in range(1,frames.size()):
+		tremble += absf(frames[i]-frames[i-1])
+	var text := "[bench] %s %s fps %.1f p50 %.1f p95 %.1f max %.1f tremble %.1f" % [variant,title,frames.size()*1000/total,sorted[sorted.size()/2],sorted[int(sorted.size()*0.95)],sorted[-1],tremble/(frames.size()-1)]
 	for key: String in sums:
 		text += " %s %.1f" % [key,sums[key]/(frames.size()+1)]
 	text += " traffic %.2f sectors %d waits %d" % [tour.traffic.cost/1000.0/STEPS,tour.stream.loaded(),tour.stream.stalls]

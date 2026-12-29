@@ -8,6 +8,8 @@ const Dem = preload("dem.gd")
 const Relief = preload("relief.gd")
 const Network = preload("network.gd")
 const Planner = preload("planner.gd")
+const Atlas = preload("atlas.gd")
+const Plan = preload("../city_plan.gd")
 # Real metres to metres of the game, and the height that becomes zero: the valley
 # of the Anhangabaú.
 const SCALE := 0.6
@@ -24,6 +26,8 @@ const UNDER := 3.2
 const TIE := 18.0
 # Slope from side to side that a road may keep.
 const LEAN := 0.02
+# Steepest slope of the ground where the match begins: see START_AREA in city_plan.gd.
+const SQUARE := 0.012
 const SWEEPS := 320
 
 var net: Network
@@ -49,9 +53,18 @@ func solve() -> void:
 			road(e)
 		else:
 			structure(e)
+	square()
+	for b: Array in Atlas.BROWS:
+		brow(b)
 	for i in SWEEPS:
 		sweep(i)
 	net.relief = x.slice(0,Relief.SIDE*Relief.SIDE)
+	Relief.use(net)
+	var sharp: Array[Dictionary] = []
+	for b: Array in Atlas.BROWS:
+		sharp.append(sharpen(b))
+	net.brows = sharp
+	Relief.use(net)
 	for n in net.nodes:
 		n.y = Relief.height(n.at.x,n.at.y,net.relief)
 	for e in net.edges:
@@ -72,8 +85,9 @@ func ground() -> void:
 	x.resize(side*side)
 	for j in side:
 		for i in side:
-			var u := clampf((Relief.FROM+i*Relief.CELL-Dem.FROM)/Dem.STEP,0,Dem.SIDE-1.001)
-			var v := clampf((Relief.FROM+j*Relief.CELL-Dem.FROM)/Dem.STEP,0,Dem.SIDE-1.001)
+			var from := Dem.origin(Vector2(Relief.FROM+i*Relief.CELL,Relief.FROM+j*Relief.CELL))
+			var u := clampf((from.x-Dem.FROM)/Dem.STEP,0,Dem.SIDE-1.001)
+			var v := clampf((from.y-Dem.FROM)/Dem.STEP,0,Dem.SIDE-1.001)
 			var a := int(u)
 			var b := int(v)
 			var k := b*Dem.SIDE+a
@@ -96,6 +110,9 @@ func ground() -> void:
 					all += w
 				soft[j*side+i] = sum/all
 		x = soft
+	for j in side:
+		for i in side:
+			x[j*side+i] -= Dem.valley(Vector2(Relief.FROM+i*Relief.CELL,Relief.FROM+j*Relief.CELL))
 	goal = x.duplicate()
 
 # --- conditions -------------------------------------------------------------
@@ -132,13 +149,18 @@ func road(e: Dictionary) -> void:
 		if line.size()>1:
 			along.append(along[-1]+line[-1].distance_to(line[-2]))
 	var count := line.size()
+	var breaks := Atlas.BROWS.filter(func(b): return downhill(b)[1].id==e.id).map(func(b): return net.nearest(b[0]))
 	# Solved a little inside the limit, so that what is left over stays within it.
 	var limit: float = e.limit*0.94
+	var broken := func(i: int,far: float) -> bool: return breaks.any(func(n): return minf(along[i] if e.from==n else INF,along[-1]-along[i] if e.to==n else INF)<far)
 	for span in [1,4,16]:
 		for i in range(0,count-1,maxi(1,span/2)):
 			var j := mini(i+span,count-1)
 			if j-i<span and span>1 and i>0:
 				break
+			# brow() says how steep it is there.
+			if broken.call(i,Atlas.BROW+Atlas.RUN+6) or broken.call(j,Atlas.BROW+Atlas.RUN+6):
+				continue
 			var row := {}
 			at(row,line[j],1)
 			at(row,line[i],-1)
@@ -152,7 +174,8 @@ func road(e: Dictionary) -> void:
 		at(row,line[i+1],a/(a+b))
 		at(row,line[i],-1)
 		var sag: float = a*b/2/e.crest
-		add(row,-sag,sag)
+		# Only a slope that breaks may bend down this sharply, and only there.
+		add(row,-INF if broken.call(i,Atlas.BROW+12) else -sag,INF if broken.call(i,Atlas.BROW+Atlas.RUN+16) else sag)
 	# Level from kerb to kerb, except where another street has a say.
 	var clear := [reach(e,e.from),reach(e,e.to)]
 	var half: float = e.width/2+e.walk*0.6
@@ -164,7 +187,9 @@ func road(e: Dictionary) -> void:
 		var row := {}
 		at(row,line[i]+side,1)
 		at(row,line[i]-side,-1)
-		add(row,-LEAN*2*half,LEAN*2*half,clampf(room/12,0.1,0.8))
+		# Beside a steep street it takes some metres to become level.
+		var lean := LEAN+0.05*(1-clampf(room/30,0,1))
+		add(row,-lean*2*half,lean*2*half,clampf(room/12,0.1,0.8))
 		if half>6:
 			row = {}
 			at(row,line[i]+side,0.5)
@@ -178,6 +203,103 @@ func road(e: Dictionary) -> void:
 				at(row,line[i],0.5)
 				at(row,line[i]+side*f*0.5,-1)
 				add(row,-0.025,0.025,0.6)
+
+# --- the square and the slopes that break -----------------------------------
+
+func square() -> void:
+	var a: Rect2 = Plan.START_AREA.grow(12)
+	const N := 6
+	for i in N+1:
+		for j in N+1:
+			var p := a.position+a.size*Vector2(i,j)/N
+			for step: Vector2i in [Vector2i(1,0),Vector2i(0,1),Vector2i(N/2,0),Vector2i(0,N/2)]:
+				if i+step.x>N or j+step.y>N:
+					continue
+				var q := a.position+a.size*Vector2(i+step.x,j+step.y)/N
+				var row := {}
+				at(row,q,1)
+				at(row,p,-1)
+				var most := p.distance_to(q)*SQUARE
+				add(row,-most,most,1.4)
+
+# The street that goes down from a junction, and the direction in which it leaves.
+func downhill(b: Array) -> Array:
+	var from: Dictionary = net.nodes[net.nearest(b[0])]
+	var to := net.nearest(b[1])
+	for i: int in from.edges:
+		if net.edges[i].level==0 and Network.other(net.edges[i],from.id)==to:
+			return [from,net.edges[i],net.heading(net.edges[i],from.id)]
+	push_error("no street from %s to %s" % b)
+	return []
+
+# A place on that street, so far from the middle of the junction.
+func along_street(here: Array,d: float) -> Vector2:
+	var line := Planner.flat(here[1])
+	if here[1].from!=here[0].id:
+		line.reverse()
+	return here[0].at+here[2]*d if d<0 else Planner.at(line,d)
+
+func brow(b: Array) -> void:
+	var here := downhill(b)
+	const EDGE := Atlas.BROW
+	const FOOT := Atlas.BROW+Atlas.RUN
+	const STEEP := Atlas.STEEP
+	var whole := Network.length(here[1])
+	# Level from the middle of the junction to the break, steep right below it, and from
+	# there on as steep as any other street.
+	# The grid needs some 20 m to bend, so what counts is where it is before and after.
+	var parts := [[-3.0,EDGE-9,-0.005,0.005],[EDGE-9,EDGE+9,-STEEP*0.48,-STEEP*0.46],[EDGE-9,EDGE+12,-STEEP*0.555,-STEEP*0.535],[EDGE+9,FOOT,-STEEP*0.97,-STEEP*0.9]]
+	var d0 := FOOT+16
+	while d0<whole-6:
+		parts.append([d0,minf(d0+6,whole),-here[1].limit*0.94,here[1].limit*0.94])
+		d0 += 6
+	for part: Array in parts:
+		var row := {}
+		at(row,along_street(here,part[1]),1)
+		at(row,along_street(here,part[0]),-1)
+		var d: float = part[1]-part[0]
+		add(row,part[2]*d,part[3]*d,1.4)
+	# And no ridge: from one sidewalk to the other it is as high as in the middle.
+	for d in range(3,int(FOOT)+7,4):
+		var middle := along_street(here,d)
+		for side: float in [-1.0,-0.5,0.5,1.0]:
+			var row := {}
+			var off: float = side*(here[1].width/2+here[1].walk)
+			at(row,middle+here[2].orthogonal()*off,1)
+			at(row,middle,-1)
+			add(row,-absf(off)*0.02,absf(off)*0.02,1.0)
+
+# The grid rounds the break off over some 30 m. What is missing between that and two
+# planes that meet at the break is kept apart, for relief.gd to add.
+func sharpen(b: Array) -> Dictionary:
+	var here := downhill(b)
+	var p: Vector2 = here[0].at
+	var u: Vector2 = here[2]
+	var e: Dictionary = here[1]
+	var h := func(d: float) -> float:
+		var q := along_street(here,d)
+		return Relief.height(q.x,q.y)
+	var best := [INF]
+	for i in range(3,15):
+		for j in range(7,15):
+			var from: float = Atlas.BROW-i
+			var to: float = Atlas.BROW+j
+			var up: float = h.call(from+0.5)-h.call(from-0.5)
+			var down: float = h.call(to+0.5)-h.call(to-0.5)
+			var tilt: float = (h.call(to)-h.call(from)-up*i)/j
+			# Steep enough and no more; then, as little of a corner at the foot as can be.
+			var bad := maxf(0,absf(tilt+Atlas.STEEP*0.97)-0.004)*100+absf(down-tilt)+absf(up)*4
+			if bad<best[0]:
+				best = [bad,from,to,up,down]
+	var rise := PackedFloat32Array()
+	var from: float = best[1]
+	var top: float = h.call(from)+best[3]*(Atlas.BROW-from)
+	for k in int(best[2]-from)+1:
+		var d := from+k
+		var plane: float = h.call(from)+best[3]*k if d<=Atlas.BROW else lerpf(top,h.call(best[2]),(d-Atlas.BROW)/(best[2]-Atlas.BROW))
+		rise.append(maxf(0,plane-h.call(d)))
+	e.limit = maxf(e.limit,Atlas.STEEP+0.01)
+	return {"node":here[0].id,"street":e.name,"place":p,"way":u,"from":from,"rise":rise,"half":e.width/2+e.walk+1,"up":best[3],"down":(h.call(best[2])-top)/(best[2]-Atlas.BROW),"edge":e.id}
 
 # How far the junction reaches into an edge, roughly.
 func reach(e: Dictionary,n: int) -> float:

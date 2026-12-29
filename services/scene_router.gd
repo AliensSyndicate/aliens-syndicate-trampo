@@ -1,6 +1,13 @@
 extends RefCounted
 static var unlocked := false
 static var play_text := ""
+# The match on the network that is being played, or null: see net/client.gd.
+static var session: Node
+
+static func leave() -> void:
+	if is_instance_valid(session):
+		session.quit()
+	session = null
 
 static func go(tree: SceneTree, scene: String) -> void:
 	if not unlocked:

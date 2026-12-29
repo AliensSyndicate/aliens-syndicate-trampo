@@ -8,6 +8,7 @@ const CityMesh = preload("city_mesh.gd")
 const Network = preload("roads/network.gd")
 const Sector = preload("roads/sector.gd")
 const SurfaceMats = preload("materials/city_surface_materials.gd")
+const GatakiRoads = preload("gataki/roads.gd")
 
 func build(city: CityMesh,whole := true) -> void:
 	city.road_graph = load(Network.HERE)
@@ -19,6 +20,9 @@ func build(city: CityMesh,whole := true) -> void:
 	horizon.mesh = load("res://world/roads/horizon.res")
 	horizon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	city.scenic_node.add_child(horizon)
+	var walks := GatakiRoads.crosswalks(city.road_graph)
+	if walks:
+		city.scenic_node.add_child(walks)
 	reserve_places(city)
 
 func fill(city: CityMesh) -> void:
@@ -26,19 +30,20 @@ func fill(city: CityMesh) -> void:
 	for id: Vector2i in city.sectors:
 		ResourceLoader.load_threaded_request(Sector.file(id))
 	for id: Vector2i in city.sectors:
-		place(city.sectors[id],ResourceLoader.load_threaded_get(Sector.file(id)))
+		place(city.sectors[id],ResourceLoader.load_threaded_get(Sector.file(id)),true,true,true,city.road_graph.stamp)
 
 # The ground, the buildings or both. Returns what it has put there. When it is not solid
 # yet, whoever asks for it puts the body in the world later.
-static func place(cell: Node3D,sector: Sector,ground_too := true,volumes_too := true,solid := true) -> Array[Node]:
+static func place(cell: Node3D,sector: Sector,ground_too := true,volumes_too := true,solid := true,stamp := -1) -> Array[Node]:
 	var parts: Array[Node] = []
 	var ground := StaticBody3D.new()
-	for part: Array in [[sector.roads if ground_too else null,sector.ground,SurfaceMats.roads()],[sector.volumes if volumes_too else null,sector.walls,SurfaceMats.buildings()]]:
+	var roads := (GatakiRoads.visual(sector,stamp) if stamp>=0 else sector.roads) if ground_too else null
+	for part: Array in [[roads,sector.ground,SurfaceMats.roads()],[sector.volumes if volumes_too else null,sector.walls,SurfaceMats.buildings()]]:
 		if not part[0]:
 			continue
 		var visual := MeshInstance3D.new()
 		visual.mesh = part[0]
-		visual.material_override = part[2]
+		visual.set_surface_override_material(0,part[2])
 		cell.add_child(visual)
 		parts.append(visual)
 		# Without a CollisionShape3D: handing it a shape this large takes up to 13 ms on a

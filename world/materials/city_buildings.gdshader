@@ -56,9 +56,9 @@ void fragment() {
 			METALLIC = mix(0.22 * bay, 0.32, is_vitrine);
 		} else {
 			// Regional architectural identity matching São Paulo GDD
-			float paulista = smoothstep(560.0, 780.0, v_world_pos.z);
-			float centro_x = 1.0 - smoothstep(220.0, 520.0, abs(v_world_pos.x - 110.0));
-			float centro_z = 1.0 - smoothstep(180.0, 420.0, abs(v_world_pos.z + 320.0));
+			float paulista = smoothstep(495.0, 573.0, v_world_pos.z);
+			float centro_x = 1.0 - smoothstep(220.0, 520.0, abs(v_world_pos.x + 221.0));
+			float centro_z = 1.0 - smoothstep(180.0, 420.0, abs(v_world_pos.z + 61.0));
 			float historico = centro_x * centro_z;
 
 			// Only the textures of this kind of building are read. Lots change in the middle of

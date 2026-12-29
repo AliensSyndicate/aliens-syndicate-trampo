@@ -77,11 +77,11 @@ void fragment() {
 	float m_mark = v_other.z;
 
 	// Block-consistent sidewalk selection (zero mid-quadra blending!):
-	//   Opção 1 (Paulista Moderna)   -> Avenida Paulista / Bela Vista / Bixiga / Consolação (z >= 300)
-	//                                   e extremos norte (z < -760)
+	//   Opção 1 (Paulista Moderna)   -> Avenida Paulista / Bela Vista / Bixiga / Consolação (z >= 400)
+	//                                   e extremos norte (z < -501)
 	//   Opção 2 (Pedra Portuguesa)   -> Centro Histórico, Sé, República, Anhangabaú, São Bento,
-	//                                   Liberdade, 25 de Março, Mercadão (-760 <= z < 300)
-	bool use_paulista_slab = (v_world_pos.z >= 300.0) || (v_world_pos.z < -760.0);
+	//                                   Liberdade, 25 de Março, Mercadão (-501 <= z < 400)
+	bool use_paulista_slab = (v_world_pos.z >= 400.0) || (v_world_pos.z < -501.0);
 
 	// Compute screen-space derivatives once outside branches so textureGrad is 100% valid on Mali/Adreno/Metal!
 	vec2 gx = dFdx(uv);
@@ -111,11 +111,13 @@ void fragment() {
 	}
 	vec3 t_grass = vec3(0.0);
 	if (m_land > 0.05) {
-		t_grass = textureGrad(tex_grass, uv / 4.2, gx / 4.2, gy / 4.2).rgb;
+		vec3 g_near = textureGrad(tex_grass, uv / 3.0, gx / 3.0, gy / 3.0).rgb;
+		vec3 g_far = textureGrad(tex_grass, uv / 13.0, gx / 13.0, gy / 13.0).rgb;
+		t_grass = mix(g_near, g_far, 0.38);
 	}
 
-	// Very subtle macro sunlight breakup (never muddy)
-	float macro = 0.96 + 0.08 * sin(v_world_pos.x * 0.045) * cos(v_world_pos.z * 0.041);
+	// Subtle macro breakup for sunlight variation across blocks and parks
+	float macro = 0.94 + 0.12 * sin(v_world_pos.x * 0.045) * cos(v_world_pos.z * 0.041);
 
 	vec3 alb = v_color * mix(vec3(1.0), t_conc * 1.40, 0.50);
 	float rough = 0.80;
@@ -123,33 +125,34 @@ void fragment() {
 	float bump_amt = 0.0;
 
 	if (m_road > 0.05) {
-		// True neutral PBR asphalt value matching Crazy Taxi World Tour daylight grey
-		vec3 road_base = t_asf * macro * 1.05;
+		// Rich urban charcoal asphalt matching world/gataki/paving.gdshader seamlessly
+		vec3 road_base = t_asf * vec3(0.92, 0.94, 0.98) * macro;
 		alb = mix(alb, clamp(road_base, vec3(0.03), vec3(0.55)), m_road);
-		rough = mix(rough, 0.74, m_road);
+		rough = mix(rough, 0.76, m_road);
 		bump_sample = mix(bump_sample, n_asf, m_road);
-		bump_amt = max(bump_amt, m_road * 0.92);
+		bump_amt = max(bump_amt, m_road * 0.95);
 	}
 	if (m_walk > 0.05) {
-		// Clean bright stylized sidewalk — crisp contrast against asphalt & vehicles
+		// Cohesive São Paulo sidewalks matching world/gataki/paving.gdshader
 		vec3 walk_alb = use_paulista_slab
-			? t_walk * vec3(1.08, 1.05, 0.99) * macro
-			: t_walk * vec3(1.04, 1.02, 0.98) * macro;
-		alb = mix(alb, clamp(walk_alb, vec3(0.04), vec3(0.92)), m_walk);
-		rough = mix(rough, use_paulista_slab ? 0.68 : 0.72, m_walk);
+			? t_walk * vec3(0.96, 0.94, 0.90) * macro
+			: t_walk * vec3(0.94, 0.92, 0.88) * macro;
+		alb = mix(alb, clamp(walk_alb, vec3(0.04), vec3(0.90)), m_walk);
+		rough = mix(rough, use_paulista_slab ? 0.70 : 0.74, m_walk);
 		bump_sample = mix(bump_sample, n_walk, m_walk);
-		bump_amt = max(bump_amt, m_walk * 0.68);
+		bump_amt = max(bump_amt, m_walk * 0.70);
 	}
 	if (m_kerb > 0.05) {
 		// Crisp bright kerbstone for instant driving edge readability
-		alb = mix(alb, t_conc * vec3(1.30, 1.26, 1.16), m_kerb);
-		rough = mix(rough, 0.68, m_kerb);
+		alb = mix(alb, t_conc * vec3(1.18, 1.15, 1.08), m_kerb);
+		rough = mix(rough, 0.70, m_kerb);
 	}
 	if (m_land > 0.05) {
-		// Vibrant sunny green parks (Crazy Taxi daylight palette)
-		vec3 grass_alb = t_grass * vec3(1.08, 1.28, 0.92) * macro;
-		alb = mix(alb, clamp(grass_alb, vec3(0.04), vec3(0.75)), m_land);
-		rough = mix(rough, 0.88, m_land);
+		// Rich park grass with natural breakup and visible blade texture at mid-distance
+		float turf = 0.86 + 0.28 * sin(v_world_pos.x * 0.09 + 1.3) * cos(v_world_pos.z * 0.08 - 0.7);
+		vec3 grass_alb = t_grass * vec3(0.92, 1.14, 0.78) * macro * turf;
+		alb = mix(alb, clamp(grass_alb, vec3(0.03), vec3(0.68)), m_land);
+		rough = mix(rough, 0.90, m_land);
 	}
 	if (m_yard > 0.05) {
 		vec3 yard_alb = mix(t_conc * 1.02, t_walk * 0.92, 0.45);

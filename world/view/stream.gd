@@ -30,6 +30,8 @@ const JUMP := 40.0
 const CLOSE_UP := 500.0
 # Where near and distant take turns there is a margin, so that they do not flicker.
 const MARGIN := 10.0
+# When the phone runs out of memory the complete squares end here, as in the lowest profile.
+const LEAN := 260.0
 
 class Cell:
 	var id: Vector2i
@@ -57,6 +59,8 @@ var beat := 0
 var aerial := false
 # The tests can have all of the city, complete, to compare.
 var pinned := false
+# The phone has complained about its memory in this match.
+var lean := false
 var map := Rect2()
 # For the diagnosis: how many times the game had to wait for a square, the most that each
 # part of putting one in place took, in milliseconds, and how many came and went.
@@ -102,9 +106,31 @@ func adjust() -> void:
 	for c: Cell in cells.values():
 		dress(c)
 
+# Metres up to where the complete squares are seen.
+func detail() -> float:
+	return minf(Profile.open().detail,LEAN) if lean else Profile.open().detail
+
+# The system closes a game that does not give memory back when it is asked to. All that
+# is not needed right now goes, and for the rest of the match less is kept. The solid
+# ground is not touched: it belongs to the match.
+func slim() -> void:
+	lean = true
+	var spots := PackedVector2Array()
+	for p in last:
+		spots.append(Vector2(p.x,p.z))
+	for c: Cell in cells.values():
+		if c.ready and not pinned and need(c,spots,detail())<0:
+			drop(c)
+		else:
+			dress(c)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_OS_MEMORY_WARNING and city:
+		slim()
+
 # Which of the two versions is seen from how far.
 func dress(c: Cell) -> void:
-	var turn: float = 0.0 if aerial or pinned else Profile.open().detail
+	var turn: float = 0.0 if aerial or pinned else detail()
 	for look in c.looks:
 		look.visibility_range_end = turn
 		look.visibility_range_end_margin = MARGIN if turn else 0.0
@@ -127,7 +153,7 @@ static func reached(places: PackedVector3Array,speeds: PackedVector3Array) -> Pa
 
 # How badly a square is needed: metres to spare, negative when it is not. What must be
 # solid comes before anything that is only to be seen.
-func need(c: Cell,spots: PackedVector2Array,detail: float) -> float:
+func need(c: Cell,spots: PackedVector2Array,far: float) -> float:
 	var low := c.bounds.position
 	var high := c.bounds.end
 	var middle := (low+high)/2
@@ -137,7 +163,7 @@ func need(c: Cell,spots: PackedVector2Array,detail: float) -> float:
 		beside = minf(beside,p.distance_squared_to(p.clamp(low,high)))
 		away = minf(away,p.distance_squared_to(middle))
 	var solid := SOLID-sqrt(beside)
-	var seen := detail+MARGIN*2-sqrt(away)
+	var seen := far+MARGIN*2-sqrt(away)
 	if aerial and map.intersects(c.bounds):
 		seen = maxf(seen,1.0)
 	return solid+FIRST if solid>0 else maxf(solid,seen)
@@ -217,15 +243,15 @@ func ask(c: Cell) -> void:
 		ResourceLoader.load_threaded_request(Sector.file(c.id))
 
 func plan(places: PackedVector3Array,speeds: PackedVector3Array) -> void:
-	var detail: float = Profile.open().detail
+	var far := detail()
 	var queue := []
 	var spots := reached(places,speeds)
 	for c: Cell in cells.values():
-		var spare := need(c,spots,detail)
+		var spare := need(c,spots,far)
 		c.need = spare
 		if spare>0 and not c.ready and not c.asked and not c.half:
 			queue.append([spare,c])
-		elif spare< -KEEP and c.ready and not pinned:
+		elif spare<(0.0 if lean else -KEEP) and c.ready and not pinned:
 			# One at a time: letting go also takes a moment.
 			var now := Time.get_ticks_usec()
 			drop(c)
@@ -261,7 +287,7 @@ func begin(c: Cell) -> void:
 	c.half = ResourceLoader.load_threaded_get(Sector.file(c.id))
 	c.asked = false
 	note("read",now)
-	c.parts = City.place(city.sectors[c.id],c.half,true,false,false)
+	c.parts = City.place(city.sectors[c.id],c.half,true,false,false,city.road_graph.stamp)
 	c.parts[0].hide()
 
 func put(c: Cell) -> void:

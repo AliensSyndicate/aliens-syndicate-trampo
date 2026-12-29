@@ -24,6 +24,12 @@ var limits := {
 	"passo":3.0,
 	"grade":10.0,
 	"circuito_da_borda":60.0,
+	"rotas_minimas":2,
+	"raio_minimo":15.0,
+	"largada_inclinacao":0.03,
+	"largada_saidas":6,
+	"salto_inclinacao":0.205,
+	"salto_pouso":0.055,
 }
 # What was looked at: check to number of samples.
 var looked := {}
@@ -127,8 +133,13 @@ func graph(net: Network) -> void:
 	see("ligações do circuito com o centro",inside.size())
 	see("limites da cidade",net.edges.size())
 	for e in net.edges:
+		var half: float = e.width/2+e.walk
+		var ends := [net.nodes[e.from].at,net.nodes[e.to].at]
 		for p: Vector3 in e.path:
-			if not Plan.PLAYABLE_BOUNDS.grow(-e.width/2-e.walk+0.5).has_point(Vector2(p.x,p.z)):
+			var at := Vector2(p.x,p.z)
+			# A street that is wider than the ring ends in the middle of it.
+			var near := ends.any(func(n): return n.distance_to(at)<=half)
+			if not Plan.PLAYABLE_BOUNDS.grow(-(minf(half,11) if near else half)+0.5).has_point(at):
 				say("limites da cidade",e.id,Vector2(p.x,p.z),e.name+" sai do perímetro")
 				break
 	see("pontos turísticos",Plan.PLACES.size())
@@ -142,6 +153,93 @@ func graph(net: Network) -> void:
 					ways[e.id] = true
 		if ways.size()<2:
 			say("pontos turísticos",place[0],at,"só %d vias por perto" % ways.size())
+
+# What describe() wrote, and what follows from it: numbers of the streets, curves,
+# ways from one district to another, the square where a match begins and the slopes
+# that end in a break.
+func details(net: Network) -> void:
+	see("identidade das vias",net.streets.size())
+	var names := {}
+	var owners := {}
+	for i in net.streets.size():
+		var s := net.streets[i]
+		if s.id!=i or names.has(s.name):
+			say("identidade das vias",s.id,Vector2.ZERO,"%s com número ou nome repetido" % s.name)
+		names[s.name] = true
+		for id: int in s.edges:
+			if owners.has(id) or id>=net.edges.size() or net.edges[id].name!=s.name:
+				say("identidade das vias",s.id,Vector2.ZERO,"%s tem um trecho que não é dela" % s.name)
+			owners[id] = i
+	see("dados dos trechos",net.edges.size())
+	see("raio das curvas",net.edges.size())
+	for e in net.edges:
+		var at: Vector2 = net.nodes[e.from].at
+		if not e.has_all(["street","bend","rise","low","high","cars","people"]) or owners.get(e.id,-1)!=e.get("street",-2):
+			say("dados dos trechos",e.id,at,"%s sem todos os dados" % e.name)
+			continue
+		if e.lanes<1 or e.width/e.lanes<2.9 or e.width/e.lanes>6 or e.walk<0 or e.low>e.high or e.cars<=0 or e.people<0:
+			say("dados dos trechos",e.id,at,"%s: %d faixas em %.1f m, de %.1f a %.1f m, trânsito %.1f, pedestres %.1f" % [e.name,e.lanes,e.width,e.low,e.high,e.cars,e.people])
+		if e.bend>0 and e.bend<limits.raio_minimo:
+			say("raio das curvas",e.id,at,"%s: %.0f m" % [e.name,e.bend])
+	var places := {}
+	for name: String in Plan.DISTRICTS:
+		places[name] = net.nearest(Plan.DISTRICTS[name])
+	var titles := places.keys()
+	see("rotas entre regiões",0)
+	for i in titles.size():
+		for j in range(i+1,titles.size()):
+			if places[titles[i]]==places[titles[j]]:
+				continue
+			see("rotas entre regiões")
+			var ways := net.routes(places[titles[i]],places[titles[j]],limits.rotas_minimas)
+			if ways<limits.rotas_minimas:
+				say("rotas entre regiões",places[titles[i]],net.nodes[places[titles[i]]].at,"só %d de %s a %s" % [ways,titles[i],titles[j]])
+	var area: Rect2 = Plan.START_AREA
+	# The cars begin in a circle: the corners of the square do not count.
+	see("largada na Praça da Sé",25)
+	for i in 3:
+		for j in (1 if i==0 else 12):
+			var p := area.get_center()+Vector2.RIGHT.rotated(TAU*j/12)*minf(area.size.x,area.size.y)/4*i
+			var tilt := Relief.slope(p.x,p.y).length()
+			if tilt>limits.largada_inclinacao:
+				say("largada na Praça da Sé","-",p,"o chão sobe %.1f%%" % (tilt*100))
+	var out := 0
+	for n in net.nodes:
+		if n.level==0 and area.grow(30).has_point(n.at):
+			for id: int in n.edges:
+				out += int(not area.grow(30).has_point(net.nodes[Network.other(net.edges[id],n.id)].at))
+	see("saídas da Praça da Sé",out)
+	if out<limits.largada_saidas:
+		say("saídas da Praça da Sé","-",Vector2.ZERO,"só %d" % out)
+	see("ladeiras com salto",net.brows.size())
+	for b in net.brows:
+		var level := 0.0
+		for d in range(4,int(Atlas.BROW)-1,3):
+			level = maxf(level,absf(Relief.slope(b.place.x+b.way.x*d,b.place.y+b.way.y*d).dot(b.way)))
+		if b.down> -limits.salto_inclinacao or level>limits.salto_pouso:
+			say("ladeiras com salto",b.edge,b.place,"%s: sobe %.1f%% até a quebra e o pouso tem até %.1f%%" % [b.street,-b.down*100,level*100])
+
+# Places for crossings, stop lines and lights, once there is a mesh: one set for each
+# street that arrives at a junction, the lights on the sidewalk.
+func reference_points(net: Network) -> void:
+	see("pontos de referência",0)
+	for n in net.nodes:
+		if n.level!=0:
+			continue
+		var ways := {}
+		for a: Dictionary in n.get("arms",[]):
+			see("pontos de referência")
+			ways[a.edge] = true
+			var e := net.edges[a.edge]
+			if a.into!=(not e.oneway or e.to==n.id):
+				say("pontos de referência",n.id,n.at,"%s no sentido errado" % e.name)
+			var width: float = Vector2(a.crossing[0].x-a.crossing[1].x,a.crossing[0].z-a.crossing[1].z).length()
+			var road := Planner.measure(Planner.flat(e),Vector2(a.signal.x,a.signal.z)).y
+			if absf(width-e.width)>1.2 or not a.ramp and (road<e.width/2 or road>e.width/2+e.walk) or Planner.measure(Planner.flat(e),Vector2(a.stop.x,a.stop.z)).y>e.width/2:
+				say("pontos de referência",n.id,n.at,"%s: travessia de %.1f m, semáforo a %.1f m do eixo" % [e.name,width,road])
+		for id: int in n.edges:
+			if not ways.has(id):
+				say("pontos de referência",n.id,n.at,"%s sem pontos" % net.edges[id].name)
 
 # Roads of one level that touch where there is no junction.
 func crossings(net: Network) -> void:
@@ -201,7 +299,7 @@ func heights(net: Network) -> void:
 			var a := Vector2(path[i].x-path[i-1].x,path[i].z-path[i-1].z).length()
 			var b := Vector2(path[i+1].x-path[i].x,path[i+1].z-path[i].z).length()
 			var bend := absf((path[i+1].y-path[i].y)/b-(path[i].y-path[i-1].y)/a)*2/(a+b)
-			if bend*e.crest>2:
+			if bend*e.crest>2 and not net.brows.any(func(b): return b.place.distance_to(Vector2(path[i].x,path[i].z))<Atlas.BROW+Atlas.RUN+22):
 				say("curvas verticais",e.id,path[i],"%s: raio de %.0f m, com meta de %.0f m" % [e.name,1/bend,e.crest],REVIEW)
 				break
 		for o: Dictionary in e.over:
@@ -366,7 +464,11 @@ func junction(net: Network,n: Dictionary) -> void:
 	if n.level!=0:
 		return
 	see("cruzamentos: superfície",0)
-	for ring: float in [0.0,2.5,5.0]:
+	# Not on the kerb across from the end of a narrow street.
+	var most := INF
+	for i: int in n.edges:
+		most = minf(most,net.edges[i].width/2-0.3)
+	for ring: float in [0.0,2.5,minf(5.0,most)]:
 		for k in (1 if ring==0 else 8):
 			var q: Vector2 = n.at+Vector2.RIGHT.rotated(TAU*k/8)*ring
 			var want := Relief.height(q.x,q.y)

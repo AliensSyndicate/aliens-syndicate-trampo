@@ -1,6 +1,6 @@
 extends Control
-# Debug builds only: what a frame costs, under the map. A tap on the number of frames
-# opens the rest, and a tap on the profile changes to the next one on the spot.
+# Builds of development only, turned on in the menu: what a frame costs, under the map.
+# A tap on the number of frames opens the rest, and a tap on the profile changes to the next one on the spot.
 const Profile = preload("../world/view/profile.gd")
 var lang: RefCounted
 var tour: Node3D
@@ -44,7 +44,7 @@ func holds(at: Vector2) -> bool:
 
 func _process(dt: float) -> void:
 	wait -= dt
-	if wait>0 or not tour or not tour.metrics:
+	if wait>0 or not visible or not tour or not tour.metrics:
 		return
 	wait = 0.5
 	rate.text = "%.0f FPS" % tour.metrics.latest.fps

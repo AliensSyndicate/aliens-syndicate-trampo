@@ -1,6 +1,6 @@
 # TRAMPO · Start
 
-Godot 4.8 stable, GDScript, Mobile, landscape 1280×720 com expansão e margens da área segura. Escopo da seção 25 do GDD 2.1. Game agora inclui o trecho experimental e o hatch da fase 1.
+Godot 4.8 stable, GDScript, Mobile, landscape 1280×720 com expansão e margens da área segura. A fonte oficial de requisitos é o [GDD 3.0](TRAMPO_GDD_v3.0.md), e este trecho cobre a seção 25. Game agora inclui o trecho experimental e os quatro veículos.
 
 ## Rodar no Mac
 
@@ -63,16 +63,22 @@ tools/godot --headless -s tools/streets.gd -- --force     # sempre depois, ver "
 | Grafo | planner.gd, network.gd | Acha os cruzamentos, divide as ruas em trechos e guarda nós e ligações |
 | Alturas | dem.gd, relief.gd, altimetry.gd | Parte da elevação real e ajusta terreno e ruas juntos, dentro do limite de subida de cada categoria |
 | Malha | paving.gd, tiling.gd | Uma única superfície contínua de pista, calçada e quadra, mais rampas, túneis e viadutos |
-| Volumes | volumes.gd | Caixas provisórias no lugar dos prédios, fileira fechada no lado de fora e horizonte |
+| Massas | massing.gd | Decide o que é prédio e o que fica aberto em cada quarteirão, e divide a massa em prédios que compartilham a parede |
+| Volumes | volumes.gd | Desenho dos prédios provisórios, casca contínua de colisão (separada do desenho), fileira fechada no lado de fora e horizonte |
 | Validação | validator.gd | RoadNetworkValidator: grafo, alturas, malha e, com o jogo aberto, a física |
 | Arquivos | network.res, sectors/, horizon.res, paint.res | O que o jogo carrega: nada é calculado no celular |
 
 Para mudar uma rua, altere atlas.gd e rode os comandos acima. Não edite os arquivos .res. Trânsito, pedestres, minimapa, áudio, rotas de trabalho e modo de inspeção leem o mesmo network.res.
 
-- **Escala:** 2.000 × 2.000 m, 1 unidade por metro, X para leste, Z para sul, com a Avenida Paulista na margem sul. As distâncias reais foram reduzidas a 48% e o norte foi girado 43° para isso.
-- **Inspeção:** nas builds debug, toque em Aérea e depois em Malha. Cada toque alterna entre a malha sobre a cidade, a colisão, a planta e desligado. Verde é válido, vermelho é erro, amarelo é revisão, azul é elevado e roxo é subterrâneo.
-- **Testes:** `tests/phone.sh roads` confere o grafo e lança raios em toda a malha, e também estraga a rede de propósito para provar que cada defeito é encontrado. `roads_drive1`, `roads_drive2` e `roads_turns` dirigem o hatch por todas as ruas, pelo circuito periférico e por percursos sorteados. `roads_edge` joga 16 carros com nitro contra a borda da cidade: ninguém pode sair.
-- **Nível:** `tests/phone.sh level level_steps` mede a cidade pronta, sem confiar no grafo nem no validador. Percorre cada rua em duas faixas e procura ruas sem saída, degraus a partir de 2 cm (ao longo e de través da pista, entre uma rua e outra, nas calçadas), objetos com um canto do pé acima ou abaixo do chão, copas atravessando um tabuleiro, pedestres e trânsito fora do nível e paredes que não chegam ao solo.
+- **Tamanho:** 2.000.000 m², um quadrado de 1.414,21 m de lado com limites em ±707,10678 m, 1 unidade por metro, X para leste, Z para sul. O ponto (0, 0) é o meio da Praça da Sé, e a Avenida Paulista é a margem sul. PLAYABLE_BOUNDS, em world/city_plan.gd, é a referência única.
+- **Escala:** o norte foi girado 43° e as distâncias entre os lugares foram encurtadas. Ruas, calçadas, prédios e veículos continuam no tamanho de antes: o mapa diminuiu porque perdeu ruas e quarteirões, sem escala global.
+- **Praça da Sé:** START_AREA reserva 80 × 76 m livres no centro para a largada circular dos dez carros. A suíte `map` confere a área, o centro, os 20 marcos prioritários, essa reserva e as saídas da praça.
+- **Inspeção:** nas builds debug, toque em Aérea e depois em Malha. Cada toque passa para o modo seguinte: a malha sobre a cidade, a colisão, a planta, a classificação das vias, o mapa de elevações e desligado. Na malha e na planta, verde é válido, vermelho é erro ou trecho desconectado, amarelo é revisão, azul é elevado, roxo é subterrâneo e as setas são mão única. A classificação dá uma cor a cada categoria e uma forma a cada tipo de nó. As elevações têm curvas de nível a cada 5 m e a marca das ladeiras com salto. De perto, nos cruzamentos, a linha branca é o lugar da faixa de pedestres, o ponto vermelho é a parada e o amarelo, o semáforo.
+- **Dados da malha:** network.res guarda vias, nós e trechos com número próprio, mais a curvatura, as altitudes, as densidades previstas e, em cada chegada de rua a um cruzamento, os pontos de referência (`arms`). A lista completa está no começo de network.gd. As densidades, a parada e o semáforo são só dados: nada os usa ainda.
+- **Ladeiras com salto:** a lista BROWS, em atlas.gd, diz quais ladeiras terminam em quebra no cruzamento de cima. São seis. Todas as outras são arredondadas.
+- **Testes:** `tests/run.sh roads` confere o grafo e lança raios em toda a malha, e também estraga a rede de propósito para provar que cada defeito é encontrado. `roads_drive1`, `roads_drive2` e `roads_turns` dirigem o hatch por todas as ruas, pelo circuito periférico e por percursos sorteados. `roads_jumps` sobe e desce as seis ladeiras com salto, com os quatro veículos, com e sem nitro. `roads_edge` joga 16 carros com nitro contra a borda da cidade: ninguém pode sair.
+- **Nível:** `tests/run.sh level level_steps` mede a cidade pronta, sem confiar no grafo nem no validador. Percorre cada rua em duas faixas e procura ruas sem saída, degraus a partir de 2 cm (ao longo e de través da pista, entre uma rua e outra, nas calçadas), objetos com um canto do pé acima ou abaixo do chão, copas atravessando um tabuleiro, pedestres e trânsito fora do nível e paredes que não chegam ao solo.
+- **Quarteirões:** `tests/run.sh blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners` procura aberturas não planejadas, frestas com menos de 5 m, buracos em fachadas e telhados e diferença entre o que se vê e o que se toca. Depois raspa o hatch em todas as fachadas e o enfia nos cantos internos: ele não pode parar nem ficar preso. Uma passagem aberta de propósito entra na lista PASSAGES, em atlas.gd.
 - **Limites:** as tolerâncias ficam no começo de validator.gd e os limites de subida, em atlas.gd.
 
 Ruas: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL. Elevação: Copernicus DEM, pela [Open-Meteo](https://open-meteo.com), licença CC BY 4.0. As duas atribuições precisam aparecer nos créditos do jogo.
@@ -97,11 +103,12 @@ A cidade existe inteira, mas cada aparelho só guarda e desenha o que precisa. N
 
 ```sh
 tools/godot --headless -s tools/view.gd
+tools/godot --headless --import   # sem isto, a vista de longe continua com o chão antigo
 ```
 
 ### Perfis
 
-O botão Gráficos, na tela inicial, alterna entre Baixo, Médio, Alto e Ultra e guarda a escolha no aparelho. Cada perfil é um arquivo em world/view/profiles, editável no inspetor, e cada linha dele vale sozinha:
+O botão Gráficos, em Configurações, alterna entre Baixo, Médio, Alto e Ultra e guarda a escolha no aparelho. Cada perfil é um arquivo em world/view/profiles, editável no inspetor, e cada linha dele vale sozinha:
 
 | | Baixo | Médio | Alto | Ultra |
 |---|---|---|---|---|
@@ -120,9 +127,13 @@ O botão Gráficos, na tela inicial, alterna entre Baixo, Médio, Alto e Ultra e
 
 world/view/profile.gd explica cada campo. O alcance de veículos (215 m), pessoas (115 m) e obstáculos com corpo (100 m) não está nos perfis porque daria vantagem a quem vê mais longe. A suíte view_play joga a mesma partida no Baixo e no Ultra e compara a posição de cada veículo e pessoa.
 
+### Ritmo de quadros e memória
+
+world/view/pace.gd mantém 60 quadros por segundo ou, quando o aparelho não sustenta, 30 constantes. Os tempos estão no começo do arquivo. A física dá 60 passos por segundo, e um aparelho lento dá vários por imagem. O que não precisa de todos eles é feito uma vez por imagem, para a lentidão não se alimentar dela mesma: pedestres, som, veículos a mais de 30 m e a suspensão dos adversários. Destroços parados são examinados a cada 8 passos. Quando o iOS avisa que falta memória, stream.gd solta os setores que não são necessários. `tests/run.sh view_steady` confere os dois e também que uma partida depois da outra não deixa nada na memória.
+
 ### Diagnóstico
 
-Em builds debug há um botão com a taxa de quadros embaixo do minimapa. Um toque abre o painel com tempo de quadro, CPU, GPU, chamadas, primitivas, objetos, setores, níveis de detalhe, memória e corpos ativos. O segundo botão troca o perfil na hora, para comparar o mesmo lugar.
+Em builds debug há um botão com a taxa de quadros embaixo do minimapa. Um toque abre o painel com tempo de quadro (médio, 95% e pior), meta de quadros, travadas acima de 50 ms, CPU, GPU, chamadas, primitivas, objetos, setores, níveis de detalhe, memória com pico, corpos ativos, pares de colisão e sons. O segundo botão troca o perfil na hora, para comparar o mesmo lugar.
 
 ### Medir uma técnica
 
@@ -132,15 +143,46 @@ Em builds debug há um botão com a taxa de quadros embaixo do minimapa. Um toqu
 BENCH="paulista centro @base @unoccluded @whole @lodless @foursplits @low @ultra" tests/phone.sh bench
 ```
 
+Sem o celular, a mesma medição roda no Mac, e só compara uma versão com a outra:
+
+```sh
+tools/godot --disable-vsync --resolution 1520x720 -s tests/bench.gd -- paulista centro @base
+```
+
 A frequência da GPU do S10 sobe e desce sozinha. Por isso compare a coluna mcycles, que é o trabalho de verdade, e repita @base no começo e no fim. A frequência só pode ser lida pelo cabo: phone.sh a copia para o jogo enquanto mede.
 
 As suítes `view` (setores com nitro em tempo real), `view_look` (compara a imagem com e sem oclusão e procura buracos na cidade) e `view_play` (perfis, trânsito fora da vista, mesma partida em perfis diferentes, destruição e pedaços) conferem o resto.
 
 ## Fase 1 · direção arcade
 
-Ao entrar na pista, o hatch acelera gradualmente até o limite. Segure Freio à esquerda para desacelerar ou parar. Mantenha Freio por 0,5 s após parar para dar ré até 25,2 km/h. Solte para parar a ré e retomar a aceleração. As setas à direita controlam a direção. Freio com uma seta acima de 8 m/s inicia a derrapagem. Nitro eleva o limite de 24 para 31,2 m/s por 5 segundos e recarrega nos 30 seguintes. Reiniciar reposiciona o carro. No teclado use ←, →, ↓, espaço, P e R. A rampa amarela fica na reta externa em z positivo, no sentido de x crescente, fora das rotas automáticas.
+| Parte | Arquivo |
+|---|---|
+| Fichas dos quatro veículos: carga, massa, velocidade, aceleração, freio, agilidade, medidas e cor | world/vehicles/*.tres (campos em world/vehicle.gd) |
+| Controlador, igual para todos: direção, derrapagem, nitro, saltos, suspensão visual | world/car.gd |
+| Como cada categoria do trânsito responde a uma batida | world/impacts/*.tres (campos em world/impact.gd) |
+| Ponto e direção do contato | Blow, em world/traffic_body.gd |
+| Batida entre jogadores: quem é arremessado e quanto | net/clash.gd; a reação do carro é `reel`, em world/car.gd |
+| Vibração conforme o peso do que foi batido | `grip`, em world/tour.gd |
+| Lascas, poeira e fumaça | world/sparks.gd |
+| Garagem e escolha guardada no aparelho | scenes/garage.gd, services/preferences.gd |
+
+`tests/run.sh vehicles impacts clash garage` mede as fichas em piso plano, bate cada veículo em cada alvo, bate jogador em jogador ao lado da mesma batida num NPC e sai de casa com os quatro. Para ver as tabelas, com outro veículo se quiser:
+
+```sh
+tools/godot --headless --fixed-fps 60 -s tests/vehicles.gd
+```
+
+```sh
+tools/godot --headless --fixed-fps 60 -s tests/impacts.gd -- van
+```
+
+Ao entrar na pista, o carro acelera gradualmente até o limite. Segure Freio para desacelerar ou parar. Mantenha Freio por 0,5 s após parar para dar ré até 25,2 km/h. Solte para parar a ré e retomar a aceleração. Dirija pelas setas. Freio com uma seta acima de 8 m/s inicia a derrapagem. Nitro eleva a velocidade máxima em 30% por 5 segundos e recarrega nos 30 seguintes. Reiniciar reposiciona o carro. No teclado use ←, →, ↓, espaço, P e R. A rampa amarela fica na reta externa em z positivo, no sentido de x crescente, fora das rotas automáticas.
 
 Protótipo em CharacterBody3D com uma cápsula deitada, aderência lateral variável e câmera de perseguição. O modelo visual é provisório. Execute `tools/godot --headless --fixed-fps 60 -s tests/drive.gd` para validar velocidade, freio, nitro, derrapagem, salto, aterrissagem e saída da barreira.
+
+### Controles e configurações
+
+A ordem dos botões nos dois layouts está em scenes/controls.gd, e o jogo e o desenho da tela de configurações (scenes/settings.gd) leem a mesma tabela. O toque é tratado em scenes/game.gd. As escolhas do jogador ficam em `user://preferences.cfg`, e os testes usam outro arquivo. `tests/run.sh controls` confere tudo com toques simulados.
 
 ### Minimapa
 
@@ -154,12 +196,12 @@ tools/godot --windowed --resolution 1280x720 -s tests/minimap.gd
 
 ## Fase 2 · trânsito, colisões e objetos quebráveis
 
-Jogar ativa 120 veículos (motos, carros, vans e caminhões) nas ruas reais do mapa. Eles acompanham o jogador: quem fica para trás sai de cena fora da vista e volta mais à frente, também fora da vista. O passeio Rota oculta o trânsito para inspecionar a geometria. Os veículos são volumes de teste sem ocupantes.
+Jogar ativa 60 veículos (motos, carros, vans e caminhões) nas ruas reais do mapa. Eles acompanham o jogador: quem fica para trás sai de cena fora da vista e volta mais à frente, também fora da vista. O passeio Rota oculta o trânsito para inspecionar a geometria. Os veículos são volumes de teste sem ocupantes.
 
 - **Ruas** (world/streets.gd, streets.res): faixas por sentido, conversões, semáforos, calçadas, travessias e lugares para objetos, calculados a partir das tabelas do mapa e conferidos contra as paredes de verdade.
 - **Trânsito** (world/flow.gd, signals.gd): cada veículo decide a cada 6 passos de física, a cada 18 além de 40 m do jogador e a cada 36 além de 110 m. Freia para o jogador, para destroços e para quem cruza, contorna obstáculo parado quando a faixa ao lado permite e só entra no cruzamento se houver espaço para sair. Quem espera demais por uma conversão escolhe outra.
-- **Colisões** (world/traffic_body.gd): o primeiro contato tira o veículo da faixa e o entrega à física. A partir daí ele é empurrado conforme a massa e nunca age como parede. Preso entre destroços que não cedem, o hatch encosta com a força de quem anda a passo, o velocímetro mostra zero e a ré funciona. A 24 m/s, no teste, moto e carro quase não freiam o hatch, a van tira cerca de um quarto da velocidade e o caminhão a derruba para perto de 5 m/s.
-- **Objetos** (world/traffic.gd): cones, cavaletes, postes, árvores, carrinhos, semáforos, lixeiras, caixotes de feira, bancos, placas, vasos, orelhões e barracas de camelô ocupam os lugares calculados perto do jogador. São 11.270 no mapa, cerca de um a cada quatro metros de calçada. Cones e lixeiras se deslocam. Os demais trocam o modelo intacto por duas a quatro partes prontas. Acima de 45 partes ou de 4 quebras no mesmo passo, tombam inteiros. Além de 75 m, cada objeto vira um painel plano feito das mesmas caixas.
+- **Colisões** (world/traffic_body.gd): o primeiro contato tira o veículo da faixa e o entrega à física. A partir daí ele é empurrado conforme a massa e nunca age como parede. Preso entre destroços que não cedem, o carro encosta com a força de quem anda a passo, o velocímetro mostra zero e a ré funciona. A 24 m/s, moto e carro quase não freiam o hatch, a van tira um quarto da velocidade e o caminhão, dois terços. Raspar não tira quase nada.
+- **Objetos** (world/traffic.gd): cones, cavaletes, postes, árvores, carrinhos, semáforos, lixeiras, caixotes de feira, bancos, placas, vasos, orelhões e barracas de camelô ocupam os lugares calculados perto do jogador. São 7.661 no mapa, cerca de um a cada quatro metros de calçada. Cones e lixeiras se deslocam. Os demais trocam o modelo intacto por duas a quatro partes prontas. Acima de 45 partes ou de 4 quebras no mesmo passo, tombam inteiros. Além de 75 m, cada objeto vira um painel plano feito das mesmas caixas.
 - **Retorno:** veículos após 5 s e objetos após 30 s fora da visão, sempre a mais de 40 m do jogador e com o lugar livre. Longe dali o lugar continua vazio, e o objeto só volta depois de 30 s sem jogador a menos de 60 m e fora da vista. Pedaços param de se mover após 20 s ou a mais de 120 m. Reiniciar recompõe tudo.
 - **Quantidades:** VEHICLES e STOCK em world/traffic.gd, WALKERS, TALKS, STALLS, CATS, FLOCKS e as demais em world/crowd/crowd.gd. São as mesmas em todos os perfis gráficos, porque mudam a partida.
 - **Camadas:** 1 cenário, 2 trânsito e objetos intactos, 4 jogador, 8 partes quebradas, 16 veículos batidos.
@@ -191,11 +233,34 @@ tests/phone.sh
 
 `tests/run.sh` roda as mesmas suítes no computador, todas ao mesmo tempo, com limite de 75 s cada.
 
-Builds debug imprimem uma linha `[perf]` a cada 5 s (`adb logcat -s godot:V`). `car`, `traffic` e `crowd` são milissegundos por passo da partida, e `x` é quantos passos cada quadro teve. O que serve só para ver ou ouvir deve rodar uma vez por quadro, em `_process`, porque um aparelho lento repete o passo 2 ou 3 vezes. No Galaxy S10, com trânsito, pedestres e texturas, o perfil Médio fica perto de 31 FPS e o Baixo, de 38, no percurso de `bench`. Jogando com o aparelho aquecido, o Médio ficou entre 23 e 26. As medições completas estão na seção 20.5 do GDD. O modo auto_fps do Android travava o jogo em 30 e chegava a 20, por isso project.godot usa swappy_mode=0. Cada combinação nova de opções de material é outro shader e aumenta o tempo de entrada no jogo, hoje de 4 a 6 s no S10 na primeira vez, com o botão mostrando que carrega, e quase imediato ao voltar.
+Builds debug imprimem uma linha `[perf]` a cada 5 s (`adb logcat -s godot:V`). `car`, `traffic` e `crowd` são milissegundos por passo da partida, e `x` é quantos passos cada quadro teve. O que serve só para ver ou ouvir deve rodar uma vez por quadro, em `_process`, porque um aparelho lento repete o passo 2 ou 3 vezes. No Galaxy S10, com trânsito, pedestres e texturas, o perfil Médio fica perto de 31 FPS e o Baixo, de 38, no percurso de `bench`. Jogando com o aparelho aquecido, o Médio ficou entre 23 e 26. Essas taxas são do mapa anterior, de 4 km² e com o dobro de veículos e pessoas, e precisam ser medidas de novo no aparelho. As medições completas estão na seção 20.5 do GDD. O modo auto_fps do Android travava o jogo em 30 e chegava a 20, por isso project.godot usa swappy_mode=0. Cada combinação nova de opções de material é outro shader e aumenta o tempo de entrada no jogo, hoje de 4 a 6 s no S10 na primeira vez, com o botão mostrando que carrega, e quase imediato ao voltar.
+
+## Partida em rede
+
+Um servidor sem tela cuida da partida, e cada jogo se liga a ele pela tela **Partida em rede**, na Home das versões de desenvolvimento. O desenho e as medições estão na seção 17.3 do GDD.
+
+```sh
+tools/godot --headless res://net/server.tscn -- players=2 minutes=10 port=7777
+```
+
+Sem `players`, a partida só começa com dez jogadores. No celular, digite o endereço do computador na mesma rede, como `192.168.0.10`. A porta 7777 é UDP.
+
+| Arquivo em net/ | O que faz |
+|---|---|
+| match.gd, grid.gd | Estados da partida, lugares guardados, sorteio e as dez posições de largada |
+| server.gd, host.gd | O servidor: relógio, conferência de cada carro, trânsito, batidas e objetos |
+| client.gd, guest.gd | O aparelho: conexão, relógio do servidor, adversários, correções e o trânsito que segue o servidor |
+| desk.gd | Os serviços: pedidos do aparelho e respostas do servidor |
+| wire.gd, link.gd | Formato das mensagens e a ligação ENet, que também simula conexão ruim nos testes |
+
+- **Mudou uma mensagem?** Aumente VERSION em wire.gd. Versões diferentes não jogam juntas.
+- **Endereço fixo:** MATCHES, em services/environment.gd. Preenchido, o botão aparece também na versão pública e a tela deixa de pedir o endereço.
+- **Testes:** `tests/run.sh match net net_again`. A suíte `net` abre um servidor e dez jogos ao mesmo tempo, com atraso e perda, e compara o que cada um viu. Entre eles há um que perde a conexão, um que abre o menu e dois que trapaceiam, e quatro perseguem os outros para bater. `tools/godot --headless -s tests/net.gd -- look` põe um dos dez numa janela e guarda fotos em build/net.
+- **Com o celular:** `tests/phone.sh net` põe o aparelho ligado por USB na partida, pelo Wi-Fi, contra nove jogos no computador. Os dois precisam estar na mesma rede. `tests/phone.sh net_long` joga uma partida inteira, de dez minutos; com `REAL=1` mostra também as medições.
 
 ## Fase 3 · pedestres e animais
 
-Entre 410 e 600 pessoas e animais de 20 tipos vivem nas calçadas em volta do jogador, conforme o lugar, e o acompanham pela cidade. Mais 14 esperam para ser passageiros e clientes: 16 tipos de pessoa (adultos, jovens, adolescentes, crianças, idosos e cadeirante), dois de cachorro, gato e pombo. Não há bebês. Os personagens são originais. A referência visual serviu só para proporção, roupas estampadas e textura pintada.
+Entre 230 e 270 pessoas e animais de 20 tipos vivem nas calçadas em volta do jogador nas regiões centrais, e perto de 140 no extremo leste. Eles o acompanham pela cidade. Mais 14 esperam para ser passageiros e clientes: 16 tipos de pessoa (adultos, jovens, adolescentes, crianças, idosos e cadeirante), dois de cachorro, gato e pombo. Não há bebês. Os personagens são originais. A referência visual serviu só para proporção, roupas estampadas e textura pintada.
 
 - **Rotina** (world/crowd/walks.gd): calçadas das quadras reais com quatro faixas, espera na esquina e travessia no sinal aberto para eles. Uma pessoa em cada dez passeia com um cachorro.
 - **Ruas novas:** quem fica para trás reaparece perto do caminho do jogador, sempre fora da vista. Ninguém anda onde uma parede do mapa fecha a calçada.
@@ -221,16 +286,25 @@ No Galaxy S10 a multidão custa cerca de 1,5 a 2,7 ms por passo de física e o t
 
 ## Fase 4 · trabalhos
 
-O ciclo de trabalho funciona com o hatch (3 passageiros ou 2 sacolas) e dois serviços: Meia Nove leva pessoas e iFome leva comida. Lála, Mercado Aberto e a garagem com os quatro veículos ainda não existem.
+Três empresas: 69 leva pessoas, iFome leva comida e Mercado Aberto leva caixas. As regras estão nas seções 16.1 a 16.4 do GDD.
 
-- **Oferta** (work/shift.gd, scenes/jobs.gd): a primeira aparece uns 4 s depois de começar e as seguintes, uns 3 s depois de cada trabalho. O cartão mostra serviço, valor, distância, origem e destino por 12 s. Um toque aceita, mesmo com outro dedo na direção. No teclado, E.
-- **Caminho** (work/routes.gd): a seta segue as ruas na mão certa e só por conversões que o trânsito também faz. Quem dirige pode cortar caminho, e a rota se refaz.
-- **Coleta e entrega:** pare a até 10 m do ponto, no mesmo nível e sem parede no meio. O carro espera as pessoas entrarem ou saírem, por no máximo 8 s, e o trânsito deixa espaço para as portas.
-- **Pagamento:** Meia Nove paga R$ 7 + R$ 0,022 por metro + R$ 2 por passageiro extra. iFome paga R$ 6 + R$ 0,02 por metro + R$ 3 por sacola extra. A rapidez soma até metade do valor, e o bônus diminui com o tempo desde a coleta. Atraso não cancela o trabalho.
-- **Total:** vale só para a partida. Reiniciar ou sair zera, porque o saldo definitivo é do servidor (GDD 25.4).
+| Arquivo | O que faz |
+|---|---|
+| work/market.gd | Gera as ofertas, decide quem fica com cada uma, confirma coleta e entrega e soma o dinheiro. Roda no servidor ou, sozinho, no aparelho |
+| net/desk.gd | O mesmo balcão visto pelo aparelho numa partida em rede: pergunta ao servidor e recebe as respostas |
+| work/shift.gd | O lado do motorista: pessoas, sacolas, caixas, rota e parada |
+| work/routes.gd | Caminho pelas ruas |
+| work/job.gd | Um serviço: valor, prazo, gorjeta e desconto por atraso |
+| scenes/jobs.gd, scenes/results.gd | Cartões, seta, tarefa e dinheiro na tela, e a tabela do fim. O que têm em comum está em scenes/sheet.gd |
+
+- **Oferta:** cada cartão mostra serviço, carga, valor, distância, origem e destino. Um toque aceita, mesmo com outro dedo na direção. No teclado, E aceita a mais antiga. Cada oferta fica no mesmo lugar da tela até sumir.
+- **Caminho:** a seta segue as ruas na mão certa e só por conversões que o trânsito também faz. Quem dirige pode cortar caminho, e a rota se refaz.
+- **Coleta e entrega:** pare a até 10 m do ponto, no mesmo nível e sem parede no meio. O carro espera as pessoas ou as caixas, por no máximo 8 s, e o trânsito deixa espaço para as portas.
+- **Pagamento e prazo:** R$ 100 por quilômetro da rota, para as três empresas. Há 60 s para buscar. A entrega tem 10 s + 1 s a cada 12 m: até metade do tempo rende 10% de gorjeta, o atraso desconta até 50% e em 150% do prazo o serviço expira. Não há multa. Os números ficam no começo de work/job.gd, e a tabela está na seção 16.5 do GDD.
+- **Fim da partida:** scenes/results.gd mostra a classificação. O desempate está em `standings`, em work/market.gd.
 - **Pessoas:** passageiros e clientes são da mesma multidão, com as mesmas proteções. Só aparecem e somem fora da vista. Crianças não viajam sozinhas.
 
-Os valores são constantes no começo de work/shift.gd e na função offer. tests/work.gd confere ofertas, rotas, tela nos três idiomas, embarque, pagamento e um motorista automático que só segue a seta no trânsito de verdade.
+`tests/run.sh market work work_rides work_meals work_shift` confere a disputa entre dez motoristas, ofertas, rotas, tela nos três idiomas, embarque, caixas, pagamento e um motorista automático que só segue a seta no trânsito de verdade. A disputa pela rede está na suíte `net`.
 
 ## Áudio · efeitos sonoros e ambiência
 

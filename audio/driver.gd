@@ -39,6 +39,7 @@ var crashed := 0.0
 func _init(sound: Node,body: CharacterBody3D) -> void:
 	hub = sound
 	car = body
+	kind = car.data.id
 	motor = Motor.new(kind,hub)
 	for name in SURFACES:
 		add(name,"pneu/rolagem_"+name,0.12,0.2)
@@ -211,11 +212,11 @@ func strike(closing: float,at: Vector3,target: String) -> void:
 	var local := car.to_local(at)
 	here("batida/%s_%d" % [target,step],clampf(closing*0.35-5,-5,2),clampf(1.08-closing*0.006,0.88,1.08))
 	if step>0:
-		here("batida/"+side(local),-3 if step==1 else 0)
+		here("batida/"+side(local,car.size),-3 if step==1 else 0)
 	crashed = maxf(crashed,closing)
 
-static func side(local: Vector3) -> String:
-	if absf(local.x)/0.95>absf(local.z)/2.05:
+static func side(local: Vector3,size: Vector3) -> String:
+	if absf(local.x)/size.x>absf(local.z)/size.z:
 		return "lateral"
 	return "frontal" if local.z<0 else "traseira"
 
@@ -230,7 +231,7 @@ func tires(dt: float,speed: float,grounded: bool) -> void:
 			# Two axles climb the kerb, one after the other.
 			if (now=="calcada")!=(surface=="calcada") and speed>2.5:
 				here("pneu/meio_fio",clampf(speed*0.5-8,-7,2))
-				second_axle = 2.6/maxf(speed,3)
+				second_axle = car.data.axle*2/maxf(speed,3)
 			surface = now
 	if second_axle>0:
 		second_axle -= dt

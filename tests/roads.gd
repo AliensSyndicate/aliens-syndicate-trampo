@@ -2,16 +2,23 @@ class_name TestRoads
 extends SceneTree
 # The road network on the real ground, measured by rays and driven with the car of
 # the game. Parts: graph rays blocks edge (the validator), broken (what it must find),
-# streets, turns, escape (driving).
-const Hatch = preload("../world/hatch.gd")
+# streets, turns, escape, jumps, dives (driving).
+const Car = preload("../world/car.gd")
+const Vehicle = preload("../world/vehicle.gd")
 const Plan = preload("../world/city_plan.gd")
 const Network = preload("../world/roads/network.gd")
 const Validator = preload("../world/roads/validator.gd")
 const Planner = preload("../world/roads/planner.gd")
 const Relief = preload("../world/roads/relief.gd")
+const Atlas = preload("../world/roads/atlas.gd")
 const FRAME := 1.0/60
 # Cars that drive at the same time. They do not touch each other.
 const CARS := 16
+# Longest flight: the slopes that end in a break give this much and no more.
+const AIR := 0.75
+const BREAK := 0.13
+# The car touches the break with its nose or its tail this far from its middle.
+const LONG := 3.0
 var failed := false
 var net: Network
 var world: Node3D
@@ -22,6 +29,7 @@ var runs := 0
 var worst_bump := 0.0
 var bump_at := ""
 var longest_flight := 0.0
+var worst_break := 0.0
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -33,7 +41,7 @@ func check(ok: bool,title: String,detail: Variant = "") -> void:
 func run() -> void:
 	random.seed = 2503
 	var words := preload("phone.gd").words()
-	var parts := Array(words) if not words.is_empty() else ["graph","rays","blocks","edge","broken","streets","turns","escape"]
+	var parts := Array(words) if not words.is_empty() else ["graph","rays","blocks","edge","broken","streets","turns","escape","jumps","dives"]
 	net = load(Network.HERE)
 	world = preload("../world/blockout.gd").new()
 	root.add_child(world)
@@ -56,7 +64,43 @@ func graph() -> void:
 	var v := Validator.new()
 	v.graph(net)
 	v.heights(net)
+	v.details(net)
+	v.reference_points(net)
 	settle(v)
+	var least := INF
+	var where := ""
+	var names := Plan.DISTRICTS.keys()
+	for i in names.size():
+		for j in range(i+1,names.size()):
+			var a := net.nearest(Plan.DISTRICTS[names[i]])
+			var b := net.nearest(Plan.DISTRICTS[names[j]])
+			var ways := net.routes(a,b) if a!=b else 99
+			if ways<least:
+				least = ways
+				where = "%s - %s" % [names[i],names[j]]
+	print("[roads] %d streets, %d nodes, %d stretches, at least %d separate routes between districts (%s)" % [net.streets.size(),net.nodes.size(),net.edges.size(),least,where])
+	marks()
+
+# The city has a crossing where the network says that one belongs, and its lights stand
+# at junctions of the network.
+func marks() -> void:
+	var streets := preload("../world/streets.gd").open(net)
+	var arms := []
+	for n in net.nodes:
+		for a: Dictionary in n.get("arms",[]):
+			arms.append([Vector2(a.crossing[0].x+a.crossing[1].x,a.crossing[0].z+a.crossing[1].z)/2,n])
+	var stray := []
+	var served := {}
+	for c in streets.crossings:
+		var middle: Vector2 = (c.ends[0]+c.ends[1])/2
+		var best := 0
+		for i in arms.size():
+			if arms[i][0].distance_to(middle)<arms[best][0].distance_to(middle):
+				best = i
+		served[best] = true
+		if arms[best][0].distance_to(middle)>12:
+			stray.append(middle.round())
+	check(stray.is_empty(),"zebra crossings where the network has a place","%d crossings, %d of %d places in use, astray: %s" % [streets.crossings.size(),served.size(),arms.size(),stray.slice(0,6)])
 
 # Below and above every wheel, everywhere on every street.
 func rays() -> void:
@@ -93,6 +137,8 @@ func broken() -> void:
 	var v := Validator.new()
 	v.graph(net)
 	v.heights(net)
+	v.details(net)
+	v.reference_points(net)
 	var usual := v.errors()
 	check(usual==0,"the network itself has no error",usual)
 	var plain := func(e): return e.structure=="solo" and net.nodes[e.from].edges.size()==4 and net.nodes[e.to].edges.size()==4
@@ -159,6 +205,30 @@ func broken() -> void:
 			if e.structure=="tunel":
 				for i in e.path.size():
 					lift(e,i,9.0))
+	spoil("identidade das vias","two streets with one number",func(n: Network):
+		n.streets[4].id = 3)
+	spoil("dados dos trechos","a stretch without lanes",func(n: Network):
+		n.edges[street].lanes = 0)
+	spoil("dados dos trechos","a stretch without a density",func(n: Network):
+		n.edges[street].erase("cars"))
+	spoil("raio das curvas","a bend that is too tight",func(n: Network):
+		n.edges[street].bend = 6.0)
+	spoil("rotas entre regiões","a district with one way in",func(n: Network):
+		var home := n.nearest(Plan.DISTRICTS["Luz"])
+		for id: int in Array(n.nodes[home].edges).slice(1):
+			detach(n,id,Network.other(n.edges[id],home))
+			detach(n,id,home))
+	spoil("saídas da Praça da Sé","a square without exits",func(n: Network):
+		for e in n.edges:
+			var a: Vector2 = n.nodes[e.from].at
+			var b: Vector2 = n.nodes[e.to].at
+			if a.length()<110 or b.length()<110:
+				detach(n,e.id,e.from)
+				detach(n,e.id,e.to))
+	spoil("ladeiras com salto","a slope that is too gentle",func(n: Network):
+		n.brows[0].down = -0.12)
+	spoil("pontos de referência","a junction without places for its lights",func(n: Network):
+		n.nodes[node].arms = [])
 	# And in the physics: the same rays, with the city changed under them.
 	var deck: Dictionary = net.edges.filter(func(e): return e.name=="Viaduto do Chá" and e.structure=="viaduto")[0]
 	var spot: Vector3 = deck.path[deck.path.size()/2]
@@ -204,10 +274,14 @@ func spoil(name: String,title: String,how: Callable) -> void:
 	var copy := Network.new()
 	copy.nodes = net.nodes.duplicate(true)
 	copy.edges = net.edges.duplicate(true)
+	copy.streets = net.streets.duplicate(true)
+	copy.brows = net.brows.duplicate(true)
 	how.call(copy)
 	var v := Validator.new()
 	v.graph(copy)
 	v.heights(copy)
+	v.details(copy)
+	v.reference_points(copy)
 	var hits := v.found.filter(func(f): return f.check==name and f.severity==Validator.ERROR)
 	check(not hits.is_empty(),"found: "+title,"%s: %s" % [name,"nothing" if hits.is_empty() else hits[0].text])
 
@@ -284,7 +358,142 @@ func along_streets(part: int,of: int) -> void:
 			lines.append([chain[0].name+" (volta)",back,chain[0].width])
 	lines = range(part,lines.size(),of).map(func(i): return lines[i])
 	await fleet(lines)
-	check(runs==lines.size() and longest_flight<0.5 and worst_bump<0.08,"streets driven","%d runs, %.1f km, longest flight %.2f s, hardest bump %.3f m at %s" % [lines.size(),driven/1000,longest_flight,worst_bump,bump_at])
+	check(runs==lines.size() and longest_flight<AIR and worst_bump<0.08 and worst_break<BREAK,"streets driven","%d runs, %.1f km, longest flight %.2f s, hardest bump %.3f m at %s, %.3f m over the breaks" % [lines.size(),driven/1000,longest_flight,worst_bump,bump_at,worst_break])
+
+# Up every slope that ends in a break, with and without nitro, and down again: the car
+# leaves the ground by itself, comes down on the junction and goes on.
+func jumps() -> void:
+	var flights := []
+	for name: String in Vehicle.NAMES:
+		for b in net.brows:
+			for nitro: bool in [false,true]:
+				leap(b,nitro,flights,name)
+	while running>0:
+		await physics_frame
+	var least := INF
+	var most := 0.0
+	for f: Array in flights:
+		print("     %s%s: %.2f s, %.0f m, %.1f m high, %.0f km/h, %s" % f)
+		least = minf(least,f[2])
+		most = maxf(most,f[2])
+	check(flights.size()==net.brows.size()*8 and least>0.3 and most<0.8,"slopes jumped","%d jumps, from %.2f to %.2f s in the air" % [flights.size(),least,most])
+
+# The same slopes, from the top. Fast enough, the car goes straight on where the street
+# goes down, and has to come down on the same street and keep its speed.
+func dives() -> void:
+	var flights := []
+	for name: String in Vehicle.NAMES:
+		for b in net.brows:
+			for nitro: bool in [false,true]:
+				dive(b,nitro,flights,name)
+	while running>0:
+		await physics_frame
+	for f: Array in flights:
+		print("     %s%s, %s: %.2f s, %.0f m, %.1f m over the street, %.1f m aside, %.0f km/h before and %.0f after" % f)
+	check(flights.size()==net.brows.size()*8 and flights.all(func(f): return f[3]<1.1 and f[5]<3 and f[6]<3.5 and f[8]>f[7]*0.9),"slopes jumped from the top","%d ways down, up to %.2f s in the air" % [flights.size(),flights.map(func(f): return f[3]).max()])
+
+func dive(b: Dictionary,nitro: bool,flights: Array,name: String) -> void:
+	running += 1
+	var line := Planner.flat(net.edges[b.edge])
+	if net.edges[b.edge].from!=b.node:
+		line.reverse()
+	var car := Car.new()
+	car.take(Vehicle.open(name))
+	car.collision_layer = 4
+	car.collision_mask = 1
+	world.add_child(car)
+	var way: Vector2 = b.way
+	var p: Vector2 = b.place-way*9
+	car.position = Vector3(p.x,Relief.height(p.x,p.y)+0.1,p.y)
+	car.rotation.y = atan2(-way.x,-way.y)
+	var pace: float = car.top_speed*(1.3 if nitro else 1.0)
+	car.velocity = Vector3(way.x,0,way.y)*pace
+	car.speed = pace
+	car.boost = 5.0 if nitro else 0.0
+	var air := 0.0
+	var best := [0.0,0.0]
+	var from := Vector3.ZERO
+	var high := 0.0
+	var aside := 0.0
+	var least := pace
+	var reach := minf(Planner.total(line)-14,75)
+	for i in 300:
+		await physics_frame
+		var here := Vector2(car.position.x,car.position.z)
+		var found := Planner.measure(line,here)
+		var d := found.x
+		if d>reach:
+			break
+		var aim := Planner.at(line,d+10)
+		var to := car.to_local(Vector3(aim.x,car.position.y,aim.y))
+		car.drive(FRAME,clampf(atan2(to.x,-to.z)*4,-1,1),false,false)
+		if d>1:
+			aside = maxf(aside,here.distance_to(Planner.at(line,d)))
+		if car.is_on_floor():
+			if air>best[0]:
+				best = [air,from.distance_to(car.position)]
+			air = 0
+			least = minf(least,car.speed)
+		else:
+			if air==0:
+				from = car.position
+			air += FRAME
+			high = maxf(high,car.position.y-Relief.height(here.x,here.y))
+	flights.append([b.street," (nitro)" if nitro else "",name,best[0],best[1],high,aside,pace*3.6,least*3.6])
+	car.queue_free()
+	running -= 1
+
+func leap(b: Dictionary,nitro: bool,flights: Array,name: String) -> void:
+	running += 1
+	var line := Planner.flat(net.edges[b.edge])
+	if net.edges[b.edge].from!=b.node:
+		line.reverse()
+	var start := minf(Planner.total(line)-8,95)
+	var p := Planner.at(line,start)
+	var u := (Planner.at(line,start-3)-p).normalized()
+	var car := Car.new()
+	car.collision_layer = 4
+	car.collision_mask = 1
+	car.take(Vehicle.open(name))
+	world.add_child(car)
+	car.position = Vector3(p.x,Relief.height(p.x,p.y)+0.3,p.y)
+	car.rotation.y = atan2(-u.x,-u.y)
+	car.velocity = Vector3(u.x,0,u.y)*12
+	car.speed = 12
+	var air := 0.0
+	var best := ["",0.0,0.0,0.0]
+	var from := Vector3.ZERO
+	var high := 0.0
+	var pace := 0.0
+	var landed := false
+	for i in 420:
+		await physics_frame
+		var here := Vector2(car.position.x,car.position.z)
+		var d := Planner.measure(line,here).x
+		var aim := Planner.at(line,d-9) if d>9 else b.place-b.way*60 as Vector2
+		var to := car.to_local(Vector3(aim.x,car.position.y,aim.y))
+		car.drive(FRAME,clampf(atan2(to.x,-to.z)*4,-1,1),false,nitro and i>40)
+		driven += car.speed*FRAME
+		if car.is_on_floor():
+			if air>best[1]:
+				best = [air,air,from.distance_to(car.position),pace]
+				landed = true
+			air = 0
+		elif i>30:
+			if air==0:
+				from = car.position
+				pace = car.speed*3.6
+			air += FRAME
+			high = maxf(high,car.position.y-Relief.height(here.x,here.y))
+		if (here-b.place).dot(b.way)< -30:
+			break
+	var past: float = (Vector2(car.position.x,car.position.z)-b.place).dot(b.way)
+	if landed and past< -28 and car.speed>15:
+		flights.append([b.street," (nitro)" if nitro else "",best[1],best[2],high,best[3],name])
+	else:
+		check(false,b.street,"landed %s, %.0f m past the junction at %.0f m/s" % [landed,-past,car.speed])
+	car.queue_free()
+	running -= 1
 
 # Around the ring, and at random through the junctions, ramps and all.
 func turns() -> void:
@@ -297,7 +506,7 @@ func turns() -> void:
 	lines.append(["circuito periférico (volta)",route(back,loop_start(back)),14.0])
 	var visits := {}
 	for i in 28:
-		var at := random.randi()%285
+		var at := random.randi()%net.nodes.size()
 		var first := at
 		var list := []
 		while list.size()<10:
@@ -315,7 +524,7 @@ func turns() -> void:
 			at = Network.other(net.edges[best],at)
 		lines.append(["percurso %d" % i,route(list,first),7.0])
 	await fleet(lines)
-	check(runs==lines.size() and longest_flight<0.5 and worst_bump<0.08,"routes driven","%d routes, %d of %d stretches, %.1f km, longest flight %.2f s, hardest bump %.3f m at %s" % [lines.size(),visits.size(),net.edges.size(),driven/1000,longest_flight,worst_bump,bump_at])
+	check(runs==lines.size() and longest_flight<AIR and worst_bump<0.08 and worst_break<BREAK,"routes driven","%d routes, %d of %d stretches, %.1f km, longest flight %.2f s, hardest bump %.3f m at %s, %.3f m over the breaks" % [lines.size(),visits.size(),net.edges.size(),driven/1000,longest_flight,worst_bump,bump_at,worst_break])
 
 # Against the houses on the outside of the ring, with nitro and from every angle: for
 # as long as it takes, nobody gets out, nor on top of anything.
@@ -329,7 +538,7 @@ func escape() -> void:
 
 func charge(e: Dictionary) -> void:
 	running += 1
-	var car := Hatch.new()
+	var car := Car.new()
 	car.collision_layer = 4
 	car.collision_mask = 1
 	world.add_child(car)
@@ -408,6 +617,11 @@ func route(list: Array,start: int) -> PackedVector3Array:
 		line.append_array(path)
 	return line
 
+func breaks_off(at: Vector3) -> bool:
+	return net.brows.any(func(b):
+		var off := Vector2(at.x,at.z)-b.place as Vector2
+		return absf(off.dot(b.way)-Atlas.BROW)<LONG and absf(off.cross(b.way))<b.half+1)
+
 func fleet(lines: Array) -> void:
 	lines = lines.duplicate()
 	while not lines.is_empty() or running>0:
@@ -437,7 +651,7 @@ func ride(job: Array) -> void:
 		for j in range(k,mini(k+28,count)+1,2):
 			sharp = maxf(sharp,turn[j])
 		allowed.append(clampf(sqrt(9.0/maxf(sharp,0.001)),6,40))
-	var car := Hatch.new()
+	var car := Car.new()
 	car.collision_layer = 4
 	car.collision_mask = 1
 	world.add_child(car)
@@ -446,6 +660,7 @@ func ride(job: Array) -> void:
 	var why := "time"
 	var at := 1
 	var flight := 0.0
+	var calm := 3
 	var heights := [car.position.y,car.position.y]
 	var walls := 0
 	for i in int(length/3*60):
@@ -473,11 +688,16 @@ func ride(job: Array) -> void:
 		if absf(car.position.y-way[at].y)>1.6:
 			why = "%.1f m off the ground" % (car.position.y-way[at].y)
 			break
-		flight = 0.0 if car.is_on_floor() else flight+FRAME
-		if i>40:
+		# Coming down after a jump is a blow by nature, not a fault of the street.
+		calm = calm+1 if not car.flying else 0
+		flight = flight+FRAME if car.flying else 0.0
+		if i>40 and (calm==0 or calm>2):
 			longest_flight = maxf(longest_flight,flight)
 			var bump := absf(car.position.y-2*heights[0]+heights[1])
-			if bump>worst_bump and flight==0:
+			# Going down over the end of a steep slope: 23% at 31 m/s, one step long.
+			if breaks_off(car.position):
+				worst_break = maxf(worst_break,bump)
+			elif bump>worst_bump and flight==0:
 				worst_bump = bump
 				bump_at = "%s %s" % [job[0],car.position.round()]
 		heights = [car.position.y,heights[0]]

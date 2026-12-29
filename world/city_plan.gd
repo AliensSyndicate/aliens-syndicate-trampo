@@ -1,103 +1,117 @@
 extends RefCounted
-# Plano do Centro de São Paulo: 2.000 x 2.000 m, 1 unidade = 1 m, X para a direita,
-# Z para baixo, Y para cima. Um só referencial para tudo; está descrito em
-# roads/atlas.gd, com a origem dos dados. A Avenida Paulista é a margem sul.
-const HALF := 1000.0
+# Plano do Centro de São Paulo: 2 km2 num quadrado de 1.414,21 m de lado, 1 unidade
+# = 1 m, X para a direita, Z para baixo, Y para cima. A origem é o meio da Praça da
+# Sé, que é também o centro exato do quadrado. Um só referencial para tudo; está
+# descrito em roads/atlas.gd, com a origem dos dados. A Avenida Paulista é a margem sul.
+const HALF := 707.10678
+# Os setores formam uma grade de 8 x 8, maior que o quadrado: a fila de prédios que
+# fecha a cidade fica do lado de fora do limite.
 const SECTOR := 200.0
-const COUNT := 10
+const COUNT := 8
+const GRID := 800.0
 const Relief = preload("city_relief.gd")
 
-# Tudo o que se pode alcançar com o carro. O circuito periférico passa por dentro e
-# é fechado por fora por uma fila contínua de prédios.
-const PLAYABLE_BOUNDS := Rect2(-944,-944,1888,1892)
-const SCENIC_OUTER := 1600.0
+# Tudo o que se pode alcançar com o carro. O circuito periférico passa por dentro, a
+# calçada de fora termina no limite e uma fila contínua de prédios fecha o resto.
+const PLAYABLE_BOUNDS := Rect2(-HALF,-HALF,HALF*2,HALF*2)
+# Daqui para dentro, até o limite acima, é só paisagem: ninguém chega lá.
+const SCENIC_OUTER := 1300.0
+# A área livre da Praça da Sé, para a largada circular dos dez carros.
+const START_AREA := Rect2(-40,-38,80,76)
 
-# 14 bairros nas suas posições reais.
+# 14 bairros, nas posições que têm entre si.
 const DISTRICTS := {
-	"Centro Histórico":Vector2(176,-336),
-	"Sé":Vector2(295,-251),
-	"São Bento":Vector2(54,-512),
-	"República":Vector2(-274,-246),
-	"Rua 25 de Março":Vector2(82,-618),
-	"Parque Dom Pedro II":Vector2(313,-506),
-	"Vale do Anhangabaú":Vector2(29,-330),
-	"Praça da Bandeira":Vector2(40,-195),
-	"Consolação":Vector2(-295,562),
-	"Bela Vista":Vector2(12,496),
-	"Bixiga":Vector2(271,481),
-	"Liberdade":Vector2(486,-73),
-	"Avenida Paulista":Vector2(-6,910),
-	"Luz":Vector2(-307,-802),
+	"Centro Histórico":Vector2(-155,-77),
+	"Sé":Vector2(0,0),
+	"São Bento":Vector2(-277,-253),
+	"República":Vector2(-605,13),
+	"Rua 25 de Março":Vector2(-249,-359),
+	"Parque Dom Pedro II":Vector2(-18,-247),
+	"Vale do Anhangabaú":Vector2(-302,-71),
+	"Praça da Bandeira":Vector2(-291,64),
+	"Consolação":Vector2(-600,440),
+	"Bela Vista":Vector2(-255,540),
+	"Bixiga":Vector2(-20,520),
+	"Liberdade":Vector2(155,186),
+	"Avenida Paulista":Vector2(0,680),
+	"Luz":Vector2(-638,-543),
 }
 
-# 57 marcos, eixos e estações de metrô nas suas posições reais, no quarteirão certo:
+# 57 marcos, eixos e estações de metrô, no quarteirão certo:
 # [nome, tipo, x, z, largura, comprimento].
 const PLACES := [
-	["Impostômetro","site",142,-422,18,16],
-	["Rua 25 de Março","axis",73,-614,12,180],
-	["Ladeira Porto Geral","axis",126,-540,90,12],
-	["Praça da Sé","park",331,-259,70,50],
-	["Catedral da Sé","site",329,-209,36,36],
-	["Viaduto do Chá","axis",49,-266,110,14],
-	["Vale do Anhangabaú","park",29,-330,42,84],
-	["Theatro Municipal","site",-38,-294,35,30],
-	["Mosteiro de São Bento","site",78,-520,51,51],
-	["Terminal Parque Dom Pedro II","site",313,-502,85,60],
-	["Mercado Municipal","site",146,-743,68,60],
-	["Pátio do Colégio","site",290,-383,65,55],
-	["Edifício Martinelli","site",95,-378,37,37],
-	["Edifício Altino Arantes","site",90,-425,44,48],
-	["Viaduto Santa Ifigênia","axis",-29,-480,110,14],
-	["Largo São Francisco","park",154,-151,39,35],
-	["Praça do Patriarca","park",115,-307,39,35],
-	["Galeria do Rock","site",-124,-342,34,34],
-	["Praça Ramos de Azevedo","park",-40,-320,35,17],
-	["Praça da República","park",-278,-246,45,39],
-	["Edifício Copan","site",-216,-42,48,34],
-	["Edifício Itália","site",-214,-82,48,38],
-	["Avenida São João","axis",-251,-355,360,16],
-	["Avenida Ipiranga","axis",-237,-288,320,16],
-	["Ipiranga × São João","axis",-223,-362,20,20],
-	["Avenida São Luís","axis",-153,-90,180,14],
-	["Praça Roosevelt","park",-225,164,60,47],
-	["Praça da Bandeira","park",74,-200,36,44],
-	["Terminal Bandeira","site",82,-146,44,34],
-	["Avenida Prestes Maia","axis",-77,-646,18,220],
-	["Túnel São João Paulo II","axis",17,-350,18,160],
-	["Rua da Consolação","axis",-476,502,18,450],
-	["Rua Augusta","axis",-366,683,14,420],
-	["Avenida Brigadeiro Luís Antônio","axis",321,458,16,420],
-	["Avenida Nove de Julho","axis",-97,577,20,420],
-	["Praça da Liberdade","park",466,-53,65,55],
-	["Rua Galvão Bueno","axis",556,98,12,240],
-	["Rua Treze de Maio","axis",335,612,12,260],
-	["Praça Dom Orione","park",271,481,58,55],
-	["Escadaria do Bixiga","site",139,459,22,52],
-	["Ligação Leste-Oeste","axis",-230,116,680,18],
-	["Avenida Paulista","axis",-5,931,620,24],
-	["MASP","site",-115,887,72,44],
-	["Mirante 9 de Julho","park",-150,850,51,22],
-	["Túnel Nove de Julho","axis",-58,869,18,140],
-	["Parque Trianon","park",-114,961,60,28],
-	["Edifício da FIESP","site",30,961,44,28],
-	["Conjunto Nacional","site",-335,961,60,28],
-	["Estação da Luz","site",-315,-818,75,70],
-	["Pinacoteca","site",-303,-878,55,48],
-	["Metrô Consolação","metro",-417,905,8,5],
-	["Metrô Brigadeiro","metro",430,908,8,5],
-	["Metrô Sé","metro",306,-290,8,6],
-	["Metrô São Bento","metro",68,-482,8,6],
-	["Metrô República","metro",-229,-196,8,6],
-	["Metrô Anhangabaú","metro",4,-159,8,6],
-	["Metrô Trianon-MASP","metro",36,941,8,5],
+	["Impostômetro","site",-189,-163,18,16],
+	["Rua 25 de Março","axis",-258,-355,12,180],
+	["Ladeira Porto Geral","axis",-205,-281,90,12],
+	["Praça da Sé","park",0,0,80,76],
+	["Catedral da Sé","site",0,60,36,36],
+	["Viaduto do Chá","axis",-317,-6,110,14],
+	["Vale do Anhangabaú","park",-302,-71,42,84],
+	["Theatro Municipal","site",-369,-35,35,30],
+	["Mosteiro de São Bento","site",-253,-261,51,51],
+	["Terminal Parque Dom Pedro II","site",-18,-243,85,60],
+	["Mercado Municipal","site",-185,-484,68,60],
+	["Pátio do Colégio","site",-41,-124,65,55],
+	["Edifício Martinelli","site",-236,-119,37,37],
+	["Edifício Altino Arantes","site",-241,-166,44,48],
+	["Viaduto Santa Ifigênia","axis",-360,-221,110,14],
+	["Largo São Francisco","park",-177,108,39,35],
+	["Praça do Patriarca","park",-216,-48,39,35],
+	["Galeria do Rock","site",-455,-83,34,34],
+	["Praça Ramos de Azevedo","park",-371,-61,35,17],
+	["Praça da República","park",-635,45,64,60],
+	["Edifício Copan","site",-547,217,48,34],
+	["Edifício Itália","site",-545,177,48,38],
+	["Avenida São João","axis",-487,-110,400,16],
+	["Avenida Ipiranga","axis",-568,-29,320,16],
+	["Ipiranga × São João","axis",-554,-103,20,20],
+	["Avenida São Luís","axis",-484,163,180,14],
+	["Praça Roosevelt","park",-606,366,60,47],
+	["Praça da Bandeira","park",-257,59,36,44],
+	["Terminal Bandeira","site",-249,107,44,34],
+	["Avenida Prestes Maia","axis",-408,-387,18,220],
+	["Túnel São João Paulo II","axis",-314,-91,18,160],
+	["Rua da Consolação","axis",-589,291,18,300],
+	["Rua Augusta","axis",-560,464,14,300],
+	["Avenida Brigadeiro Luís Antônio","axis",-32,410,16,420],
+	["Avenida Nove de Julho","axis",-372,290,20,300],
+	["Praça da Liberdade","park",135,206,65,55],
+	["Rua Galvão Bueno","axis",265,349,12,240],
+	["Rua Treze de Maio","axis",178,558,12,260],
+	["Praça Dom Orione","park",-152,539,58,55],
+	["Escadaria do Bixiga","site",-48,539,22,52],
+	["Ligação Leste-Oeste","axis",-170,340,680,18],
+	["Avenida Paulista","axis",0,690,1000,24],
+	["MASP","site",-395,646,72,44],
+	["Mirante 9 de Julho","park",-430,612,51,22],
+	["Túnel Nove de Julho","axis",-388,555,18,140],
+	["Parque Trianon","park",-394,722,60,28],
+	["Edifício da FIESP","site",-250,722,44,28],
+	["Conjunto Nacional","site",-615,722,60,28],
+	["Estação da Luz","site",-627,-564,75,70],
+	["Pinacoteca","site",-645,-638,55,48],
+	["Metrô Consolação","metro",-640,664,8,5],
+	["Metrô Brigadeiro","metro",130,667,8,5],
+	["Metrô Sé","metro",-28,-41.5,8,6],
+	["Metrô São Bento","metro",-263,-223,8,6],
+	["Metrô República","metro",-560,63,8,6],
+	["Metrô Anhangabaú","metro",-327,100,8,6],
+	["Metrô Trianon-MASP","metro",-244,700,8,5],
 ]
 
+# As people say them, instead of how the city writes them.
+const SAID := {"Rua Vinte e Cinco de Março":"Rua 25 de Março","Avenida Vinte e Três de Maio":"Avenida 23 de Maio",
+	"Rua Vinte e Quatro de Maio":"Rua 24 de Maio","Avenida Radial Leste-Oeste":"Radial Leste-Oeste"}
+
+static func said(street: String) -> String:
+	return SAID.get(street,street)
+
 static func sector(p: Vector3) -> Vector2i:
-	return Vector2i(clampi(floori((p.x+HALF)/SECTOR),0,COUNT-1),
-		clampi(floori((p.z+HALF)/SECTOR),0,COUNT-1))
+	return Vector2i(clampi(floori((p.x+GRID)/SECTOR),0,COUNT-1),
+		clampi(floori((p.z+GRID)/SECTOR),0,COUNT-1))
 
 static func bounds(cell: Vector2i) -> Rect2:
-	return Rect2(Vector2(cell)*SECTOR-Vector2.ONE*HALF,Vector2.ONE*SECTOR)
+	return Rect2(Vector2(cell)*SECTOR-Vector2.ONE*GRID,Vector2.ONE*SECTOR)
 
 static func nearby(players: PackedVector3Array,margin: float) -> Dictionary:
 	var found := {}

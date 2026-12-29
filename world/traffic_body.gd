@@ -2,6 +2,7 @@ extends RigidBody3D
 const Mesher = preload("mesher.gd")
 const Ranges = preload("view/ranges.gd")
 const Tiers = preload("tiers.gd")
+const Impact = preload("impact.gd")
 
 enum Kind { BIKE, CAR, VAN, TRUCK, CONE, BARRICADE, POLE, TREE, CART, SIGNAL, BIN, CRATES, BENCH, SIGN, VASE, BOOTH, STALL }
 const SIZES := [Vector3(0.7,1.1,2),Vector3(1.8,1.45,4.1),Vector3(2,2.3,5.4),Vector3(2.4,3.1,8),Vector3(0.5,0.75,0.5),Vector3(2.4,1.1,0.55),
@@ -13,6 +14,10 @@ const MASSES := [190.0,1100.0,2100.0,5400.0,6.0,24.0,160.0,220.0,150.0,260.0,
 const FRAGILE := [Kind.BARRICADE,Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL,Kind.CRATES,Kind.BENCH,Kind.SIGN,Kind.VASE,Kind.BOOTH,Kind.STALL]
 # Cards of these kinds keep their heading, since their arms point to the road.
 const FIXED := [Kind.BARRICADE,Kind.POLE,Kind.SIGNAL,Kind.BENCH,Kind.SIGN]
+# How each category of vehicle answers to a blow.
+const IMPACTS: Array[Impact] = [preload("impacts/bike.tres"),preload("impacts/car.tres"),preload("impacts/van.tres"),preload("impacts/truck.tres")]
+# Whoever shares less than this part of its width with what it hits only grazes it.
+const FULL := 0.45
 const BLACK := Color("192337")
 const GLASS := Color("25425c")
 const ORANGE := Color("ff6614")
@@ -96,12 +101,27 @@ var next_slot := Transform3D.IDENTITY
 var model := MeshInstance3D.new()
 var key: Array
 var distant := false
+# Imported street furniture already carries its own distance meshes.
+var native_lods := false
 var parts: Array = []
+var hull := BoxShape3D.new()
+# In a match on the network: what the server last said about it. See net/guest.gd.
+var echo: RefCounted
 
-func setup(type: int,paint: Color) -> void:
+# What it is. Vehicles may turn into another one while they are out of sight.
+func become(type: int,paint: Color) -> void:
 	kind = type
 	size = SIZES[kind]
 	mass = MASSES[kind]
+	hull.size = size
+	key = [kind,paint]
+	if not library.has(key):
+		library[key] = build(kind,paint)
+	parts = library[key].parts
+	model.mesh = library[key].whole
+
+func setup(type: int,paint: Color) -> void:
+	become(type,paint)
 	freeze = true
 	freeze_mode = FREEZE_MODE_KINEMATIC
 	collision_layer = 2
@@ -111,20 +131,15 @@ func setup(type: int,paint: Color) -> void:
 	disable_mode = DISABLE_MODE_KEEP_ACTIVE
 	if not kind in FRAGILE:
 		body_entered.connect(chain)
-	var shape := BoxShape3D.new()
-	shape.size = size
 	var collider := CollisionShape3D.new()
-	collider.shape = shape
+	collider.shape = hull
 	add_child(collider)
-	key = [kind,paint]
-	if not library.has(key):
-		library[key] = build(kind,paint)
-	parts = library[key].parts
-	model.mesh = library[key].whole
 	add_child(model)
 
 # Swap between the intact model and its distant card, which turns to the viewer.
 func stand_in(on: bool,viewer := Vector3.ZERO) -> void:
+	if native_lods:
+		return
 	if on and not kind in FIXED:
 		var to := viewer-global_position
 		model.global_rotation = Vector3(0,atan2(to.x,to.z),0)
@@ -316,22 +331,82 @@ func watch(on: bool) -> void:
 		physics_material_override = rolling if on else null
 
 func chain(other: Node) -> void:
-	if loose and other.has_method("strike") and not other.loose and linear_velocity.length()>4:
-		other.call_deferred("strike",linear_velocity*minf(1,mass/other.mass),position)
+	if not echo and loose and other.has_method("strike") and not other.loose and linear_velocity.length()>4:
+		var blow := Blow.between(transform,size,other.transform,other.size,linear_velocity-other.motion) if other.kind<=Kind.TRUCK else null
+		other.call_deferred("strike",linear_velocity*minf(1,mass/other.mass),position,blow)
 
 static func flat(v: Vector3) -> Vector3:
 	return Vector3(v.x,0,v.z).normalized()
 
-# Lighter bodies answer more strongly than heavy ones.
+# Where and which way one box hits another, seen from above.
+class Blow:
+	# From the one that hits to the other one, level.
+	var way: Vector3
+	var at: Vector3
+	# 1 for a full blow, close to 0 when it only grazes.
+	var share := 1.0
+
+	# Half of a box, measured along a direction.
+	static func half(frame: Basis,box: Vector3,to: Vector3) -> float:
+		return (absf(frame.x.dot(to))*box.x+absf(frame.y.dot(to))*box.y+absf(frame.z.dot(to))*box.z)/2
+
+	# At the first contact the two may already be well inside each other, so the side
+	# that was hit is the last one along which they met. Without a speed, for bodies
+	# that already push each other, it is the one with the least in common.
+	static func between(a: Transform3D,box_a: Vector3,b: Transform3D,box_b: Vector3,speed := Vector3.ZERO) -> Blow:
+		var blow := Blow.new()
+		var gap := b.origin-a.origin
+		var least := INF
+		var main := Vector3.ZERO
+		for frame: Basis in [a.basis,b.basis]:
+			for i in 3:
+				var to := Vector3(frame[i].x,0,frame[i].z)
+				# The one that points up, or nearly.
+				if to.length_squared()<0.25:
+					continue
+				to = to.normalized()
+				if gap.dot(to)<0:
+					to = -to
+				var common := half(a.basis,box_a,to)+half(b.basis,box_b,to)-gap.dot(to)
+				if speed!=Vector3.ZERO:
+					var closing := speed.dot(to)
+					if closing<0.5:
+						continue
+					common = maxf(common,0)/closing
+				if common<least:
+					least = common
+					main = to
+		if main==Vector3.ZERO:
+			return null
+		# Along the side that was hit: how much of it, and around which point.
+		var along := main.cross(Vector3.UP)
+		var wide_a := half(a.basis,box_a,along)
+		var wide_b := half(b.basis,box_b,along)
+		var here := a.origin.dot(along)
+		var there := b.origin.dot(along)
+		var from := maxf(here-wide_a,there-wide_b)
+		var to := minf(here+wide_a,there+wide_b)
+		if speed!=Vector3.ZERO:
+			blow.share = clampf((to-from)/(2*minf(wide_a,wide_b)*FULL),0,1)
+		blow.way = (main*blow.share+along*(1-blow.share)*(1.0 if there>=here else -1.0)).normalized()
+		blow.at = b.origin-main*half(b.basis,box_b,main)+along*((from+to)/2-there)
+		return blow
+
+# Objects of the street. Lighter ones answer more strongly than heavy ones.
 func strength() -> float:
 	return clampf(1350/(mass+400),0.22,1.6)
 
-func strike(incoming: Vector3,origin: Vector3) -> void:
+# `weight` is the mass of who hits. Vehicles need to know where: see Blow.
+func strike(incoming: Vector3,origin: Vector3,blow: Blow = null,weight := 1000.0) -> void:
 	# A blow may arrive one step late, when it is no longer on the street.
 	if loose or not visible:
 		return
 	var relative := incoming-motion
-	var closing := relative.dot(flat(position-origin))
+	var way := blow.way if blow else flat(position-origin)
+	var closing := relative.dot(way)
+	if blow:
+		# Even a graze moves it a little out of the way.
+		closing = maxf(closing,minf(relative.length()*0.1,2.5))
 	if closing<0.5:
 		return
 	loose = true
@@ -351,6 +426,9 @@ func strike(incoming: Vector3,origin: Vector3) -> void:
 	watch(not kind in FRAGILE)
 	freeze = false
 	sleeping = false
+	if kind<=Kind.TRUCK:
+		throw(way*closing,blow.at if blow else position-way*size.z/2,weight)
+		return
 	var direction := relative.normalized()
 	var lateral := direction.cross(Vector3.UP)
 	var side := clampf((position-origin).dot(lateral),-1,1)
@@ -361,20 +439,42 @@ func strike(incoming: Vector3,origin: Vector3) -> void:
 	linear_velocity = motion + direction*impulse + lateral*side*impulse*0.45 + Vector3.UP*lift
 	angular_velocity = lateral*lift*0.6 + Vector3.UP*side*impulse*0.45 + direction*side*lift
 
+# A vehicle leaves with part of the speed of the blow. Hit away from its middle it turns
+# around; from the side, or hard enough, it leaves the ground and rolls over the way it
+# is going.
+func throw(push: Vector3,at: Vector3,weight: float) -> void:
+	var rule := IMPACTS[kind]
+	var way := push.normalized()
+	var gain := minf(26,push.length()*rule.push*might(weight))
+	var over := maxf(0,gain-rule.hold)
+	linear_velocity = motion+way*gain+Vector3.UP*minf(over*rule.lift,rule.highest)
+	var arm := at-position
+	var turn := arm.z*way.x-arm.x*way.z
+	var broad := absf(way.dot(basis.x))
+	angular_velocity = Vector3.UP*clampf(turn*gain*rule.spin*12/(size.x*size.x+size.z*size.z),-9,9)
+	angular_velocity += Vector3.UP.cross(way)*over*rule.tumble*lerpf(0.35,1,broad)
+
+# Heavier vehicles hit harder and are slowed down less, but not in proportion.
+static func might(weight: float) -> float:
+	return sqrt(weight/1000)
+
 # Push a body that was already hit. Returns the speed the driver gives up.
-func shove(incoming: Vector3,origin: Vector3) -> Vector3:
-	var away := flat(position-origin)
+func shove(incoming: Vector3,origin: Vector3,blow: Blow = null,weight := 1000.0) -> Vector3:
+	var away := blow.way if blow else flat(position-origin)
 	var closing := (incoming-linear_velocity).dot(away)
 	if closing<0.1:
 		return Vector3.ZERO
 	sleeping = false
-	var side := clampf((position-origin).dot(away.cross(Vector3.UP)),-1,1)
-	linear_velocity += away*closing*minf(1,strength()) + Vector3.UP*clampf((closing-7)*0.3*strength(),0,5)
+	var power := IMPACTS[kind].push*might(weight) if kind<=Kind.TRUCK else strength()
+	var arm := (blow.at if blow else origin)-position
+	var side := clampf(away.x*arm.z-away.z*arm.x,-1,1)
+	linear_velocity += away*closing*minf(1,power) + Vector3.UP*clampf((closing-7)*0.3*power,0,5)
 	angular_velocity += Vector3.UP*side*closing*0.1
-	return away*closing*resistance()
+	return away*closing*resistance(weight)
 
-func resistance() -> float:
-	return clampf(mass/10000,0.005,0.48)
+# Share of the speed of the blow that the driver loses.
+func resistance(weight := 1000.0) -> float:
+	return (IMPACTS[kind].loss if kind<=Kind.TRUCK else clampf(mass/10000,0.005,0.48))/might(weight)
 
 # Swap the intact model for its pre-cut sections at the same transform.
 func break_apart(impact: Vector3) -> void:

@@ -58,7 +58,7 @@ func turning() -> void:
 	var middle := Vector2(map.SIDE,map.SIDE)/2
 	var off := 0.0
 	await process_frame
-	for place: Vector2 in [Vector2(-230,929),Vector2(-225,-400)]:
+	for place: Vector2 in [Vector2(-470,690),Vector2(-556,-141)]:
 		for i in 8:
 			var yaw := i*TAU/8+0.2
 			# High above the roofs, where no wall pushes the camera aside.
@@ -90,7 +90,6 @@ func out_of_the_way() -> void:
 		root.size = extent
 		for language in ["en","pt-BR","es"]:
 			hud.lang.messages = {"en":texts[language],"pt-BR":texts[language],"es":texts[language]}
-			hud.buttons.back.text = hud.lang.msg("back")
 			for i in 3:
 				await process_frame
 			var frame := Rect2(map.global_position,map.size)
@@ -98,7 +97,7 @@ func out_of_the_way() -> void:
 			share = maxf(share,frame.get_area()/screen.get_area())
 			if not screen.encloses(frame) or frame.get_center().x>screen.size.x*0.25 or frame.get_center().y>screen.size.y*0.25:
 				clash.append([extent,language,"corner",frame])
-			for other: Control in hud.buttons.values()+[hud.speed]:
+			for other: Control in hud.buttons.values():
 				var box := other.get_global_rect()
 				if other.is_visible_in_tree() and (box.intersects(frame) or not screen.encloses(box)):
 					clash.append([extent,language,other.text,box])
@@ -122,7 +121,7 @@ func pixels() -> void:
 	hud.move_child(sheet,0)
 	var wrong := 0
 	var seen := [0,0]
-	for place: Vector2 in [Vector2(-230,929),Vector2(-225,-400),Vector2(410,-428)]:
+	for place: Vector2 in [Vector2(-470,690),Vector2(-556,-141),Vector2(79,-169)]:
 		for yaw: float in [0.0,1.1,2.6,-1.9]:
 			# High above the roofs, where no wall pushes the camera aside.
 			tour.car.position = Vector3(place.x,300,place.y)

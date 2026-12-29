@@ -9,7 +9,7 @@ const Soil = preload("../world/soil.gd")
 const Mode = Agent.Mode
 # Where each drive begins: the start of the match, the old centre, the valley of
 # the 23 de Maio and the low districts.
-const DRIVES := {paulista=Vector2(-360,800),centro=Vector2(-225,-400),se=Vector2(280,-250),baixada=Vector2(410,-428)}
+const DRIVES := {paulista=Vector2(-598,592),centro=Vector2(-556,-141),se=Vector2(-60,-30),baixada=Vector2(79,-169)}
 const SECONDS := 50
 var path: Curve3D
 var popped := {}
@@ -45,7 +45,7 @@ func run() -> void:
 
 func start() -> void:
 	var near: Array = crowd.agents.filter(func(a): return a.mode!=Mode.AWAY and a.place.distance_to(traffic.focus)<crowd.EDGE)
-	check(near.size()>70,"people where the match starts",near.size())
+	check(near.size()>35,"people where the match starts",near.size())
 	check(traffic.flow.cars.size()==Traffic.VEHICLES,"and traffic",traffic.flow.cars.size())
 	check(traffic.props.filter(func(p): return p.spot!=null).size()>15,"and objects on the sidewalks",traffic.props.filter(func(p): return p.spot!=null).size())
 

@@ -1,0 +1,418 @@
+extends RefCounted
+# The jobs of a match: what is offered, who may see it and who gets it. There is one
+# for everybody: in the server of a match on the network, or in the phone when the
+# player drives alone. It knows no people, no screens and no messages.
+# Every offer is for all the drivers who are free and have room for it, and the first
+# one who asks for it gets it.
+const Job = preload("job.gd")
+const Stop = Job.Stop
+const State = Job.State
+const Routes = preload("routes.gd")
+const Streets = preload("../world/streets.gd")
+const Walks = preload("../world/crowd/walks.gd")
+const Plan = preload("../world/city_plan.gd")
+# What a driver is told: a new offer, that somebody else took it or that its time is
+# over, that the job is theirs, how it goes, that it is paid, that it was called off, or
+# that it took too long.
+enum What { OFFER, TAKEN, LAPSED, GIVEN, STATE, PAID, DROPPED, FAILED }
+signal told(seat: int,what: What,job: Job)
+# How close to people the car has to stop, and how slow counts as stopped.
+const REACH := 10.0
+const STOPPED := 0.6
+# A road above or below the place is another place.
+const LEVEL := 3.0
+# What the server lets pass of each of them, for it knows the car a moment late.
+const SLACK := Vector3(3.0,1.5,1.0)
+# Farthest from the middle of the lane that anybody waits.
+const LANE := 6.5
+# Seconds an offer lasts, until the first of the match, and between two of them when
+# there is a single free driver. With more of them it goes faster.
+const PATIENCE := 12.0
+const FIRST := 4.0
+const REST := 3.0
+const QUICKEST := 0.6
+# Seconds more for whoever is already there when the time is over, to finish.
+const GRACE := 10.0
+# Offers at the same time that a driver may get at most.
+const MOST := 3
+# Meals are small. Only what is sold comes in as many boxes as the vehicle takes.
+const MEALS := 4
+# Stretches that the map only knows by their kind.
+const NAMELESS := ["trunk_link","primary_link","secondary_link","tertiary_link","trunk","primary","secondary","tertiary","residential","unclassified",""]
+
+class Worker:
+	var seat := 0
+	var seats := 3
+	var room := 2
+	# Anything with position, basis and velocity.
+	var car: Node3D
+	var job: Job
+	var earned := 0
+	var done := 0
+	# When the last money came, in steps of the market.
+	var since := 0
+	# On the network the connection may be lost for a while.
+	var here := true
+	# Seconds that this stop has gone on after the time was over.
+	var grace := 0.0
+	# Seconds without a job, all together.
+	var idle := 0.0
+
+	func at() -> Vector2:
+		return Vector2(car.position.x,car.position.z)
+
+	func available() -> bool:
+		return here and job==null
+
+# Metres in a straight line to where somebody waits, at least and at most, and from
+# there to any other car. Then the metres of the trips themselves.
+var near := 120.0
+var away := 380.0
+var aside := 60.0
+var shortest := 350.0
+var longest := 1150.0
+# Offers that each free driver should have to choose from. One is enough for whoever
+# drives alone and competes with nobody.
+var choice := 2
+var workers: Dictionary[int,Worker] = {}
+var open: Array[Job] = []
+var rest := FIRST
+var random := RandomNumberGenerator.new()
+var streets: Streets
+var routes: Routes
+var walks: Walks
+var world: World3D
+var sight := PhysicsRayQueryParameters3D.new()
+var candidates: Array = []
+# Where the next offer will start, while its destination is being looked for.
+var origin: Stop
+var deck: Array = []
+var served := 0
+var tick := 0
+
+func _init() -> void:
+	random.randomize()
+	sight.collision_mask = 1
+
+func settle_in(map: Streets,place: World3D,sidewalks: Walks) -> void:
+	world = place
+	walks = sidewalks
+	if streets!=map:
+		streets = map
+		routes = Routes.new(map)
+
+func hire(seat: int,car: Node3D,seats: int,room: int) -> Worker:
+	var w := Worker.new()
+	w.seat = seat
+	w.car = car
+	w.seats = seats
+	w.room = room
+	workers[seat] = w
+	return w
+
+# Another match.
+func reset() -> void:
+	close()
+	workers.clear()
+	rest = FIRST
+	deck.clear()
+
+# Nothing more is offered, and what was going on is over.
+func close() -> void:
+	for job: Job in open.duplicate():
+		withdraw(job,What.LAPSED)
+	for w: Worker in workers.values():
+		call_off(w)
+	candidates.clear()
+	origin = null
+	rest = INF
+
+func dismiss(seat: int) -> void:
+	if workers.has(seat):
+		call_off(workers[seat])
+		workers.erase(seat)
+
+func call_off(w: Worker,why := What.DROPPED) -> void:
+	if w.job:
+		var job := w.job
+		job.state = State.LAPSED
+		w.job = null
+		told.emit(w.seat,why,job)
+
+func purse(seat: int) -> int:
+	return workers[seat].earned if workers.has(seat) else 0
+
+func deeds(seat: int) -> int:
+	return workers[seat].done if workers.has(seat) else 0
+
+# The seats, best first: more money, then more jobs, then who had that money first.
+func standings() -> Array:
+	var all := workers.values()
+	all.sort_custom(func(a,b):
+		if a.earned!=b.earned:
+			return a.earned>b.earned
+		if a.done!=b.done:
+			return a.done>b.done
+		return a.since<b.since if a.since!=b.since else a.seat<b.seat)
+	return all.map(func(w): return w.seat)
+
+# The time is over, but the car stands where it had to get.
+func finishing(w: Worker,dt: float) -> bool:
+	w.grace += dt
+	return w.grace<GRACE and is_at(w,w.job.target())
+
+func idle() -> Array:
+	return workers.values().filter(func(w): return w.available())
+
+func offers_for(w: Worker) -> Array:
+	return open.filter(func(job): return job.fits(w.seats,w.room))
+
+func step(dt: float) -> void:
+	tick += 1
+	for job: Job in open.duplicate():
+		job.patience -= dt
+		if job.patience<=0:
+			withdraw(job,What.LAPSED)
+	for w: Worker in workers.values():
+		if not w.job:
+			w.idle += dt
+			continue
+		w.job.left -= dt
+		if w.job.over() and not finishing(w,dt):
+			call_off(w,What.FAILED)
+			greet(w)
+	rest -= dt
+	if rest<=0:
+		var free := idle()
+		var w := neediest(free)
+		if w:
+			look(w,free)
+
+# The free driver with the least to choose from, if that is too little. Any of them when
+# there are several, so that every kind of vehicle gets loads of its own size.
+func neediest(free: Array) -> Worker:
+	var best: Array[Worker] = []
+	var least := choice-1
+	for w: Worker in free:
+		var count := offers_for(w).size()
+		if count<least:
+			best.clear()
+		if count<=least:
+			least = count
+			best.append(w)
+	return null if best.is_empty() else best[random.randi()%best.size()]
+
+# --- offers -----------------------------------------------------------------
+
+# Looks for a place to start and then for one to go to, one try at each step. It is near
+# a driver who has little to choose from, but the offer is for everybody.
+func look(w: Worker,free: Array) -> void:
+	var here := w.at()
+	if tick%90==0 or origin and crowded(origin.place):
+		origin = null
+		candidates.clear()
+	if not origin:
+		if candidates.is_empty():
+			candidates = streets.ways_near(here,away).filter(func(way):
+				var far: float = way.at(way.length/2).distance_to(here)
+				return way.length>=26 and far>near and far<away)
+		if not candidates.is_empty():
+			origin = begin_at(candidates[random.randi()%candidates.size()],w)
+		return
+	# Far enough and not too far, before looking any closer.
+	var way: Streets.Way
+	for i in 12:
+		way = streets.ways[random.randi()%streets.ways.size()]
+		var far := way.at(way.length/2).distance_to(origin.place)
+		if far>shortest*0.6 and far<longest*0.75:
+			break
+	var to := place_on(way)
+	if not to or to.place.distance_to(origin.place)<shortest*0.45 or to.title==origin.title:
+		return
+	var trip := routes.find([origin.way,origin.along],Vector2.ZERO,[to.way,to.along])
+	if trip and trip.length>shortest and trip.length<longest:
+		var job := make(origin,to,trip.length,w)
+		# Nobody gets more offers than the screen can show.
+		if free.all(func(o): return not job.fits(o.seats,o.room) or offers_for(o).size()<MOST):
+			publish(job,free)
+		origin = null
+
+func crowded(place: Vector2) -> bool:
+	return workers.values().any(func(w): return w.at().distance_to(place)<aside)
+
+func begin_at(way: Streets.Way,w: Worker) -> Stop:
+	var here := w.at()
+	var stop := place_on(way)
+	if not stop or stop.place.distance_to(here)<near or crowded(stop.place):
+		return null
+	var nose := Vector2(-w.car.basis.z.x,-w.car.basis.z.z)
+	var trip := routes.find(routes.locate(here,nose),nose,[stop.way,stop.along])
+	return stop if trip and trip.length<away*2.2 else null
+
+# A place where people can wait on the right-hand side of a street, or null.
+func place_on(way: Streets.Way) -> Stop:
+	if not way.busy or way.length<26 or way.title in NAMELESS:
+		return null
+	var stop := Stop.new()
+	stop.way = way
+	stop.along = random.randf_range(11,way.length-11)
+	var middle := way.at(stop.along)
+	var u := way.heading(stop.along)
+	var right := Vector2(-u.y,u.x)
+	var out := maxf(0,way.right-1)
+	while streets.kerb(middle+right*out)<0 and out<way.right+5:
+		out += 0.25
+	stop.road = middle+right*maxf(0,out-1.7)
+	var found := streets.walk_near(middle+right*(out+1),7)
+	if found.x<0:
+		return null
+	for k in range(-3,4):
+		if walks.shut(found.x,found.y+k):
+			return null
+	stop.loop = found.x
+	stop.index = found.y
+	stop.place = walks.spot(found.x,found.y,0.0)
+	var kerb := streets.kerb(stop.place)
+	if kerb<0.2 or kerb>3 or stop.place.distance_to(stop.road)>5 or (stop.place-middle).dot(right)<=0:
+		return null
+	# Close enough to the lane for some fifteen metres of it to be good to stop at.
+	if (stop.place-middle).dot(right)-way.lanes[-1]>LANE:
+		return null
+	# Neither inside a tree nor in somebody else's conversation.
+	if not streets.spots_near(stop.place,2.4).is_empty():
+		return null
+	stop.high = Walks.height(stop.place)
+	if absf(stop.high-Walks.height(stop.road))>0.8:
+		return null
+	if not clear(Walks.ground(stop.road)+Vector3.UP,Walks.ground(stop.place)+Vector3.UP):
+		return null
+	stop.title = name_of(stop.place,way.title)
+	return stop
+
+func clear(from: Vector3,to: Vector3) -> bool:
+	sight.from = from
+	sight.to = to
+	return world.direct_space_state.intersect_ray(sight).is_empty()
+
+# A landmark when there is one right there, otherwise the street.
+static func name_of(at: Vector2,street: String) -> String:
+	var best := 50.0
+	var title := Plan.said(street)
+	for p: Array in Plan.PLACES:
+		if p[1]=="axis":
+			continue
+		var far := at.distance_to(Vector2(p[2],p[3]))
+		if far<best:
+			best = far
+			title = p[0]
+	return title
+
+# The three companies take turns, in an order that nobody can guess. What there is to
+# carry suits the vehicle that is short of offers, and with it whoever has more room.
+func make(from: Stop,to: Stop,length: float,w: Worker) -> Job:
+	if deck.is_empty():
+		deck = Job.APPS+Job.APPS
+		for i in range(deck.size()-1,0,-1):
+			var j := random.randi()%(i+1)
+			var other: String = deck[i]
+			deck[i] = deck[j]
+			deck[j] = other
+	var job := Job.new()
+	# It travels in sixteen bits.
+	served = served%60000+1
+	job.id = served
+	job.app = deck.pop_back()
+	job.from = from
+	job.to = to
+	job.length = length
+	if job.rides():
+		job.people = random.randi_range(1,w.seats)
+	else:
+		job.boxes = random.randi_range(1,mini(w.room,MEALS) if job.app=="ifome" else w.room)
+	job.price()
+	return job
+
+func publish(job: Job,free: Array) -> void:
+	job.patience = PATIENCE
+	open.append(job)
+	rest = maxf(QUICKEST,REST/free.size())
+	candidates.clear()
+	for w: Worker in free:
+		if job.fits(w.seats,w.room):
+			told.emit(w.seat,What.OFFER,job)
+
+func withdraw(job: Job,why: What,but := -1) -> void:
+	open.erase(job)
+	if why==What.LAPSED:
+		job.state = State.LAPSED
+	for w: Worker in idle():
+		if w.seat!=but and job.fits(w.seats,w.room):
+			told.emit(w.seat,why,job)
+
+# --- what a driver asks for -------------------------------------------------
+
+# One request after the other, in the order in which they got here: nobody else can
+# come in between, so a job never has two owners.
+func accept(seat: int,id: int) -> bool:
+	var w: Worker = workers.get(seat)
+	if not w or not w.available():
+		return false
+	for job in open:
+		if job.id==id and job.fits(w.seats,w.room):
+			withdraw(job,What.TAKEN,seat)
+			job.owner = seat
+			job.state = State.COLLECT
+			job.left = Job.FETCH
+			w.job = job
+			w.grace = 0
+			told.emit(seat,What.GIVEN,job)
+			return true
+	return false
+
+# Whoever waited is in the car.
+func collect(seat: int,id: int) -> bool:
+	var job := job_of(seat,id)
+	if not job:
+		return false
+	var ok := job.state in [State.COLLECT,State.LOADING] and is_at(workers[seat],job.from)
+	if ok:
+		job.state = State.DELIVER
+		job.left = job.limit
+		workers[seat].grace = 0
+	told.emit(seat,What.STATE,job)
+	return ok
+
+func deliver(seat: int,id: int) -> bool:
+	var job := job_of(seat,id)
+	if not job:
+		return false
+	var w := workers[seat]
+	if not job.state in [State.DELIVER,State.UNLOADING] or not is_at(w,job.to):
+		told.emit(seat,What.STATE,job)
+		return false
+	job.state = State.DONE
+	job.bonus = job.extra()
+	w.earned += job.pay+job.bonus
+	w.done += 1
+	w.since = tick
+	w.job = null
+	told.emit(seat,What.PAID,job)
+	greet(w)
+	return true
+
+func job_of(seat: int,id: int) -> Job:
+	var w: Worker = workers.get(seat)
+	return w.job if w and w.job and w.job.id==id else null
+
+func is_at(w: Worker,stop: Stop) -> bool:
+	return w.at().distance_to(stop.place)<REACH+SLACK.x and absf(w.car.position.y-stop.high)<LEVEL+SLACK.y \
+		and w.car.velocity.length()<STOPPED+SLACK.z \
+		and clear(w.car.position+Vector3.UP,Vector3(stop.place.x,stop.high+1,stop.place.y))
+
+# Free again, or back on the network: here is what there is to do.
+func greet(w: Worker) -> void:
+	if w.job:
+		told.emit(w.seat,What.GIVEN,w.job)
+		return
+	for job: Job in offers_for(w):
+		told.emit(w.seat,What.OFFER,job)

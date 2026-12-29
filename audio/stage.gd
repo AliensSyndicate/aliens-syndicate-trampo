@@ -21,6 +21,8 @@ var sky: Weather
 var space: Space
 var was_manual := true
 var beat := 0
+# Seconds of the match that have not been heard yet.
+var owed := 0.0
 # Sounds of the work still to come: [seconds from now, sound].
 var due: Array = []
 # Microseconds spent, read and cleared by metrics.gd.
@@ -41,15 +43,23 @@ func _ready() -> void:
 	sky = Weather.new(hub)
 	space = Space.new()
 	fleet.noise.connect(fauna.startled)
+	tour.clashed.connect(fleet.clashed)
 	sky.thunder.connect(func(force): fauna.startled(tour.car.position,force))
 	tour.restarted.connect(reset)
-	tour.work.offered.connect(func(_job): hub.play("evento/oferta"))
+	# Only the first of several: with ten players there is always another one.
+	tour.work.offered.connect(func(_job):
+		if tour.work.offers.size()==1:
+			hub.play("evento/oferta"))
 	tour.work.accepted.connect(func(_job): hub.play("evento/aceita"))
 	tour.work.loaded.connect(func(_job): hub.play("evento/embarque"))
 	tour.work.hurried.connect(func(_job): hub.play("evento/tempo"))
+	tour.work.failed.connect(func(_job,_fetched):
+		hub.play("evento/tempo")
+		due.append([0.22,"evento/vaia"]))
 	tour.work.paid.connect(func(job):
 		hub.play("evento/entrega")
-		due.append([0.45,"evento/dinheiro"])
+		due.append([0.3,"evento/comemoracao"])
+		due.append([0.55,"evento/dinheiro"])
 		if job.bonus>0:
 			due.append([0.95,"evento/bonus"]))
 	place_ears()
@@ -84,9 +94,20 @@ func place_ears() -> void:
 		at = focus+Vector3.UP*28
 	ears.global_transform = Transform3D(cam.global_basis,at)
 
+# With several steps for each picture, all of them at once: nobody hears the difference.
 func _physics_process(dt: float) -> void:
 	if tour.paused:
 		return
+	owed += dt
+	if not is_physics_processing():
+		listen(owed)
+
+func _process(_dt: float) -> void:
+	if owed>0 and not tour.paused:
+		listen(owed)
+
+func listen(dt: float) -> void:
+	owed = 0
 	var began := Time.get_ticks_usec()
 	place_ears()
 	var high := float(tour.aerial)

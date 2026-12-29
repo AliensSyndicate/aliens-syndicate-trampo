@@ -121,7 +121,7 @@ func mean(title: String) -> Color:
 
 # What city_roads.gdshader makes of a colour of the streets, seen from afar.
 func worn(v: Color,z: float,down := false) -> Color:
-	var south := z>=300 or z< -760
+	var south := z>=400 or z< -501
 	var key := [v,south,down]
 	if looks.has(key):
 		return looks[key]
@@ -152,6 +152,15 @@ func worn(v: Color,z: float,down := false) -> Color:
 	looks[key] = out
 	return out
 
+# How far over the ground it is. What is inside a block is the ground, even where the
+# hill bends more than its large triangles do.
+static func above(p: Vector3,c: Color) -> float:
+	for land: Color in [Paving.LAND,Paving.YARD]:
+		var l := land.srgb_to_linear()
+		if Vector3(c.r-l.r,c.g-l.g,c.b-l.b).length()<0.01:
+			return 0
+	return p.y-Relief.height(p.x,p.z)
+
 # Every triangle of the ground, seen from above.
 func paint(mesh: ArrayMesh,lower: bool) -> void:
 	var a := mesh.surface_get_arrays(0)
@@ -163,7 +172,7 @@ func paint(mesh: ArrayMesh,lower: bool) -> void:
 		var q := points[order[i+1]]
 		var r := points[order[i+2]]
 		var middle := (p+q+r)/3
-		var off := middle.y-Relief.height(middle.x,middle.z)
+		var off := above(middle,colors[order[i]])
 		if (r-p).cross(q-p).normalized().y>0.5 and off<FLAT and (off< -FLAT)==lower:
 			fill(p,q,r,worn(colors[order[i]],middle.z))
 
@@ -180,7 +189,7 @@ func streets(mesh: ArrayMesh,heap: Heap,screen: PackedVector3Array) -> int:
 		var normal := (r-p).cross(q-p).normalized()
 		var middle := (p+q+r)/3
 		var tint := worn(colors[order[i]],middle.z,normal.y< -0.35)
-		var off := middle.y-Relief.height(middle.x,middle.z)
+		var off := above(middle,colors[order[i]])
 		if normal.y>0.5 and off<FLAT:
 			continue
 		# The linings of the tunnels are hidden from afar, and hide the city from inside.
@@ -264,7 +273,7 @@ func ground(cell: Vector2i,heap: Heap) -> void:
 	for j in many+1:
 		for i in many+1:
 			var p := from+Vector2(i,j)*STEP
-			heap.add(Vector3(p.x,Relief.height(p.x,p.y),p.y),Relief.normal(p.x,p.y),Color.WHITE,(p+Vector2.ONE*Plan.HALF)/(Plan.HALF*2))
+			heap.add(Vector3(p.x,Relief.height(p.x,p.y),p.y),Relief.normal(p.x,p.y),Color.WHITE,(p+Vector2.ONE*Plan.GRID)/(Plan.GRID*2))
 	for j in many:
 		for i in many:
 			var a := first+j*(many+1)+i
@@ -287,10 +296,10 @@ func commit(mesh: ArrayMesh,heap: Heap) -> void:
 
 # One triangle of the ground, row by row.
 func fill(a: Vector3,b: Vector3,c: Vector3,tint: Color) -> void:
-	var scale := SIDE*FINE/(Plan.HALF*2)
+	var scale := SIDE*FINE/(Plan.GRID*2)
 	var p: Array[Vector2] = []
 	for v: Vector3 in [a,b,c]:
-		p.append((Vector2(v.x,v.z)+Vector2.ONE*Plan.HALF)*scale)
+		p.append((Vector2(v.x,v.z)+Vector2.ONE*Plan.GRID)*scale)
 	p.sort_custom(func(u,v): return u.y<v.y)
 	var color := tint.linear_to_srgb()
 	for y in range(maxi(0,ceili(p[0].y-0.5)),mini(SIDE*FINE-1,floori(p[2].y-0.5))+1):

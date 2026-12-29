@@ -1,6 +1,9 @@
 extends RefCounted
 
 const BUCKET := ""
+# Address of the match server, "name:port". Empty while there is none: only builds of
+# development can then play on the network, with an address that is typed in.
+const MATCHES := ""
 const BUILD := 1
 
 static func development() -> bool:

@@ -9,8 +9,8 @@ const Streets = preload("../world/streets.gd")
 const Network = preload("../world/roads/network.gd")
 const Plan = preload("../world/city_plan.gd")
 const Soil = preload("../world/soil.gd")
-const PLACES := [Vector2(-230,929),Vector2(-225,-400),Vector2(-455,-78),Vector2(-300,92),Vector2(448,-520),Vector2(445,62),
-	Vector2(-100,-600),Vector2(820,380),Vector2(650,-100),Vector2(-700,0),Vector2(0,850),Vector2(500,600)]
+const PLACES := [Vector2(-470,690),Vector2(-556,-141),Vector2(-624,-205),Vector2(-500,340),Vector2(117,-261),Vector2(114,321),
+	Vector2(-439,-429),Vector2(411,395),Vector2(319,47),Vector2(-690,20),Vector2(-302,592),Vector2(340,500)]
 const SECONDS := 100
 var failed := false
 var touching := {}

@@ -32,7 +32,7 @@ var blank := false
 
 # Once for each picture, however many steps of the match it takes.
 func _process(_dt: float) -> void:
-	var overview_now: bool = tour.aerial and tour.paused and cam.size >= 1800.0
+	var overview_now: bool = tour.aerial and tour.paused and cam.size >= tour.MAX_MAP_SIZE*0.7
 	if overview_now and showing_overview and last_cam_pos == cam.position and is_equal_approx(last_cam_size,cam.size):
 		return
 	last_cam_pos = cam.position
@@ -76,7 +76,7 @@ func closer(a: Marker3D,b: Marker3D) -> bool:
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	showing_overview = tour.aerial and tour.paused and cam.size >= 1800.0
+	showing_overview = tour.aerial and tour.paused and cam.size >= tour.MAX_MAP_SIZE*0.7
 	if showing_overview:
 		overview(size)
 	else:

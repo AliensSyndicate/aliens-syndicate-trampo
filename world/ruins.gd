@@ -24,6 +24,15 @@ func mark(spot: int,at: Vector2,down: bool) -> void:
 		return
 	merge(spot,at,down,entries[spot].revision+1 if entries.has(spot) else 1)
 
+# A phone that breaks something shows it at once, before the server has said so. Whatever
+# the server then says of that place is newer than this.
+func guess(spot: int,at: Vector2) -> void:
+	if not standing(spot):
+		return
+	var known: int = entries[spot].revision if entries.has(spot) else 0
+	merge(spot,at,true,known+1)
+	entries[spot].revision = known-1
+
 func merge(spot: int,at: Vector2,down: bool,revision: int) -> bool:
 	var e: Entry = entries.get(spot)
 	if e and e.revision>=revision:

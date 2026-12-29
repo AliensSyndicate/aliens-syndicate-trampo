@@ -6,6 +6,9 @@ var shop: Button
 var url := ""
 
 func _ready() -> void:
+	if OS.has_feature("dedicated_server") or "--server" in OS.get_cmdline_user_args():
+		get_tree().change_scene_to_file.call_deferred("res://net/server.tscn")
+		return
 	Router.unlocked = false
 	setup()
 	brand()
