@@ -171,7 +171,7 @@ func examine(places: Array) -> void:
 						pace = box[3]
 						what = box[2]
 			reacting[i] = [closest,pace,what]
-			if a.kind==Agent.Kind.BIRD or trapped.get(i,0)>0 or a.speed>0 and a.clip=="walk":
+			if a.kind==Agent.Kind.BIRD or trapped.get(i,0)>0 or a.speed>0 and a.clip==a.gait:
 				# A flock leaves together, also because of a crash; and whoever something
 				# stopped upon walks out.
 				pass
@@ -190,7 +190,7 @@ func examine(places: Array) -> void:
 					var key := "%s x %s #%d" % [box[2],a.name,a.id]
 					if box[3]<0.6:
 						held = true
-					elif not busy and a.mode!=Agent.Mode.PLAINT:
+					elif not busy and a.mode!=Agent.Mode.PLAINT and a.place.distance_to(crowd.focus)<crowd.SIGHT-5:
 						ignored[key] = ignored.get(key,0)+1
 					elif dodged.has(i):
 						crossed_through[i] = box[3]

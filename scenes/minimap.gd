@@ -18,8 +18,9 @@ const ROAD := Color(0.97,0.98,1.0,0.90)
 const BACK := Color(0.08,0.10,0.14,0.60)
 const INK := Color("101319")
 const RIM := Color("f8fafc")
-const RIM_SHADOW := Color(0.06,0.07,0.10,0.34)
+const RIM_SHADOW := Color(0.06,0.07,0.10,0.28)
 const RIM_ACCENT := Color("1ce8b5")
+const TILT := 0.065
 const Sheet = preload("sheet.gd")
 const State = preload("../work/job.gd").State
 const Market = preload("../work/market.gd")
@@ -62,18 +63,26 @@ func setup(scene: Node3D) -> void:
 	sheet.add_child(pen)
 	add_child(sheet)
 	paint.shader = preload("minimap.gdshader")
-	for part: Array in [["streets",sheet.get_texture()],["span",float(SPAN)],["reach",REACH],["low",LOW],["road",ROAD],["back",BACK]]:
+	for part: Array in [["streets",sheet.get_texture()],["span",float(SPAN)],["reach",REACH],["low",LOW],["tilt",TILT],["road",ROAD],["back",BACK]]:
 		paint.set_shader_parameter(part[0],part[1])
 	material = paint
-	# Bold white + jet-black circular bezel matching the new HUD palette.
+	# Rounded semi-transparent hexagon frame matching the driving buttons.
 	mark(border,func():
 		var mid := Vector2(SIDE,SIDE)*0.5
-		var outer_r := SIDE*0.5-2.0
-		border.draw_arc(mid+Vector2(1.5,2.5),outer_r+1.0,0.0,TAU,72,RIM_SHADOW,4.5,true)
-		border.draw_arc(mid,outer_r,0.0,TAU,72,RIM,4.5,true)
-		border.draw_arc(mid,outer_r+1.5,0.0,TAU,72,INK,2.5,true)
-		border.draw_arc(mid,outer_r-2.5,0.0,TAU,72,INK,2.0,true)
-		border.draw_arc(mid,outer_r-6.5,0.0,TAU,72,Color(RIM_ACCENT,0.45),1.5,true))
+		var outer_r := SIDE*0.5-3.0
+		var shd := hex_points(mid+Vector2(1.5,2.5),outer_r+1.0)
+		shd.append(shd[0])
+		border.draw_polyline(shd,RIM_SHADOW,4.5,true)
+		var outer := hex_points(mid,outer_r)
+		outer.append(outer[0])
+		border.draw_polyline(outer,Color(RIM,0.88),4.5,true)
+		border.draw_polyline(outer,Color(INK,0.88),2.4,true)
+		var inner := hex_points(mid,outer_r-6.0)
+		inner.append(inner[0])
+		border.draw_polyline(inner,Color(RIM_ACCENT,0.42),1.5,true))
+	border.size = Vector2(SIDE,SIDE)
+	border.pivot_offset = border.size*0.5
+	border.rotation = TILT
 	border.visible = true
 	mark(north,func():
 		var font: Font = ThemeDB.fallback_font
@@ -100,6 +109,25 @@ func setup(scene: Node3D) -> void:
 	arrow.visible = true
 	arrow.position = spot(here)
 	follow()
+
+static func hex_points(center: Vector2,r: float,cut := 0.26) -> PackedVector2Array:
+	var corners := PackedVector2Array()
+	for i in 6:
+		var a := -PI*0.5+i*(TAU/6.0)
+		corners.append(center+Vector2(cos(a),sin(a))*r)
+	var pts := PackedVector2Array()
+	var steps := 5
+	for i in 6:
+		var prev := corners[(i+5)%6]
+		var curr := corners[i]
+		var next := corners[(i+1)%6]
+		var p0 := curr.lerp(prev,cut)
+		var p2 := curr.lerp(next,cut)
+		for s in steps+1:
+			var t := float(s)/float(steps)
+			var inv := 1.0-t
+			pts.append(p0*(inv*inv)+curr*(2.0*inv*t)+p2*(t*t))
+	return pts
 
 # Drawn once: from then on it only moves.
 func mark(sign_of: Control,look: Callable) -> void:

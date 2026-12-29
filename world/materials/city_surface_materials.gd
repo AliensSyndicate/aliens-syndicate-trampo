@@ -20,6 +20,9 @@ static func roads() -> ShaderMaterial:
 	_roads.set_shader_parameter("tex_walk", load(walk_path if use_gataki else "res://world/materials/textures/concreto/con_cinza_medio_albedo.png"))
 	_roads.set_shader_parameter("tex_concrete", load("res://world/materials/textures/concreto/con_estrutural_viaduto_albedo.png"))
 	_roads.set_shader_parameter("tex_grass", load("res://world/materials/textures/grama/gra_parque_densa_albedo.png"))
+	# O piso das praças, que vem das mesmas peças dos prédios, e o desenho dos canteiros.
+	_roads.set_shader_parameter("tex_floor", load("res://world/materials/facades/cor.png"))
+	_roads.set_shader_parameter("gardens", load("res://world/roads/gardens.png"))
 	return _roads
 
 static func buildings() -> ShaderMaterial:
@@ -27,12 +30,9 @@ static func buildings() -> ShaderMaterial:
 		return _buildings
 	_buildings = ShaderMaterial.new()
 	_buildings.shader = load("res://world/materials/city_buildings.gdshader")
-	_buildings.set_shader_parameter("tex_hist_plaster", load("res://world/materials/textures/fachadas_antigas/ant_reboco_bege_albedo.png"))
-	_buildings.set_shader_parameter("tex_hist_ornament", load("res://world/materials/textures/fachadas_antigas/ant_moldura_estuque_ornamento_albedo.png"))
-	_buildings.set_shader_parameter("tex_mod_glass", load("res://world/materials/textures/fachadas_modernas/mod_torre_vidro_01_albedo.png"))
-	_buildings.set_shader_parameter("tex_mod_grid", load("res://world/materials/textures/fachadas_modernas/mod_grade_cinza_19a_albedo.png"))
-	_buildings.set_shader_parameter("tex_storefront", load("res://world/materials/textures/fachadas_comerciais/com_porta_aco_pintada_albedo.png"))
-	_buildings.set_shader_parameter("tex_roof", load("res://world/materials/textures/concreto/con_cinza_medio_albedo.png"))
+	# As peças de fachada, uma por camada. São feitas por art/fachadas/src/kit.py.
+	_buildings.set_shader_parameter("cor", load("res://world/materials/facades/cor.png"))
+	_buildings.set_shader_parameter("relevo", load("res://world/materials/facades/relevo.png"))
 	return _buildings
 
 static func props() -> ShaderMaterial:

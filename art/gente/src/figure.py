@@ -25,6 +25,10 @@ def blob(x, y, w, h, soft=0.25):
 def over(mask, by):
     return np.maximum(mask, by)
 
+# Middle of the eyes in the space of the head, which is about 1 high: the faces are drawn
+# as in an anime, with the eyes low, tall and wide apart.
+EYE = (.142, -.004)
+
 class Figure:
     def __init__(s, height=1.78, sex="m", head=1.0, shoulders=1.0, chest=1.0, waist=1.0, hips=1.0,
                  belly=0.0, bust=0.0, arm=1.0, leg=1.0, legs=0.515, neck=1.0, seated=False, face=None):
@@ -33,7 +37,8 @@ class Figure:
         s.face = dict(age=0, brow=1.0, lips=0.4, beard=0.0, moustache=0.0, eye=1.0, jaw=1.0, nose=1.0, lash=0.0, smile=0.0, glasses=None)
         s.face.update(face or {})
         s.arm_k, s.leg_k = arm * k, leg * k
-        s.hh = 0.238 * head
+        # A little larger than in life, as in an anime.
+        s.hh = 0.254 * head
         s.drop = 0.46 * k if seated else 0.0
         top = height
         s.center = V(0, top - s.hh / 2, 0.018 * k)
@@ -187,23 +192,23 @@ class Figure:
         f, j = s.sex == "f", s.face["jaw"]
         nose, age = s.face["nose"], s.face["age"]
         kid = s.face.get("kid", 0)
-        jx, r = (.175 if f else .205) * j, (.075 if f else .092) * j
+        jx, r = (.150 if f or kid else .186) * j, (.070 if f or kid else .086) * j
         parts = [ell((0, .13, -.045), (.325, .37, .405)), ell((0, -.08, .10), (.262, .37, .272))]
         for m in (1, -1):
-            parts.append(cone((m * jx, -.20 - .03 * j, .0), (m * .055 * j, -.425, .235), r, .070 * (1 if f else 1.12)))
+            parts.append(cone((m * jx, -.20 - .03 * j, .0), (m * (.034 if f or kid else .050) * j, -.425, .235), r, .060 * (1 if f or kid else 1.18)))
             parts.append(ell((m * .165, -.075, .235), (.095, .075, .08)))
         parts.append(ell((0, -.422, .272), (.082 * (0.85 if f else 1.1), .066, .066)))
         face = smooth(.085, *parts)
-        brow = cone((-.15, .105, .315), (.15, .105, .315), .036 if f else .05)
+        brow = cone((-.15, .105, .310), (.15, .105, .310), .034 if f or kid else .042)
         face = smooth(.07, face, brow)
-        face = carve(.05, face, *[ell((m * .135, .025, .425), (.092, .062, .085)) for m in (1, -1)])
-        face = smooth(.018, face, *[ell((m * .133, .018, .268), (.082, .082, .082)) for m in (1, -1)])
-        n = nose
+        face = carve(.05, face, *[ell((m * EYE[0], EYE[1], .430), (.100, .080, .072)) for m in (1, -1)])
+        face = smooth(.018, face, *[ell((m * EYE[0], EYE[1], .262), (.090, .092, .084)) for m in (1, -1)])
+        n = nose * .66
         top = .0 if kid else .055
         face = smooth(.035, face, cone((0, top, .318), (0, -.100, .392 + .022 * n), .024, .037 * n))
         face = smooth(.022, face, ell((0, -.122, .392 + .022 * n), (.047 * n, .040, .046)), *[ell((m * .044 * n, -.136, .362), (.030 * n, .027, .038)) for m in (1, -1)])
         full = .8 + .6 * s.face["lips"]
-        face = smooth(.02, face, ell((0, -.238, .352), (.092, .020 * full, .044)), ell((0, -.282, .346), (.080, .024 * full, .046)))
+        face = smooth(.02, face, ell((0, -.242, .346), (.074, .014 * full, .040)), ell((0, -.280, .342), (.064, .018 * full, .042)))
         if age:
             face = carve(.05, face, *[cone((m * .10, -.13, .40), (m * .145, -.26, .355), .012) for m in (1, -1)])
         for m in (1, -1):
@@ -226,61 +231,64 @@ class Figure:
         front = step(.05, .14, z)
         woman = s.sex == "f"
         # Soft colour: cheeks, nose and ears are warmer, temples and jaw a bit darker.
-        ink.warm = over(ink.warm, .34 * blob(a - .175, y + .10, .10, .085, .7) * front)
-        ink.warm = over(ink.warm, .30 * blob(x, y + .125, .07, .06, .7) * front)
+        ink.warm = over(ink.warm, .40 * blob(a - .185, y + .115, .085, .055, .8) * front)
+        ink.warm = over(ink.warm, .16 * blob(x, y + .125, .05, .045, .8) * front)
         ink.warm = over(ink.warm, .35 * step(.29, .34, a) * (np.abs(y) < .13))
-        ink.shade *= 1 - .22 * blob(a - .135, y - .055, .115, .06, .8) * front
-        ink.shade *= 1 - .16 * blob(x, y + .185, .05, .045, .9) * front
-        ink.shade *= 1 - .20 * blob(x, y + .335, .10, .025, .9) * front
-        ink.shade *= 1 - .30 * blob(a - .045, y + .150, .022, .014, .6) * front
-        ink.shade *= 1 + .14 * blob(x, y + .03, .022, .10, .9) * front
-        ink.shade *= 1 + .10 * blob(a - .16, y + .05, .07, .035, .9) * front
-        ink.shade *= 1 + .08 * blob(x, y - .25, .17, .09, .9) * front
+        ink.shade *= 1 - .07 * blob(a - .135, y - .075, .115, .05, .8) * front
+        # The nose is a small shade below its tip, and a light on it.
+        ink.shade *= 1 - .34 * blob(x, y + .150, .030, .011, .5) * front
+        ink.shade *= 1 + .12 * blob(x, y + .10, .016, .035, .8) * front
+        ink.shade *= 1 - .14 * blob(x, y + .322, .06, .014, .9) * front
         ink.shade *= 1 - .45 * blob(a - .335, y + .0, .02, .055, .7) * (z < .03) * (z > -.09)
-        # Eyes.
-        e = f["eye"]
-        ex, ey = a - .133, y - .022
-        tilt = ey - ex * .10
-        w, h = .072 * e ** .5, .037 * e
-        lid = np.sqrt(np.maximum(0, 1 - (ex / w) ** 2))
-        up, lo = h * lid * (1.0 - .10 * f["age"]), -h * .72 * lid
+        # Eyes: tall, with a large iris that gets lighter downwards and two glints. The
+        # line above is thick and the one below only a hint.
+        e = f["eye"] ** .6
+        big = 1.0 if woman or f.get("kid") else .84
+        ex, ey = a - EYE[0], y - EYE[1]
+        tilt = ey - ex * (.16 if woman else .08)
+        w, h = .083 * e ** .5, .062 * e * big
+        lid = np.sqrt(np.maximum(0, 1 - np.abs(ex / w) ** 2.4))
+        up, lo = h * lid * (1.0 - .22 * f["age"]), -h * .92 * lid
         inside = step(-.004, .004, np.minimum(up - tilt, tilt - lo)) * (np.abs(ex) < w) * front
         ink.accent = over(ink.accent, inside)
-        ink.shade = np.where(inside > .5, 1.08 - .35 * step(.0, h, tilt), ink.shade)
+        ink.shade = np.where(inside > .5, 1.10 - .40 * step(h * .25, h, tilt), ink.shade)
         ink.warm *= 1 - inside
-        r = np.sqrt((ex + .002) ** 2 + (tilt - .002) ** 2)
-        iris = (1 - step(.030 * e, .036 * e, r)) * inside
+        r = np.sqrt(((ex + .004) / .74) ** 2 + (tilt - .002) ** 2) / (h * .93)
+        iris = (1 - step(.93, 1.03, r)) * inside
         ink.accent *= 1 - iris
         ink.second = over(ink.second, iris * .85)
-        ink.shade = ink.shade * (1 - iris) + iris * (.85 + .9 * step(0, .03, -tilt))
-        ink.shade *= 1 - (1 - step(.012, .017, r)) * inside * .8
-        glint = blob(ex - .010, tilt - .013, .009, .009, .3) * inside
-        ink.shade = ink.shade * (1 - glint) + 1.75 * glint
-        line = (.0095 if woman or f["lash"] else .0075) + .005 * f["lash"]
-        lash = (1 - step(line * .6, line * 1.5, np.abs(tilt - up))) * (np.abs(ex) < w * 1.06) * front
-        wing = (1 - step(.005, .013, np.abs(tilt - .010 - (ex - w) * .55))) * (ex > w * .8) * (ex < w * (1.28 if f["lash"] else 1.0)) * front
-        dark = np.maximum(lash, wing if f["lash"] else 0)
-        ink.shade *= 1 - .86 * dark
+        glow = step(h * .35, -h * .75, tilt)
+        ink.shade = ink.shade * (1 - iris) + iris * (.62 + 1.25 * glow)
+        ink.shade *= 1 - .45 * (step(.76, .90, r) * iris)
+        ink.shade *= 1 - (1 - step(.34, .46, r)) * inside * .82
+        ink.shade *= 1 - .45 * step(h * .30, h * .95, tilt) * inside
+        for gx, gy, size in ((.014, h * .40, h * .27), (-.017, -h * .44, h * .13)):
+            glint = (1 - step(size * .75, size * 1.15, np.hypot(ex - gx, tilt - gy))) * inside
+            ink.shade = ink.shade * (1 - glint) + 1.9 * glint
+            ink.accent = over(ink.accent, glint)
+        line = ((.0135 if woman else .0105) + .004 * f["lash"]) * (.7 + .6 * np.clip(ex / w, 0, 1))
+        lash = (1 - step(line * .7, line * 1.4, np.abs(tilt - up - .003))) * (np.abs(ex) < w * 1.05) * front
+        wing = (1 - step(.005, .012, np.abs(tilt - .008 - (ex - w) * .75))) * (ex > w * .82) * (ex < w * (1.24 if woman else 1.08)) * front
+        dark = np.maximum(lash, wing)
+        ink.shade *= 1 - .90 * dark
         ink.accent *= 1 - dark
-        under = (1 - step(.003, .010, np.abs(tilt - lo))) * (np.abs(ex) < w) * front
-        ink.shade *= 1 - .35 * under
-        ink.shade *= 1 - .28 * (1 - step(.004, .014, np.abs(tilt - up - .022))) * (np.abs(ex) < w) * front
+        ink.shade *= 1 - .42 * (1 - step(.002, .008, np.abs(tilt - lo))) * step(-w * .2, w * .7, ex) * (np.abs(ex) < w) * front
+        ink.shade *= 1 - .22 * (1 - step(.002, .008, np.abs(tilt - up - .024))) * (np.abs(ex) < w * .9) * front
         # Brows use the hair colour.
         b = f["brow"]
-        bx = (a - .055) / .185
-        arch = .100 + .030 * np.sin(np.clip(bx, 0, 1) * 2.4) - .022 * np.clip(bx - .6, 0, 1) - f.get("frown", 0) * .03 * (1 - np.clip(bx, 0, 1))
-        thick = (.012 if woman else .020) * b * (1 - .55 * np.clip(bx, 0, 1) ** 2)
-        brow = (1 - step(thick * .65, thick * 1.25, np.abs(y - arch))) * step(-.05, .08, bx) * (1 - step(.92, 1.05, bx)) * front
-        ink.second = over(ink.second, brow * .92)
-        # Mouth.
+        bx = (a - .060) / .180
+        arch = .118 + .030 * np.sin(np.clip(bx, 0, 1) * 2.4) - .020 * np.clip(bx - .6, 0, 1) - f.get("frown", 0) * .03 * (1 - np.clip(bx, 0, 1))
+        thick = (.0095 if woman else .0165) * b * (1 - .75 * np.clip(bx, 0, 1) ** 2)
+        brow = (1 - step(thick * .75, thick * 1.15, np.abs(y - arch))) * step(-.03, .05, bx) * (1 - step(.94, 1.02, bx)) * front
+        ink.second = over(ink.second, brow * .95)
+        # Mouth: a line that thins out to the sides, and a touch of colour below it.
         smile = f["smile"]
-        m = y + .262 - smile * 1.3 * x * x
-        half = .098
+        m = y + .262 - smile * 1.7 * x * x
+        half = .070 + .016 * smile
         side = np.sqrt(np.maximum(0, 1 - (x / half) ** 2))
-        lips = step(-.004, .008, np.minimum(.026 * side * (.7 + .6 * f["lips"]) - m, m + .034 * side * (.7 + .6 * f["lips"]))) * (a < half) * front
-        ink.warm = over(ink.warm, lips * (.55 + .45 * f["lips"]))
-        ink.shade *= 1 - lips * .10
-        ink.shade *= 1 - .72 * (1 - step(.003, .009, np.abs(m))) * (a < half * 1.02) * front
+        lips = step(-.004, .008, np.minimum(.014 * side * (.5 + .7 * f["lips"]) - m, m + .026 * side * (.5 + .7 * f["lips"]))) * (a < half) * front
+        ink.warm = over(ink.warm, lips * (.22 + .55 * f["lips"]))
+        ink.shade *= 1 - .74 * (1 - step(.0025, .0025 + .0065 * (.35 + .65 * side), np.abs(m))) * (a < half * 1.04) * front
         # Beard shadow, beard and moustache.
         chin = step(-.13, -.24, y) * (1 - lips)
         jaw = np.maximum(chin * step(-.02, .05, z), step(-.02, -.12, y) * step(.20, .24, a) * step(-.10, -.02, z))

@@ -1,0 +1,31 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://o1ci60pn7jm0"
+path.bptc="res://.godot/imported/cor.png-d28a51ce620caaa383953de9a0c18854.bptc.ctexarray"
+path.astc="res://.godot/imported/cor.png-d28a51ce620caaa383953de9a0c18854.astc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://world/materials/facades/cor.png"
+dest_files=["res://.godot/imported/cor.png-d28a51ce620caaa383953de9a0c18854.bptc.ctexarray", "res://.godot/imported/cor.png-d28a51ce620caaa383953de9a0c18854.astc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/high_quality_mode=0
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=0
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=7
+slices/vertical=5

@@ -12,6 +12,9 @@ const Distance = preload("../world/view/distance.gd")
 const Ranges = preload("../world/view/ranges.gd")
 const Paving = preload("../world/roads/paving.gd")
 const Materials = preload("../world/materials/city_surface_materials.gd")
+const Masses = preload("masses.gd")
+const Gardens = preload("../world/roads/gardens.gd")
+const Fronts = preload("../world/roads/fronts.gd")
 # Side of the ground texture, and how many times larger it is painted.
 const SIDE := 2048
 const FINE := 2
@@ -42,6 +45,10 @@ class Heap:
 		return points.size()-1
 
 var picture: Image
+var gardens: Gardens
+# The pieces of the fronts and pavements, so many to a row.
+var sheet: Image
+const ACROSS := 7
 # Mean colour of each texture of the streets, and the looks already worked out.
 var means := {}
 var looks := {}
@@ -58,6 +65,7 @@ func make() -> int:
 			print("distance.res is up to date")
 			return OK
 	Relief.open()
+	gardens = Gardens.new(net.tables().get("PARKS",[]))
 	picture = Image.create_empty(SIDE*FINE,SIDE*FINE,false,Image.FORMAT_RGB8)
 	# Beyond the last houses, as the horizon.
 	picture.fill(Color("586470"))
@@ -69,6 +77,7 @@ func make() -> int:
 	var out := Distance.new()
 	out.stamp = net.stamp
 	out.look = Distance.looks()
+	var few: Masses = load(Masses.HERE)
 	var before := 0
 	var after := [0,0]
 	var solid := 0
@@ -83,7 +92,11 @@ func make() -> int:
 			before += streets(sector.roads,heap,screen)
 			if sector.volumes:
 				box = box.merge(sector.volumes.get_aabb())
-				before += masses(sector.volumes,blocks,screen)
+				before += sector.volumes.surface_get_array_index_len(0)/3
+			if sector.details:
+				box = box.merge(sector.details.get_aabb())
+			if few.meshes[x*Plan.COUNT+z]:
+				masses(few.meshes[x*Plan.COUNT+z],blocks,screen)
 			ground(cell,heap)
 			var mesh := ArrayMesh.new()
 			# The ground has its picture; the buildings, the same material as up close.
@@ -124,6 +137,30 @@ func mean(title: String) -> Color:
 		means[title] = Color(sum.r/many,sum.g/many,sum.b/many)
 	return means[title]
 
+# And of one of the pavements of art/fachadas.
+func tile(layer: int) -> Color:
+	if not means.has(layer):
+		if not sheet:
+			sheet = Image.load_from_file(ProjectSettings.globalize_path("res://world/materials/facades/cor.png"))
+		var side := sheet.get_width()/ACROSS
+		var sum := Vector3.ZERO
+		var many := 0
+		for x in range(0,side,4):
+			for y in range(0,side,4):
+				var c := sheet.get_pixel(layer%ACROSS*side+x,layer/ACROSS*side+y).srgb_to_linear()
+				sum += Vector3(c.r,c.g,c.b)
+				many += 1
+		sum /= many
+		means[layer] = Color(sum.x,sum.y,sum.z)
+	return means[layer]
+
+# A place in a square, from afar.
+func lawn(at: Vector2,grass: Color) -> Color:
+	var park := gardens.around(at)
+	if not park or gardens.bed(at,park)>0:
+		return grass
+	return tile((Fronts.MOSAICO_B if at.x< -300 or at.y>300 else Fronts.MOSAICO_A) if gardens.pattern(at,park)>0 else Fronts.PISO)*Color(0.64,0.61,0.56)
+
 # What city_roads.gdshader makes of a colour of the streets, seen from afar.
 func worn(v: Color,z: float,down := false) -> Color:
 	var south := z>=400 or z< -501
@@ -143,10 +180,10 @@ func worn(v: Color,z: float,down := false) -> Color:
 	var out := v*Color.WHITE.lerp(stone*1.40,0.50)
 	var road := (tar*Color(0.92,0.94,0.98)).clamp(Color(0.03,0.03,0.03),Color(0.55,0.55,0.55))
 	out = out.lerp(road,like.call(ROADS,0.04))
-	out = out.lerp(slabs*Color(0.96,0.95,0.92),like.call([Paving.WALK],0.09))
+	out = out.lerp(slabs*Color(0.66,0.64,0.60),like.call([Paving.WALK],0.09))
 	out = out.lerp(stone*Color(1.18,1.15,1.08),like.call([Paving.KERBSTONE],0.10))
 	out = out.lerp(mean("tex_grass")*Color(0.92,1.14,0.78),like.call([Paving.LAND],0.16))
-	out = out.lerp((stone*1.02).lerp(slabs*0.92,0.45),like.call([Paving.YARD],0.08))
+	out = out.lerp(tile(Fronts.PISO)*Color(0.64,0.61,0.56),like.call([Paving.YARD],0.08))
 	# The underside of a viaduct has nearly the colour of the asphalt of the Paulista.
 	var bare := maxf(like.call([Paving.CONCRETE],0.08),like.call([Paving.LINING],0.05))
 	if down:
@@ -179,7 +216,9 @@ func paint(mesh: ArrayMesh,lower: bool) -> void:
 		var middle := (p+q+r)/3
 		var off := above(middle,colors[order[i]])
 		if (r-p).cross(q-p).normalized().y>0.5 and off<FLAT and (off< -FLAT)==lower:
-			fill(p,q,r,worn(colors[order[i]],middle.z))
+			var land := Paving.LAND.srgb_to_linear()
+			var c := colors[order[i]]
+			fill(p,q,r,worn(c,middle.z),Vector3(c.r-land.r,c.g-land.g,c.b-land.b).length()<0.01)
 
 # Keeps the shape of what stands over the ground.
 func streets(mesh: ArrayMesh,heap: Heap,screen: PackedVector3Array) -> int:
@@ -207,18 +246,20 @@ func streets(mesh: ArrayMesh,heap: Heap,screen: PackedVector3Array) -> int:
 				heap.plain.append(k)
 	return order.size()/3
 
-# The buildings are already as simple as they can be up close. Farther still, the
-# storeys of each wall become a single face.
-func masses(mesh: ArrayMesh,heap: Heap,screen: PackedVector3Array) -> int:
+# The buildings with few faces, which tools/roads.gd makes. Farther still, the storeys
+# of each wall become a single face, with the looks of the largest part of it.
+func masses(mesh: ArrayMesh,heap: Heap,screen: PackedVector3Array) -> void:
 	var a := mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var uvs: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var order: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var shift := heap.points.size()
 	for i in points.size():
-		heap.add(points[i],normals[i],colors[i])
-	# Ends of the wall, seen from above, to [normal, lowest, highest, area by colour].
+		heap.add(points[i],normals[i],colors[i],uvs[i])
+	# Ends of the wall, seen from above, to [normal, lowest, highest, area by colour, and
+	# by colour where on its piece it is: at both ends, and by height].
 	var walls := {}
 	for i in range(0,order.size(),3):
 		var corners: Array[Vector3] = []
@@ -237,12 +278,22 @@ func masses(mesh: ArrayMesh,heap: Heap,screen: PackedVector3Array) -> int:
 			continue
 		ends.sort()
 		var key := [ends[0],ends[1],normal.snappedf(0.1)]
-		var wall: Array = walls.get_or_add(key,[normal,INF,-INF,{}])
+		var wall: Array = walls.get_or_add(key,[normal,INF,-INF,{},{}])
 		for p in corners:
 			wall[1] = minf(wall[1],p.y)
 			wall[2] = maxf(wall[2],p.y)
 		var tint := colors[order[i]]
 		wall[3][tint] = wall[3].get(tint,0.0)+(corners[1]-corners[0]).cross(corners[2]-corners[0]).length()
+		var on: Array = wall[4].get_or_add(tint,[0.0,0.0,INF,0.0,-INF,0.0])
+		for k in 3:
+			var uv := uvs[order[i+k]]
+			on[0 if Vector2(corners[k].x,corners[k].z).snappedf(0.01)==ends[0] else 1] = uv.x
+			if corners[k].y<on[2]:
+				on[2] = corners[k].y
+				on[3] = uv.y
+			if corners[k].y>on[4]:
+				on[4] = corners[k].y
+				on[5] = uv.y
 	for key: Array in walls:
 		var wall: Array = walls[key]
 		var tint := Color.WHITE
@@ -251,6 +302,11 @@ func masses(mesh: ArrayMesh,heap: Heap,screen: PackedVector3Array) -> int:
 			if wall[3][c]>most:
 				most = wall[3][c]
 				tint = c
+		var on: Array = wall[4][tint]
+		var slope: float = (on[5]-on[3])/maxf(0.01,on[4]-on[2])
+		var foot: float = on[3]+(wall[1]-on[2])*slope
+		var head: float = on[3]+(wall[2]-on[2])*slope
+		var spots := [Vector2(on[0],foot),Vector2(on[1],foot),Vector2(on[1],head),Vector2(on[0],head)]
 		var normal: Vector3 = wall[0]
 		var low := Vector3(key[0].x,wall[1],key[0].y)
 		var far := Vector3(key[1].x,wall[1],key[1].y)
@@ -260,16 +316,17 @@ func masses(mesh: ArrayMesh,heap: Heap,screen: PackedVector3Array) -> int:
 			var swap := low
 			low = far
 			far = swap
+			spots = [spots[1],spots[0],spots[3],spots[2]]
 		var first := heap.points.size()
-		for p: Vector3 in [low,far,far+up,low+up]:
-			heap.add(p,normal,tint)
+		var sheet := [low,far,far+up,low+up]
+		for k in 4:
+			heap.add(sheet[k],normal,tint,spots[k])
 		for k: int in [0,1,2,0,2,3]:
 			heap.plain.append(first+k)
 		if up.y>TALL:
 			var into := -normal*INSET
 			for p: Vector3 in [low,far,far+up,low,far+up,low+up]:
 				screen.append(p+into-Vector3.UP*INSET*float(p.y>wall[1]+0.1))
-	return order.size()/3
 
 func ground(cell: Vector2i,heap: Heap) -> void:
 	var from := Plan.bounds(cell).position
@@ -300,7 +357,7 @@ func commit(mesh: ArrayMesh,heap: Heap) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[],lods)
 
 # One triangle of the ground, row by row.
-func fill(a: Vector3,b: Vector3,c: Vector3,tint: Color) -> void:
+func fill(a: Vector3,b: Vector3,c: Vector3,tint: Color,square := false) -> void:
 	var scale := SIDE*FINE/(Plan.GRID*2)
 	var p: Array[Vector2] = []
 	for v: Vector3 in [a,b,c]:
@@ -314,5 +371,8 @@ func fill(a: Vector3,b: Vector3,c: Vector3,tint: Color) -> void:
 		var v := lerpf(p[i].x,p[i+1].x,inverse_lerp(p[i].y,p[i+1].y,at)) if p[i+1].y>p[i].y else p[i].x
 		var from := ceili(minf(u,v)-0.5)
 		var to := floori(maxf(u,v)-0.5)
-		if to>=from:
+		if to>=from and square:
+			for x in range(from,to+1):
+				picture.set_pixel(x,y,lawn(Vector2(x+0.5,y+0.5)/scale-Vector2.ONE*Plan.GRID,tint).linear_to_srgb())
+		elif to>=from:
 			picture.fill_rect(Rect2i(from,y,to-from+1,1),color)

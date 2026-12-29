@@ -51,6 +51,9 @@ func run() -> void:
 		check(current_scene.name=="home","Home")
 		for scene in ["game","home"]:
 			var b := current_scene.find_children("*","Button",true,false)
+			if scene=="home":
+				# The game has many others: only this one goes back.
+				b = [current_scene.get_node("HUD").buttons.leave]
 			if b.is_empty():
 				check(false,"missing button")
 				break

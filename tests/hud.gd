@@ -105,8 +105,8 @@ func apart() -> void:
 				least = minf(least,parts.left.position.x-maxf(Edges.RIM,phone.get("swipe",0.0)))
 				if absf(clock.box().get_center().x-hud.size.x/2)>1 or absf(parts.dash.get_center().x-hud.size.x/2)>1:
 					wrong.append([extent,language,"not in the middle"])
-				if parts.pause.position.x<parts.clock.end.x or parts.pause.end.x>parts.ranking.position.x:
-					wrong.append([extent,language,"the pause is not between clock and ranking"])
+				if parts.pause.position.y<parts.name.end.y or parts.pause.position.x>hud.size.x*0.25:
+					wrong.append([extent,language,"the pause is not below the map on the left"])
 	check(wrong.is_empty(),"everything in its place, apart, 20 pixels from the rim and clear of cameras",wrong.slice(0,5))
 	check(least>=0,"the thumbs keep out of the strip for swipes",least)
 	Edges.pretend = {}

@@ -2,6 +2,8 @@ extends Resource
 # What tools/roads.gd saves for each square of 200 m, ready to be shown.
 @export var roads: ArrayMesh
 @export var volumes: ArrayMesh
+# What stands out of the walls: shown only close by.
+@export var details: ArrayMesh
 @export var ground: ConcavePolygonShape3D
 @export var walls: ConcavePolygonShape3D
 

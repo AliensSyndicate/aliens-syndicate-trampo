@@ -64,11 +64,52 @@ tools/godot --headless -s tools/streets.gd -- --force     # sempre depois, ver "
 | Alturas | dem.gd, relief.gd, altimetry.gd | Parte da elevação real e ajusta terreno e ruas juntos, dentro do limite de subida de cada categoria |
 | Malha | paving.gd, tiling.gd | Uma única superfície contínua de pista, calçada e quadra, mais rampas, túneis e viadutos |
 | Massas | massing.gd | Decide o que é prédio e o que fica aberto em cada quarteirão, e divide a massa em prédios que compartilham a parede |
-| Volumes | volumes.gd | Desenho dos prédios provisórios, casca contínua de colisão (separada do desenho), fileira fechada no lado de fora e horizonte |
+| Volumes | volumes.gd | Casca contínua de colisão (separada do desenho), fileira fechada no lado de fora e horizonte |
+| Arquitetura | fronts.gd, landmarks.gd | Desenho dos prédios: peças de fachada por região, lojas, toldos, letreiros, coberturas e os 18 marcos |
+| Praças | gardens.gd | Caminhos, largo e canteiros. Grava gardens.png, que o chão lê, e diz a grounds.gd por onde as pessoas andam |
 | Validação | validator.gd | RoadNetworkValidator: grafo, alturas, malha e, com o jogo aberto, a física |
 | Arquivos | network.res, sectors/, horizon.res, paint.res | O que o jogo carrega: nada é calculado no celular |
 
 Para mudar uma rua, altere atlas.gd e rode os comandos acima. Não edite os arquivos .res. Trânsito, pedestres, minimapa, áudio, rotas de trabalho e modo de inspeção leem o mesmo network.res.
+
+Para refazer tudo depois de mexer em ruas, prédios ou praças, nesta ordem (cerca de 35 s):
+
+```sh
+tools/godot --headless -s tools/roads.gd
+```
+
+```sh
+tools/godot --headless --import
+```
+
+```sh
+tools/godot --headless -s tools/streets.gd -- --force
+```
+
+```sh
+tools/godot --headless -s tools/gataki/paving.gd
+```
+
+```sh
+tools/godot --headless -s tools/view.gd -- --force
+```
+
+```sh
+tools/godot --headless --import
+```
+
+### Fachadas, marcos e praças
+
+- **Peças** (art/fachadas/src): kit.py pinta 35 peças de 512 px com relevo, e paint.py é o pincel. Sem argumentos, grava as folhas do jogo em world/materials/facades (cerca de 1 min). Com `-- folha saida.png nomes...`, só uma prancha para olhar. A ordem de PIECES é a mesma da lista no começo de fronts.gd.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python art/fachadas/src/kit.py
+```
+
+- **Que peça vai onde:** as tabelas de cada região ficam no começo de world/roads/fronts.gd, com o peso de cada peça por altura do prédio. Tudo é sorteado com semente fixa, então a cidade sai sempre igual.
+- **Marcos** (art/marcos): um .json por marco, exportado dos modelos de art/sp02 por art/marcos/src/export.py. WHO, em world/roads/landmarks.gd, diz para onde cada um olha e a sua altura. Os de OPEN_SITES, em world/city_plan.gd, ficam direto no chão, e o carro anda entre os pilares: landmarks.gd junta as peças do modelo que estão na altura do carro e cria um colisor para cada grupo.
+- **Detalhes:** toldos, letreiros e varandas são uma malha à parte por setor, desenhada até DETAILS (world/city.gd) vezes o LOD do perfil: 170 m no Médio.
+- **Longe:** tools/roads.gd também grava tools/masses.res, os prédios com poucas faces que tools/view.gd usa na cidade distante. Não vai para o jogo.
 
 - **Tamanho:** 2.000.000 m², um quadrado de 1.414,21 m de lado com limites em ±707,10678 m, 1 unidade por metro, X para leste, Z para sul. O ponto (0, 0) é o meio da Praça da Sé, e a Avenida Paulista é a margem sul. PLAYABLE_BOUNDS, em world/city_plan.gd, é a referência única.
 - **Escala:** o norte foi girado 43° e as distâncias entre os lugares foram encurtadas. Ruas, calçadas, prédios e veículos continuam no tamanho de antes: o mapa diminuiu porque perdeu ruas e quarteirões, sem escala global.
@@ -77,8 +118,8 @@ Para mudar uma rua, altere atlas.gd e rode os comandos acima. Não edite os arqu
 - **Dados da malha:** network.res guarda vias, nós e trechos com número próprio, mais a curvatura, as altitudes, as densidades previstas e, em cada chegada de rua a um cruzamento, os pontos de referência (`arms`). A lista completa está no começo de network.gd. As densidades, a parada e o semáforo são só dados: nada os usa ainda.
 - **Ladeiras com salto:** a lista BROWS, em atlas.gd, diz quais ladeiras terminam em quebra no cruzamento de cima. São seis. Todas as outras são arredondadas.
 - **Testes:** `tests/run.sh roads` confere o grafo e lança raios em toda a malha, e também estraga a rede de propósito para provar que cada defeito é encontrado. `roads_drive1`, `roads_drive2` e `roads_turns` dirigem o hatch por todas as ruas, pelo circuito periférico e por percursos sorteados. `roads_jumps` sobe e desce as seis ladeiras com salto, com os quatro veículos, com e sem nitro. `roads_edge` joga 16 carros com nitro contra a borda da cidade: ninguém pode sair.
-- **Nível:** `tests/run.sh level level_steps` mede a cidade pronta, sem confiar no grafo nem no validador. Percorre cada rua em duas faixas e procura ruas sem saída, degraus a partir de 2 cm (ao longo e de través da pista, entre uma rua e outra, nas calçadas), objetos com um canto do pé acima ou abaixo do chão, copas atravessando um tabuleiro, pedestres e trânsito fora do nível e paredes que não chegam ao solo.
-- **Quarteirões:** `tests/run.sh blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners` procura aberturas não planejadas, frestas com menos de 5 m, buracos em fachadas e telhados e diferença entre o que se vê e o que se toca. Depois raspa o hatch em todas as fachadas e o enfia nos cantos internos: ele não pode parar nem ficar preso. Uma passagem aberta de propósito entra na lista PASSAGES, em atlas.gd.
+- **Nível:** `tests/run.sh level level_steps` mede a cidade pronta, sem confiar no grafo nem no validador. Percorre cada rua em duas faixas e procura ruas sem saída, degraus a partir de 2 cm (ao longo e de través da pista, entre uma rua e outra, nas calçadas), objetos com um canto do pé acima ou abaixo do chão, copas atravessando um tabuleiro, pedestres e trânsito fora do nível e paredes que não chegam ao solo. **Pendência conhecida:** `level` reprova por 45 pontos de 89.952, nas pontas de três viadutos, onde o trânsito anda até 9 cm acima ou abaixo da pista. O tabuleiro inclina de lado e streets.res guarda só a altura do meio.
+- **Quarteirões:** `tests/run.sh blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners blocks_visits` procura aberturas não planejadas, frestas com menos de 5 m, buracos em fachadas e telhados e diferença entre o que se vê e o que se toca. Depois raspa o hatch em todas as fachadas e o enfia nos cantos internos: ele não pode parar nem ficar preso. `blocks_visits` dirige da rua até cada ponto turístico e volta, e empurra o carro para baixo do asfalto para ver se ele volta. Uma passagem aberta de propósito entra na lista PASSAGES, em atlas.gd.
 - **Limites:** as tolerâncias ficam no começo de validator.gd e os limites de subida, em atlas.gd.
 
 Ruas: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL. Elevação: Copernicus DEM, pela [Open-Meteo](https://open-meteo.com), licença CC BY 4.0. As duas atribuições precisam aparecer nos créditos do jogo.
@@ -280,25 +321,29 @@ Entre 230 e 270 pessoas e animais de 20 tipos vivem nas calçadas em volta do jo
 
 - **Rotina** (world/crowd/walks.gd): calçadas das quadras reais com quatro faixas, espera na esquina e travessia no sinal aberto para eles. Uma pessoa em cada dez passeia com um cachorro.
 - **Ruas novas:** quem fica para trás reaparece perto do caminho do jogador, sempre fora da vista. Ninguém anda onde uma parede do mapa fecha a calçada.
-- **Percepção e fuga** (world/crowd/crowd.gd): cada um prevê o corredor do carro, inclusive em curva, escolhe um lugar seguro, antecipa o movimento e sai. Crianças, idosos, cadeirante e animais recebem mais margem. Pombos levantam voo, também com batidas e buzinas por perto, e o gato se esconde. Quem decide isso é a simulação, e não o som. As pessoas reclamam em balões (scenes/shouts.gd), nos três idiomas.
-- **Última barreira:** ninguém é atropelado nem arremessado. O que a previsão deixar passar se resolve no mesmo passo de física: a pessoa sai de lado, o destroço cede ou o veículo para. Vale para o jogador, o trânsito, os veículos batidos e cada pedaço quebrado.
-- **Desenho** (world/crowd/cast.gd, living.gdshader): um único shader com ossos, paletas e estampas em texturas, um MultiMesh por tipo e distância. Quem está longe do perigo é simulado em passos longos e desenhado como deslize contínuo.
+- **Praças, 25 de Março e lojas** (world/grounds.gd, world/crowd/doorways.gd): grounds.gd calcula, fora do jogo, os caminhos das praças, dos marcos com área aberta e da pista da Rua 25 de Março, as portas de loja e os lugares movimentados, e guarda tudo em world/streets.res. Mudou o mapa? Rode `tools/godot --headless -s tools/streets.gd -- --force`.
+- **Gestos:** celular, sacola, compra na banca, pulo, tropeço e queda. ANTICS, em crowd.gd, diz com que frequência cada um acontece. Só longe de veículos em movimento.
+- **Percepção e fuga** (world/crowd/crowd.gd): cada um prevê o corredor do veículo, inclusive em curva, e sai para o lado quando ele chega a cerca de 2 m (REACT). Quem não está no caminho não reage. Pombos levantam voo, também com batidas e buzinas por perto, e o gato se esconde. Quem decide isso é a simulação, e não o som. As pessoas reclamam em balões (scenes/shouts.gd), nos três idiomas.
+- **Última barreira:** ninguém é atropelado nem arremessado. Se não der tempo de sair, o veículo atravessa a pessoa sem contato: não freia, não desvia e não perde velocidade. Vale para o jogador, o trânsito, os veículos batidos e cada pedaço quebrado.
+- **Desenho** (world/crowd/cast.gd, living.gdshader): um único shader com ossos, paletas e estampas em texturas e luz de anime (uma linha entre claro e sombra), um MultiMesh por tipo e distância. Quem está longe do perigo é simulado em passos longos e desenhado como deslize contínuo.
 
 ### Refazer os personagens
 
-Tudo é gerado por código em art/gente/src, com o Blender em segundo plano. art/gente/pranchas mostra cada tipo de frente, lado e costas. A ordem é desenho e modelo (cast.py, figure.py, wardrobe.py, animals.py), esqueleto e animações (motion.py, instinct.py), gravação (act.py), empacotamento (pack.py) e importação no Godot (importer.gd). O resultado são world/crowd/cast.res e world/crowd/pages.png.
+Tudo é gerado por código em art/gente/src, com o Blender em segundo plano. art/gente/pranchas mostra cada tipo de frente, lado e costas. A ordem é desenho e modelo (cast.py, figure.py, wardrobe.py, animals.py), esqueleto e animações (motion.py, instinct.py), gravação (act.py), empacotamento (pack.py) e importação no Godot (importer.gd). O resultado são world/crowd/cast.res e world/crowd/pages.png. O pack.py grava pages.png na pasta de saída: copie para world/crowd e rode `tools/godot --headless --import`, senão a pintura sai trocada. Os olhos, o nariz e a boca são pintados em paint_head, em figure.py.
 
 ### Testes da multidão
 
-tests/life.gd dirige o jogo de verdade por quatro regiões do mapa (Paulista, centro velho, Sé e Baixada) e confere se há trânsito e pessoas o tempo todo, se nada aparece nem some à vista, se ninguém anda no asfalto ou dentro de paredes e se ninguém é tocado. `SEED=7` muda o sorteio.
+tests/life.gd dirige o jogo de verdade por quatro regiões do mapa (Paulista, centro velho, Sé e Baixada) e confere se há trânsito e pessoas o tempo todo, se nada aparece nem some à vista e se ninguém anda no asfalto ou dentro de paredes. `SEED=7` muda o sorteio.
 
-tests/crowd.gd tenta atropelar de todas as formas da seção 23.3 do GDD: calçada, nitro, ré, zigue-zague, encurralar contra a parede, travessias, salto, destroços, veículos arremessados e perseguição. Um único contato reprova. A verificação usa as caixas reais dos objetos, sem reaproveitar a conta do jogo. Passe partes para rodar só algumas, `SEED=7` para outro sorteio e `DETAIL=1` para ver cada contato:
+tests/places.gd põe o carro parado em cinco lugares e confere quem usa as praças, a pista da 25 de Março e as lojas, se ninguém está dentro de uma parede e se os pés não deslizam.
+
+tests/crowd.gd tenta atropelar de todas as formas da seção 23.3 do GDD: calçada, nitro, ré, zigue-zague, encurralar contra a parede, travessias, salto, destroços, veículos arremessados e perseguição. Reprova se alguém reage cedo demais, se não reage ou se uma pessoa muda a trajetória do veículo. A verificação usa as caixas reais dos objetos, sem reaproveitar a conta do jogo. Passe partes para rodar só algumas, `SEED=7` para outro sorteio e `DETAIL=1` para ver cada contato:
 
 ```sh
 SEED=7 DETAIL=1 tools/godot --headless --fixed-fps 60 -s tests/crowd.gd -- chase debris
 ```
 
-No Galaxy S10 a multidão custa cerca de 1,5 a 2,7 ms por passo de física e o trânsito, de 1,7 a 4 ms. tests/life.gd também passou no aparelho.
+No Galaxy S10, antes das praças e das lojas, a multidão custava cerca de 1,5 a 2,7 ms por passo de física e o trânsito, de 1,7 a 4 ms; esse custo ainda não foi medido de novo em separado. Em 29/12/2026, com elas, passaram no aparelho crowd, crowd_cross, crowd_push, crowd_wreck, life, life_east, places, places_more e work, e a partida em rede ficou em 29,7 FPS.
 
 ## Fase 4 · trabalhos
 

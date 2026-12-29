@@ -1,23 +1,25 @@
 extends "sheet.gd"
-# Who is ahead, in the top right corner: styled after the "Current tasks" light
-# translucent slanted strips in the reference HUD. Each row wraps tightly around
-# its name and value with a fixed gap, and rows smoothly swap places when overtaken.
+# Who is ahead, in the top right corner: styled after the rounded, semi-transparent
+# white strips in the reference HUD, tilted at the top-right corner angle of attack.
+# Each row wraps tightly around its name and value with a fixed gap, follows real
+# standings (never pinned to the top), and animates smoothly on overtakes.
 const WIDE := 236.0
-const LINE := 23.0
-const LETTERS := 16
+const LINE := 21.0
+const LETTERS := 15
 const VALUE_GAP := 12.0
 const PAD_X := 9.0
 const VACANT := 255
+const TILT := -0.065
 # Seconds between two looks, that new money shines, and speed of rank swaps.
 const LOOK := 0.2
 const SHINE := 1.2
 const SWAP_SPEED := 11.0
 const SELF_TEXT := Color("077a5d")
-const SELF_BG := Color(0.84, 0.98, 0.93, 0.86)
+const SELF_BG := Color(0.84, 0.98, 0.93, 0.84)
 const OTHER_BG := Color(0.973, 0.980, 0.988, 0.78)
 const DIM_BG := Color(0.973, 0.980, 0.988, 0.42)
-const ROW_EDGE := Color(0.063, 0.075, 0.098, 0.22)
-const SELF_EDGE := Color("1ce8b5")
+const ROW_EDGE := Color(0.063, 0.075, 0.098, 0.16)
+const SELF_EDGE := Color(0.11, 0.91, 0.71, 0.72)
 var net: Node
 var work: Node
 # Right end and top of the list.
@@ -25,15 +27,18 @@ var corner := Vector2.ZERO
 var rows := []
 var wait := 0.0
 var shine := 0.0
-# Animated vertical slot (in row indices) and overtake flash per seat.
 var slot_y := {}
 var flash := {}
 var moving_up := {}
+var _pill := StyleBoxFlat.new()
 
 func setup(language: RefCounted,tour: Node3D) -> void:
 	prepare(language)
 	net = tour.net
 	work = tour.work
+	_pill.set_corner_radius_all(5)
+	_pill.set_border_width_all(1)
+	_pill.anti_aliasing = true
 	rows = look()
 	_sync_slots(rows,true)
 
@@ -44,18 +49,27 @@ func place(at: Vector2) -> void:
 func box() -> Rect2:
 	return Rect2(corner-Vector2(WIDE,0),Vector2(WIDE,LINE*rows.size()))
 
-# How many there can be in this match.
 func most() -> int:
 	return CREW.size() if net else 1
 
-# Best first: [seat, money, whether it is this player, whether the phone is there].
+# Best first by actual purse (respecting server order on ties).
 func look() -> Array:
 	if not net:
 		return [[0,work.earned,true,true]]
-	var seats: Array = net.desk.order
+	var seats: Array = net.desk.order.duplicate()
 	if seats.is_empty():
 		seats = range(net.roster.size()).filter(func(i): return net.roster[i][0]!=VACANT)
-	return seats.map(func(i): return [i,net.desk.purses[i],i==net.seat,i<net.roster.size() and net.roster[i][1]&1==1])
+	var indexed := []
+	for k in seats.size():
+		var seat: int = seats[k]
+		indexed.append([seat,net.desk.purses[seat],k])
+	indexed.sort_custom(func(a: Array,b: Array) -> bool:
+		if a[1]!=b[1]:
+			return a[1]>b[1]
+		return a[2]<b[2])
+	return indexed.map(func(item: Array) -> Array:
+		var i: int = item[0]
+		return [i,item[1],i==net.seat,i<net.roster.size() and net.roster[i][1]&1==1])
 
 func _sync_slots(list: Array,snap := false) -> void:
 	var keep := {}
@@ -121,9 +135,8 @@ static func mine(list: Array) -> int:
 	return 0
 
 func _draw() -> void:
-	var top := corner.y
+	draw_set_transform(corner,TILT,Vector2.ONE)
 	var order := range(rows.size())
-	# Draw overtaking rows last so they slide cleanly on top of passed rows.
 	order.sort_custom(func(a: int,b: int) -> bool:
 		var up_a: bool = moving_up.get(rows[a][0],false)
 		var up_b: bool = moving_up.get(rows[b][0],false)
@@ -142,12 +155,11 @@ func _draw() -> void:
 		var label: String = lang.msg("result_you") if me else lang.msg("result_player") % (seat+1)
 		var fitted := fit(label,LETTERS,WIDE-val_w-VALUE_GAP-PAD_X*2.0)
 		var name_w := width(fitted,LETTERS)
-		# Slight leftward pop while overtaking so the swap reads immediately.
 		var slide_x := -8.0*sin(boost*PI) if moving_up.get(seat,false) and boost>0 else 0.0
 		var content_w := name_w+VALUE_GAP+val_w
 		var strip_w := content_w+PAD_X*2.0
-		var strip_y := top+LINE*pos_y+1.0
-		var strip := Rect2(corner.x-strip_w+slide_x,strip_y,strip_w,LINE-3.0)
+		var strip_y := LINE*pos_y+1.0
+		var strip := Rect2(-strip_w+slide_x,strip_y,strip_w,LINE-3.0)
 		var pulse := 0.0
 		if me and shine>0:
 			pulse = maxf(pulse,0.75*shine/SHINE)
@@ -157,11 +169,13 @@ func _draw() -> void:
 		var edge: Color = SELF_EDGE if me else ROW_EDGE
 		if pulse>0:
 			bg = bg.lerp(Color(TEAL.r,TEAL.g,TEAL.b,0.92),pulse*0.65)
-		plate(strip.grow_individual(1.0,1.0,1.0,1.0),edge)
-		plate(strip,bg)
+		_pill.bg_color = bg
+		_pill.border_color = edge
+		draw_style_box(_pill,strip)
 		var text_col: Color = SELF_TEXT if me else (INK if here else Color(INK,0.48))
 		var y := strip.position.y+(strip.size.y-font.get_height(LETTERS))/2.0+font.get_ascent(LETTERS)
 		var val_pos := Vector2(strip.end.x-PAD_X-val_w,y).round()
 		var name_pos := Vector2(strip.position.x+PAD_X,y).round()
 		draw_string(font,name_pos,fitted,HORIZONTAL_ALIGNMENT_LEFT,-1,LETTERS,text_col)
 		draw_string(font,val_pos,money,HORIZONTAL_ALIGNMENT_LEFT,-1,LETTERS,text_col)
+	draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)

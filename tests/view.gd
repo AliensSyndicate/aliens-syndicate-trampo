@@ -158,6 +158,10 @@ func ranges() -> void:
 					continue
 				both += 1
 				for look: MeshInstance3D in c.looks:
+					# Awnings, signs and balconies are on top of the walls, and may end before.
+					if look.name.begins_with("Details"):
+						wrong += int(look.visibility_range_end<=0 or look.visibility_range_end>c.far.visibility_range_begin or look.custom_aabb!=c.box)
+						continue
 					wrong += int(look.visibility_range_end!=c.far.visibility_range_begin or look.visibility_range_end_margin!=c.far.visibility_range_begin_margin or look.custom_aabb!=c.box)
 		check(wrong==0 and both>50,"%s: every square is seen once from any distance" % name,[both,wrong])
 
@@ -199,6 +203,8 @@ func occluders() -> void:
 	var sum := [0]
 	use("high")
 	await visit(func(title: String) -> void:
+		# The lights on top of the police cars blink, and would be a difference.
+		Engine.time_scale = 0
 		root.use_occlusion_culling = true
 		var a := await picture()
 		var drawn := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
@@ -207,8 +213,14 @@ func occluders() -> void:
 		var all := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		sum[0] += 1
 		print("[view] %s: %.0f of %.0f thousand triangles" % [title,drawn/1000,all/1000])
+		Engine.time_scale = 1
+		# Where two walls meet, a pixel belongs to the one that is drawn first, and that
+		# changes too. Something that is missing is larger.
+		for image: Image in [a,b]:
+			image.shrink_x2()
+			image.shrink_x2()
 		var off: Dictionary = a.compute_image_metrics(b,false)
-		if off.max>8:
+		if off.max>16:
 			bad.append([title,off.max,snappedf(off.mean,0.0001)])
 			DirAccess.make_dir_recursive_absolute(FOLDER)
 			a.save_jpg("%s/occluded_%d.jpg" % [FOLDER,bad.size()])

@@ -5,7 +5,8 @@ const Soil = preload("../soil.gd")
 const MOST := 160
 const WIDE := 1.5
 const TALL := 2.3
-const AWNINGS := [Color("c8452f"),Color("e0a526"),Color("2f6f8f"),Color("3d7a4a"),Color("e9e2d2"),Color("7a4a86")]
+# The colour of each door.
+const PAINTS := [Color("c8452f"),Color("e0a526"),Color("2f6f8f"),Color("3d7a4a"),Color("e9e2d2"),Color("7a4a86")]
 var shown: Array[Vector2i] = []
 
 func _ready() -> void:
@@ -41,14 +42,8 @@ static func build() -> Mesh:
 		quad.call(Vector3(l,foot,0),Vector3(l,foot,0.1),Vector3(l,TALL+0.1,0),Vector3(l,TALL+0.1,0.1),frame,frame)
 		quad.call(Vector3(r,foot,0.1),Vector3(r,foot,0),Vector3(r,TALL+0.1,0.1),Vector3(r,TALL+0.1,0),frame,frame)
 	quad.call(Vector3(-half,TALL,0.1),Vector3(half,TALL,0.1),Vector3(-half,TALL+0.1,0.1),Vector3(half,TALL+0.1,0.1),frame,frame)
-	# The awning, over the heads of everybody.
-	var out := 0.95
-	var w := half+0.35
-	var white := Color(1,1,1)
-	var under := Color(0.4,0.4,0.4)
-	quad.call(Vector3(-w,TALL+0.2,out),Vector3(w,TALL+0.2,out),Vector3(-w,TALL+0.65,0),Vector3(w,TALL+0.65,0),white,white)
-	quad.call(Vector3(-w,TALL+0.02,out),Vector3(w,TALL+0.02,out),Vector3(-w,TALL+0.2,out),Vector3(w,TALL+0.2,out),white,white)
-	quad.call(Vector3(-w,TALL+0.65,0),Vector3(w,TALL+0.65,0),Vector3(-w,TALL+0.2,out),Vector3(w,TALL+0.2,out),under,under)
+	# A lamp over the door; the awnings belong to the shops (see roads/fronts.gd).
+	quad.call(Vector3(-0.28,TALL+0.22,0.12),Vector3(0.28,TALL+0.22,0.12),Vector3(-0.28,TALL+0.34,0.12),Vector3(0.28,TALL+0.34,0.12),Color(1,0.95,0.8),Color(1,0.95,0.8))
 	var mesh := tool.commit()
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
@@ -70,5 +65,5 @@ func show_shops(streets: Resource,list: Array[Vector2i]) -> void:
 		var back := Vector3(-side.x,0,-side.y)
 		var foot := Soil.height(wall-side*0.4)
 		multimesh.set_instance_transform(i,Transform3D(Basis(Vector3.UP.cross(back),Vector3.UP,back),Vector3(wall.x,foot,wall.y)))
-		multimesh.set_instance_color(i,AWNINGS[(at.x*7+at.y)%AWNINGS.size()])
+		multimesh.set_instance_color(i,PAINTS[(at.x*7+at.y)%PAINTS.size()])
 	multimesh.visible_instance_count = count

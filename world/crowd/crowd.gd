@@ -141,7 +141,8 @@ var grid := {}
 # Beyond this from the player, strolls take steps twice as long.
 const REMOTE := 55.0
 # How far behind the wall of a shop people disappear.
-const DEPTH := 0.8
+# From afar people are drawn up to 0.9 m behind where they are.
+const DEPTH := 1.0
 # People strolling along each stretch of sidewalk, and the same list being put
 # together again.
 var strollers := {}
@@ -1817,7 +1818,8 @@ func hide_cat(a: Agent) -> void:
 # Pigeons: run from a slow car, take off before a fast one, and one bird that
 # leaves takes the whole flock with it.
 func flutter(a: Agent,m: Mover) -> void:
-	if a.mode!=Mode.STAND and a.mode!=Mode.RUN and a.mode!=Mode.LAND:
+	# GO: one that is walking back to its place.
+	if a.mode!=Mode.STAND and a.mode!=Mode.GO and a.mode!=Mode.RUN and a.mode!=Mode.LAND:
 		return
 	rouse(a)
 	var away := a.place-m.at
@@ -1829,7 +1831,7 @@ func flutter(a: Agent,m: Mover) -> void:
 			a.span = 0
 		return
 	for bird: Agent in flocks[int(a.along)]:
-		if bird.mode==Mode.STAND or bird.mode==Mode.RUN and bird.span==0 or bird.mode==Mode.LAND and bird.lift<3:
+		if bird.mode==Mode.STAND or bird.mode==Mode.GO or bird.mode==Mode.RUN and bird.span==0 or bird.mode==Mode.LAND and bird.lift<3:
 			rouse(bird)
 			var flying := bird.mode==Mode.LAND
 			bird.mode = Mode.FLY if flying else Mode.RUN

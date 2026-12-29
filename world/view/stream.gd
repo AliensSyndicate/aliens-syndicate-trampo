@@ -134,6 +134,9 @@ func dress(c: Cell) -> void:
 	for look in c.looks:
 		look.visibility_range_end = turn
 		look.visibility_range_end_margin = MARGIN if turn else 0.0
+		if look.name.begins_with("Details"):
+			var near: float = City.DETAILS*Profile.open().lod
+			look.visibility_range_end = minf(turn,near) if turn else near
 	c.far.visible = not (turn==0 and c.ready)
 	c.far.visibility_range_begin = turn if c.ready else 0.0
 	c.far.visibility_range_begin_margin = MARGIN if turn and c.ready else 0.0

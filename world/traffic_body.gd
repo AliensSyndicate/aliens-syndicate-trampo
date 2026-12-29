@@ -83,13 +83,6 @@ var stride := 0.0
 var stuck := 0
 # Seconds since the move before that.
 var lapse := 1.0/60
-# As people see it: does it turn close to the kerb, and who is about on the roadway.
-var sweeps := false
-# Where it was when that was last worked out.
-var glanced := Vector3.INF
-var folks: Array = []
-var edge: Array = []
-var guide: RefCounted
 # Where along the lane next_slot was worked out, and whether the body lies as the
 # ground does: until it moves, there is nothing to work out again.
 var seat := INF

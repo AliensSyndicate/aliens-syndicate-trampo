@@ -99,6 +99,30 @@ const PLACES := [
 	["Metrô Trianon-MASP","metro",-244,700,8,5],
 ]
 
+# Landmarks that a car drives into: where they look, and how many metres of the lot from
+# there on are open ground. Pillars, kiosks and monuments stand on it.
+const OPEN_SITES := {
+	"MASP":[Vector2.DOWN,INF],
+	"Terminal Parque Dom Pedro II":[Vector2.DOWN,INF],
+	"Terminal Bandeira":[Vector2.DOWN,INF],
+	"Escadaria do Bixiga":[Vector2.DOWN,INF],
+	"Pátio do Colégio":[Vector2.LEFT,16.0],
+}
+
+# The lot of a landmark: what is built, and what is open in front of it. Either may be empty.
+static func halves(place: Array) -> Array[Rect2]:
+	var size := Vector2(place[4],place[5])
+	var lot := Rect2(Vector2(place[2],place[3])-size/2,size)
+	if not place[0] in OPEN_SITES:
+		return [lot,Rect2()]
+	var way: Vector2 = OPEN_SITES[place[0]][0]
+	var deep: float = OPEN_SITES[place[0]][1]
+	if deep>=absf(size.dot(way)):
+		return [Rect2(),lot]
+	var side := SIDE_LEFT if way.x<0 else SIDE_RIGHT if way.x>0 else SIDE_TOP if way.y<0 else SIDE_BOTTOM
+	var built := lot.grow_side(side,-deep)
+	return [built,lot.grow_side((side+2)%4 as Side,deep-absf(size.dot(way)))]
+
 # As people say them, instead of how the city writes them.
 const SAID := {"Rua Vinte e Cinco de Março":"Rua 25 de Março","Avenida Vinte e Três de Maio":"Avenida 23 de Maio",
 	"Rua Vinte e Quatro de Maio":"Rua 24 de Maio","Avenida Radial Leste-Oeste":"Radial Leste-Oeste"}

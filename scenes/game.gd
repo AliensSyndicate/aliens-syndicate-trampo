@@ -8,7 +8,7 @@ const Preferences = preload("../services/preferences.gd")
 const PEDALS := ["left","right","brake","nitro"]
 # Between two buttons of the same thumb, and how far past the middle of that gap
 # both the brake and an arrow still answer: one thumb there starts a drift.
-const APART := 18
+const APART := 4
 const SHARED := 28.0
 # Side of the pause button, and how much farther a finger may miss it.
 const PAUSE := 64.0
@@ -42,6 +42,12 @@ var menu := preload("menu.gd").new()
 # Only in a match on the network, which is what has an end.
 var clock: Control
 var results: Control
+# Top-bar nitro countdown hexagon badge, styled after the HUD palette.
+var nitro_timer := Control.new()
+var _nt_secs := 0
+var _nt_firing := false
+var _nt_charge := 1.0
+var _nt_font := FontVariation.new()
 # Builds of development have tools that the public one does not show.
 var tools := OS.is_debug_build() and not "--production" in OS.get_cmdline_user_args()
 # The road network over the picture, or as a plan.
@@ -114,7 +120,7 @@ func add_pedals() -> void:
 	for key: String in PEDALS:
 		var b := Pedal.new()
 		b.kind = key
-		b.custom_minimum_size = Vector2(166,120)
+		b.custom_minimum_size = Vector2(166,144)
 		b.mouse_filter = MOUSE_FILTER_IGNORE
 		b.focus_mode = FOCUS_NONE
 		groups[0].add_child(b)
@@ -144,22 +150,55 @@ func add_buttons() -> void:
 	b.text = ""
 	# Buttons only follow the first finger, and that one is usually steering: see _input.
 	b.mouse_filter = MOUSE_FILTER_IGNORE
+	# Restyle pause as a bold solar-yellow rounded hexagon (like the reference top-right hexes).
+	var empty := StyleBoxEmpty.new()
+	for state in ["normal","hover","pressed","focus","disabled"]:
+		b.add_theme_stylebox_override(state,empty)
 	b.draw.connect(func():
 		var ink := Color("101319")
-		var middle := b.size/2
+		var paper := Color("f8fafc")
+		var yellow := Color("ffd426")
+		var middle := b.size*0.5
+		var r := minf(b.size.x,b.size.y)*0.5-2.0
+		b.draw_colored_polygon(_hex_points(middle+Vector2(1.5,2.5),r+0.5),Color(0.06,0.07,0.10,0.28))
+		b.draw_colored_polygon(_hex_points(middle,r),yellow)
+		var outer := _hex_points(middle,r)
+		outer.append(outer[0])
+		b.draw_polyline(outer,ink,2.6,true)
+		var inner := _hex_points(middle,r-5.5)
+		inner.append(inner[0])
+		b.draw_polyline(inner,Color(paper,0.88),2.0,true)
 		if tour.paused or tour.menu:
-			b.draw_colored_polygon(PackedVector2Array([middle+Vector2(-10,-16),middle+Vector2(18,0),middle+Vector2(-10,16)]),ink)
+			b.draw_colored_polygon(PackedVector2Array([middle+Vector2(-7,-11),middle+Vector2(12,0),middle+Vector2(-7,11)]),ink)
 		else:
-			for x in [-13,4]:
-				b.draw_rect(Rect2(middle+Vector2(x,-15),Vector2(9,30)),ink))
+			# Crisp gear/settings cog icon inside the yellow hexagon.
+			for i in 8:
+				var a := i*TAU/8.0
+				var dir := Vector2.from_angle(a)
+				b.draw_line(middle+dir*6.5,middle+dir*12.5,ink,5.0,true)
+				b.draw_circle(middle+dir*12.5,2.3,ink,true,-1,true)
+			b.draw_circle(middle,9.2,ink,true,-1,true)
+			b.draw_circle(middle,4.2,yellow,true,-1,true))
+	# Styled hexagonal nitro countdown badge tucked neatly beside the pause hexagon.
+	_nt_font.base_font = ThemeDB.fallback_font
+	_nt_font.variation_embolden = 0.85
+	nitro_timer.mouse_filter = MOUSE_FILTER_IGNORE
+	nitro_timer.size = Vector2(54,54)
+	nitro_timer.visible = false
+	nitro_timer.draw.connect(_draw_nitro_timer)
+	board.add_child(nitro_timer)
 
 # Puts the buttons where the player chose to have them.
 func arrange() -> void:
 	sides = Controls.LAYOUTS[Controls.chosen()]
 	for i in 2:
-		for key: String in sides[i]:
-			buttons[key].reparent(groups[i],false)
-			groups[i].move_child(buttons[key],-1)
+		var angle := -0.065 if i==0 else 0.065
+		for k in 2:
+			var key: String = sides[i][k]
+			var b: Control = buttons[key]
+			b.reparent(groups[i],false)
+			groups[i].move_child(b,-1)
+			b.set_pose(angle,18.0 if k==0 else -18.0)
 	fingers.clear()
 	tour.controls.clear()
 
@@ -172,33 +211,41 @@ func layout() -> void:
 	var grip := Edges.grip(size)
 	var rim := Edges.RIM
 	pad.size = size
+	var bottom_gap := maxf(rim * 2.0, grip.y)
 	for i in 2:
 		var extent := groups[i].get_combined_minimum_size()
 		var side_of := grip.x+extent.y*LEAN
-		var box := Rect2(Vector2(side_of if i==0 else size.x-side_of-extent.x,size.y-grip.y-extent.y),extent)
+		var box := Rect2(Vector2(side_of if i==0 else size.x-side_of-extent.x,size.y-bottom_gap-extent.y),extent)
 		groups[i].size = extent
 		groups[i].position = Edges.clear(box,holes,size).position
+	# Top-left minimap, street name, and pause/settings hexagon below for easy thumb reach.
 	var side: float = minimap.SIDE
 	minimap.position = Edges.clear_round(Rect2(rim,rim,side,side),holes,size).position
 	var under := Edges.clear(Rect2(rim,minimap.position.y+side+4,side,30),holes,size)
 	whereabouts.place(Vector2(minimap.position.x+side/2,under.position.y),under.position.x)
+	var pause_box := Edges.clear(Rect2(rim,under.end.y+GAP,PAUSE,PAUSE),holes,size)
+	buttons.pause.position = pause_box.position
+	buttons.pause.size = Vector2(PAUSE,PAUSE)
 	if diagnosis:
-		diagnosis.position = under.position+Vector2(0,36)
-	# As tall as with everybody in it.
-	var list := Rect2(size.x-rim-ranking.WIDE,rim,ranking.WIDE,ranking.LINE*10)
+		diagnosis.position = Vector2(pause_box.position.x,pause_box.end.y+GAP)
+	# Pull ranking inward from the right edge so the angled strips have clean breathing room.
+	var right_margin := rim + 26.0
+	var list := Rect2(size.x-right_margin-ranking.WIDE,rim+6.0,ranking.WIDE,ranking.LINE*10)
 	list = Edges.clear(list,holes,size)
-	ranking.place(Vector2(list.end.x,rim))
-	var cards := Edges.clear(Rect2(size.x-rim-jobs.WIDE,rim+ranking.LINE*ranking.most()+GAP,jobs.WIDE,300),holes,size)
-	jobs.place(Rect2(rim,cards.position.y,cards.end.x-rim,size.y-cards.position.y))
-	dash.foot = rim
+	ranking.place(Vector2(list.end.x,list.position.y))
+	# Left-side notification stack directly below minimap / street name / pause button.
+	var stack_h: float = jobs.TALL + jobs.STACK_PEEK * 2.0
+	var cards := Edges.clear(Rect2(rim,pause_box.end.y+12.0,jobs.WIDE,stack_h),holes,size)
+	jobs.place(cards)
+	dash.foot = rim * 2.0
 	dash.arrange()
 	var top := rim
+	nitro_timer.size = Vector2(72,PAUSE)
 	if clock:
 		clock.top = rim+(PAUSE-clock.TALL)/2
-		buttons.pause.position = Vector2(size.x/2+clock.WIDE/2+14,top)
+		nitro_timer.position = Vector2(size.x/2+clock.WIDE/2+12.0,top)
 	else:
-		buttons.pause.position = Vector2((size.x-PAUSE)/2,top)
-	buttons.pause.size = Vector2(PAUSE,PAUSE)
+		nitro_timer.position = Vector2((size.x-nitro_timer.size.x)/2.0,top)
 	var at := Edges.clear(Rect2(rim+PAUSE*LEAN,rim,190,PAUSE),holes,size).position
 	for key in ["street","layer"]:
 		if buttons.has(key):
@@ -210,8 +257,11 @@ func layout() -> void:
 
 # What speech balloons must not cover: [area, whether to go to its left or below it].
 func busy() -> Array:
-	return jobs.busy()+[[ranking.box().grow(8),true],[Rect2(minimap.position,minimap.size+Vector2(0,34)).grow(6),false],
-		[buttons.pause.get_global_rect().merge(clock.box() if clock else buttons.pause.get_global_rect()).grow(8),false]]
+	var areas := jobs.busy()+[[ranking.box().grow(8),true],[Rect2(minimap.position,minimap.size+Vector2(0,34)).grow(6),false],
+		[buttons.pause.get_global_rect().grow(6),false]]
+	if clock:
+		areas.append([clock.box().grow(8),false])
+	return areas
 
 func open(what: GDScript) -> void:
 	super.open(what)
@@ -436,13 +486,48 @@ func _process(_dt: float) -> void:
 	if tour.net:
 		banner.text = "" if results.visible or menu.visible or sheet else state_of(tour.net)
 	var timer: float = maxf(tour.car.boost,tour.car.cooldown)
+	var secs := 0 if timer<=0 else ceili(timer)
 	var fuel: float = Dash.left(tour.car)
+	var burning: bool = tour.car.boost>0
+	nitro_timer.visible = clean and secs>0 and not stopped
+	if nitro_timer.visible:
+		if secs!=_nt_secs or burning!=_nt_firing or absf(fuel-_nt_charge)>0.005:
+			_nt_secs = secs
+			_nt_firing = burning
+			_nt_charge = fuel
+			nitro_timer.queue_redraw()
 	for key: String in PEDALS:
-		var is_firing: bool = key=="nitro" and tour.car.boost>0
+		var is_firing: bool = key=="nitro" and burning
 		buttons[key].sync(
 			tour.controls.has(key) or is_firing,
 			tour.car.reversing if key=="brake" else false,
 			is_firing,
 			fuel if key=="nitro" else 1.0,
-			(0 if timer<=0 else ceili(timer)) if key=="nitro" else 0
+			secs if key=="nitro" else 0
 		)
+
+static func _hex_points(center: Vector2, r: float, cut := 0.26) -> PackedVector2Array:
+	var corners := PackedVector2Array()
+	for i in 6:
+		var a := -PI * 0.5 + i * (TAU / 6.0)
+		corners.append(center + Vector2(cos(a), sin(a)) * r)
+	var pts := PackedVector2Array()
+	var steps := 5
+	for i in 6:
+		var prev := corners[(i + 5) % 6]
+		var curr := corners[i]
+		var next := corners[(i + 1) % 6]
+		var p0 := curr.lerp(prev, cut)
+		var p2 := curr.lerp(next, cut)
+		for s in steps + 1:
+			var t := float(s) / float(steps)
+			var inv := 1.0 - t
+			pts.append(p0 * (inv * inv) + curr * (2.0 * inv * t) + p2 * (t * t))
+	return pts
+
+func _draw_nitro_timer() -> void:
+	# Text only, semi-transparent white with no background or border.
+	var txt := str(_nt_secs)
+	var fsize := 34
+	var y := nitro_timer.size.y*0.5-_nt_font.get_height(fsize)*0.5+_nt_font.get_ascent(fsize)
+	nitro_timer.draw_string(_nt_font,Vector2(0.0,y).round(),txt,HORIZONTAL_ALIGNMENT_CENTER,nitro_timer.size.x,fsize,Color(1.0,1.0,1.0,0.72))

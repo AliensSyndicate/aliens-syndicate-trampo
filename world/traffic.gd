@@ -113,8 +113,6 @@ var listed := -1
 # Whether something moved since the shades were last drawn.
 var moved := false
 var driver: Node3D
-# People on the roadway, as hazards without a body.
-var walkers: Array = []
 # Fastest that a loose fragment may fly.
 const FLING := 26.0
 # No crash throws a vehicle faster than this; the physics engine sometimes does.
@@ -246,7 +244,6 @@ func reset() -> void:
 	finer = base_lod
 	random.seed = 41
 	broken.clear()
-	walkers.clear()
 	lights.reset()
 	flow.streets = streets
 	flow.reset()
@@ -345,8 +342,6 @@ func summon(npc: Body,close := CLOSE,k := 0) -> bool:
 		for o: Body in streets.knots[way.start].inside:
 			if o.plan and o.plan.to==way or o.turn and o.turn.to==way:
 				return false
-	if near_walkers(p):
-		return false
 	if way.twin:
 		for o: Body in way.twin.cars:
 			if o.offset<-0.6 and o.position.distance_to(Vector3(p.x,o.position.y,p.y))<30:
@@ -356,19 +351,13 @@ func summon(npc: Body,close := CLOSE,k := 0) -> bool:
 	flow.enter(npc,way,lane,distance)
 	return settled(npc,k)
 
-func near_walkers(p: Vector2) -> bool:
-	for t: Flow.Hazard in walkers:
-		if Vector2(t.frame.origin.x,t.frame.origin.z).distance_squared_to(p)<400:
-			return true
-	return false
-
 # By the kerb, between two corners and apart from whoever is there already.
 func leave_parked(npc: Body,way: Streets.Way,close: float,k: int) -> bool:
 	var distance := random.randf_range(CORNER,way.length-CORNER)
 	var at := way.ground(distance,way.bay)
 	var p := Vector2(at.x,at.z)
 	var away := p.distance_to(places[k])
-	if away<close or away>FAR or places.size()>1 and Tiers.away(p)<close or near_walkers(p):
+	if away<close or away>FAR or places.size()>1 and Tiers.away(p)<close:
 		return false
 	for o: Body in way.parked:
 		if absf(o.distance-distance)<(o.size.z+npc.size.z)/2+SNUG:
@@ -540,7 +529,6 @@ func live(dt: float) -> void:
 		if npc.lane>=0:
 			flow.leave(npc)
 			hazards.append(Flow.Hazard.new(npc.transform,npc.size,npc.linear_velocity,npc))
-	hazards.append_array(walkers)
 	lights.step(dt)
 	flow.focus = focus
 	flow.advance(dt,lights,hazards)

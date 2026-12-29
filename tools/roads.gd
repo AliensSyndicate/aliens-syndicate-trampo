@@ -11,6 +11,8 @@ const Validator = preload("../world/roads/validator.gd")
 const Sector = preload("../world/roads/sector.gd")
 const Relief = preload("../world/roads/relief.gd")
 const Plan = preload("../world/city_plan.gd")
+const Masses = preload("masses.gd")
+const Gardens = preload("../world/roads/gardens.gd")
 var began := Time.get_ticks_msec()
 
 func _initialize() -> void:
@@ -69,7 +71,6 @@ func make() -> bool:
 	if not approved("Malha de colisão",shape,[]):
 		return false
 	var roads := paving.pieces
-	paving.pieces = {}
 	var volumes := Volumes.new(paving)
 	volumes.build()
 	for p in volumes.problems.slice(0,30):
@@ -79,10 +80,11 @@ func make() -> bool:
 	var hard := 0
 	for cell: Vector2i in volumes.shell:
 		hard += volumes.shell[cell].size()/3
-	var seen := 0
-	for cell: Vector2i in paving.pieces:
-		seen += paving.pieces[cell][0].size()/3
-	say("prédios provisórios: %d, com %d triângulos à vista e %d na colisão" % [volumes.count,seen,hard])
+	var fronts := volumes.fronts
+	var seen: Array[int] = []
+	for pieces: Dictionary in [fronts.near,fronts.details,fronts.far]:
+		seen.append(pieces.values().reduce(func(sum,p): return sum+p[0].size()/3,0))
+	say("prédios: %d, com %d triângulos de perto, %d nos detalhes, %d de longe e %d na colisão" % [volumes.count,seen[0],seen[1],seen[2],hard])
 	# 4. Files.
 	net.report = {"found":check.found,"graph":check.looked,"graph_errors":check.errors(),"streets":names.size(),"km":km,"stats":paving.stats,"volumes":volumes.count}
 	net.stamp = hash([net.tables(),net.relief,volumes.count,paving.stats.triangles,net.blocks.map(func(b): return b.masses)])
@@ -93,6 +95,7 @@ func make() -> bool:
 	error = maxi(error,ResourceSaver.save(paint,"res://world/roads/paint.res"))
 	paint = load("res://world/roads/paint.res")
 	DirAccess.make_dir_recursive_absolute("res://world/roads/sectors")
+	var masses := Masses.new()
 	for x in Plan.COUNT:
 		for z in Plan.COUNT:
 			var cell := Vector2i(x,z)
@@ -100,11 +103,23 @@ func make() -> bool:
 			s.roads = Paving.mesh(roads[cell],paint)
 			s.ground = ConcavePolygonShape3D.new()
 			s.ground.set_faces(paving.solid(roads[cell][0]))
-			if paving.pieces.has(cell):
-				s.volumes = Paving.mesh(paving.pieces[cell],paint)
+			if fronts.near.has(cell):
+				s.volumes = Paving.mesh(fronts.near[cell],paint)
 				s.walls = ConcavePolygonShape3D.new()
 				s.walls.set_faces(volumes.shell[cell])
+			if fronts.details.has(cell):
+				s.details = Paving.mesh(fronts.details[cell],paint)
+			masses.meshes.append(Paving.mesh(fronts.far[cell],paint) if fronts.far.has(cell) else null)
 			error = maxi(error,ResourceSaver.save(s,Sector.file(cell),ResourceSaver.FLAG_COMPRESS))
-	error = maxi(error,ResourceSaver.save(Paving.mesh(volumes.horizon,paint),"res://world/roads/horizon.res",ResourceSaver.FLAG_COMPRESS))
+	error = maxi(error,ResourceSaver.save(masses,Masses.HERE,ResourceSaver.FLAG_COMPRESS))
+	# The ground beyond the city, and as a second surface the buildings on it.
+	var skyline := [PackedVector3Array(),PackedVector3Array(),PackedColorArray(),PackedVector2Array()]
+	for piece: Array in volumes.skyline.values():
+		for k in 4:
+			skyline[k].append_array(piece[k])
+	var horizon := Paving.mesh(volumes.horizon,paint)
+	horizon.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,Paving.mesh(skyline,paint).surface_get_arrays(0))
+	error = maxi(error,ResourceSaver.save(horizon,"res://world/roads/horizon.res",ResourceSaver.FLAG_COMPRESS))
+	error = maxi(error,Gardens.new(net.tables().get("PARKS",[])).picture().save_png(Gardens.HERE))
 	say("arquivos: %s" % error_string(error))
 	return error==OK

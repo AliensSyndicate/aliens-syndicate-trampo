@@ -13,7 +13,7 @@ suite() {
 	grep -q -E 'SCRIPT ERROR|^FAIL' "$out/$name" && code=1
 	echo $code >"$out/$name.code"
 }
-for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge roads_jumps level level_steps blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners streets minimap view_play view_steady drive vehicles impacts clash garage controls hud hud_public alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck crowd_slow work work_rides work_meals work_shift market match net net_again audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
+for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge roads_jumps level level_steps blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners blocks_visits streets minimap view_play view_steady drive vehicles impacts clash garage controls hud hud_public alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck crowd_slow places places_more work work_rides work_meals work_shift market match net net_again audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
 	case $name in
 		start|map|streets|minimap) suite $name -s tests/$name.gd & ;;
 		# Eleven processes each: they wait for the others to end, and for one another.
@@ -33,6 +33,7 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		blocks_scrape1) suite $name --fixed-fps 60 -s tests/blocks.gd -- scrape_1 & ;;
 		blocks_scrape2) suite $name --fixed-fps 60 -s tests/blocks.gd -- scrape_2 & ;;
 		blocks_scrape3) suite $name --fixed-fps 60 -s tests/blocks.gd -- scrape_3 & ;;
+		blocks_visits) suite $name --fixed-fps 60 -s tests/blocks.gd -- visits sunk & ;;
 		blocks_corners) suite $name --fixed-fps 60 -s tests/blocks.gd -- corners & ;;
 		crowd) suite $name --fixed-fps 60 -s tests/crowd.gd -- population routine distance untouched & ;;
 		crowd_cross) suite $name --fixed-fps 60 -s tests/crowd.gd -- crossings jump chain & ;;

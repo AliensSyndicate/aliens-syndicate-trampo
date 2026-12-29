@@ -3,9 +3,12 @@ extends RefCounted
 # the one street where they share it with the cars, Rua 25 de Março. Also the doors of
 # the shops, and where there are more people than elsewhere. Runs with the map in memory,
 # in tools/streets.gd; the game only reads the result. See streets.gd, class Ground.
+const Grid = preload("../net/grid.gd")
 const Soil = preload("soil.gd")
 const Plan = preload("city_plan.gd")
 const Company = preload("surveyor.gd").Scene
+const Gardens = preload("roads/gardens.gd")
+const Massing = preload("roads/massing.gd")
 const SEED := 1307
 # People walk along straight lines between points about this far apart, and as far as
 # LINK when nothing is in the way: that gives them many directions.
@@ -13,6 +16,8 @@ const GRID := 6.0
 const LINK := 13.5
 # Free width of a path on each side of its line.
 const ROOM := 0.9
+# From the middle of somebody to the grass.
+const LAWN := 0.5
 # From the kerb to the first point: past the sidewalk.
 const EDGE := 4.4
 const SHARED := "Rua Vinte e Cinco de Março"
@@ -21,7 +26,8 @@ const SHARED := "Rua Vinte e Cinco de Março"
 const STRIPS := [-3.95,0.0,3.95]
 # People per point of a square or of the shared roadway, and per point of the sidewalks
 # of these streets, on top of those that are everywhere.
-const DENSITY := {"Praça da Sé":0.16,SHARED:0.7,"Avenida Paulista":0.55}
+const DENSITY := {"Praça da Sé":0.16,SHARED:0.7,"Avenida Paulista":0.55,"MASP":0.12,
+	"Terminal Parque Dom Pedro II":0.12,"Terminal Bandeira":0.12}
 const COMMON := 0.05
 
 var space: PhysicsDirectSpaceState3D
@@ -29,6 +35,7 @@ var streets: Resource
 var ball := PhysicsShapeQueryParameters3D.new()
 var ray := PhysicsRayQueryParameters3D.new()
 var random := RandomNumberGenerator.new()
+var gardens: Gardens
 
 func _init(state: PhysicsDirectSpaceState3D,map: Resource) -> void:
 	space = state
@@ -42,6 +49,7 @@ func _init(state: PhysicsDirectSpaceState3D,map: Resource) -> void:
 #  per node, which strip of the roadway each node is on]],
 #  shops: [loop, index, x, z of the wall], busy: [loop, index, people], company: spots}
 func work(parks: Array) -> Dictionary:
+	gardens = Gardens.new(parks)
 	var out := {grounds=[],shops=PackedFloat32Array(),busy=PackedFloat32Array(),company=[]}
 	for area: Array in squares(parks):
 		var g := square(area)
@@ -57,7 +65,8 @@ func work(parks: Array) -> Dictionary:
 	busy(out.busy)
 	return out
 
-# The blocks that are parks, and the squares of the plan inside other blocks.
+# The blocks that are parks, the squares of the plan inside other blocks, and the
+# landmarks that stand on open ground.
 func squares(parks: Array) -> Array:
 	var list := []
 	var plan: Array = Plan.PLACES.filter(func(p): return p[1]=="park")
@@ -78,6 +87,9 @@ func squares(parks: Array) -> Array:
 		var half := Vector2(p[4],p[5])/2+Vector2.ONE*14
 		var at := Vector2(p[2],p[3])
 		list.append([p[0],PackedVector2Array([at-half,at+Vector2(half.x,-half.y),at+half,at+Vector2(-half.x,half.y)])])
+	for p: Array in Plan.PLACES:
+		if p[0] in Plan.OPEN_SITES:
+			list.append([p[0],Massing.corners(Plan.halves(p)[1].grow(5))])
 	return list
 
 func roomy(p: Vector2,radius: float) -> bool:
@@ -117,13 +129,31 @@ func square(area: Array) -> Array:
 	for p in line:
 		box = box.expand(p)
 	var nodes := PackedVector2Array()
+	# How many points there would be without the lawns: a square draws as many people as
+	# that, all of them on its paths.
+	var whole := 0
+	var lawns := false
 	for x in ceili(box.size.x/GRID):
 		for y in ceili(box.size.y/GRID):
 			var p := box.position+Vector2(x+0.5+random.randf_range(-0.22,0.22),y+0.5+random.randf_range(-0.22,0.22))*GRID
 			if Geometry2D.is_point_in_polygon(p,line) and streets.kerb(p)>=EDGE and Soil.firm(p) and roomy(p,ROOM):
-				nodes.append(p)
-	return ground(area[0],false,nodes,PackedInt32Array(),func(a: int,b: int) -> bool:
-		return nodes[a].distance_to(nodes[b])<=LINK and clear(nodes[a],nodes[b],ROOM,EDGE-0.8))
+				whole += 1
+				if paved(p):
+					nodes.append(p)
+				else:
+					lawns = true
+	# The paths are narrower than the distance between those points.
+	for p in gardens.trails(line,GRID):
+		if Geometry2D.is_point_in_polygon(p,line) and paved(p) and not Array(nodes).any(func(n): return n.distance_to(p)<GRID*0.55) and streets.kerb(p)>=EDGE and Soil.firm(p) and roomy(p,ROOM):
+			nodes.append(p)
+	var out := ground(area[0],false,nodes,PackedInt32Array(),func(a: int,b: int) -> bool:
+		return nodes[a].distance_to(nodes[b])<=LINK and range(1,8).all(func(k): return paved(nodes[a].lerp(nodes[b],k/8.0))) and clear(nodes[a],nodes[b],ROOM,EDGE-0.8))
+	if lawns and not out.is_empty():
+		out[5] *= maxf(1.0,float(whole)/out[2].size())
+	return out
+
+func paved(p: Vector2) -> bool:
+	return gardens.bed(p)< -LAWN
 
 func roadway(w: RefCounted) -> Array:
 	var nodes := PackedVector2Array()
@@ -208,11 +238,17 @@ func gather(g: Array,out: Array) -> void:
 	var turn := random.randi()%2
 	for i in range(2,nodes.size(),5):
 		var p := nodes[i]+Vector2.from_angle(random.randf()*TAU)*2.7
-		if streets.kerb(p)<EDGE or not Soil.firm(p) or not roomy(p,1.1) or Array(nodes).any(func(n): return n.distance_to(p)<2.0):
+		if streets.kerb(p)<EDGE or not Soil.firm(p) or not roomy(p,1.1) or starts_here(p) or Array(nodes).any(func(n): return n.distance_to(p)<2.0):
 			continue
 		var found: Vector2i = streets.walk_near(p,120)
 		turn += 1
 		out.append([Company.FLOCK if turn%3==0 else Company.TALK,p.x,p.y,random.randf()*TAU,found.x,found.y,-1,Soil.height(p),0.0,0.0])
+
+# In the place of a car at the start of a match, or right ahead of it?
+func starts_here(p: Vector2) -> bool:
+	return range(Grid.PLACES).any(func(k):
+		var from: Vector3 = Grid.place(k).affine_inverse()*Vector3(p.x,0,p.y)
+		return absf(from.x)<2.4 and from.z<4 and from.z> -12)
 
 # Shops: where the sidewalk has a flat wall right beside it. More of them where there
 # are more people.
@@ -230,6 +266,11 @@ func shops(out: PackedFloat32Array) -> void:
 
 func front(l: RefCounted,k: int) -> Vector2:
 	const NONE := Vector2(NAN,NAN)
+	# Landmarks have doors of their own.
+	for place: Array in Plan.PLACES:
+		var half := Vector2(place[4],place[5])/2+Vector2.ONE*8
+		if place[1]=="site" and absf(l.points[k].x-place[2])<half.x and absf(l.points[k].y-place[3])<half.y:
+			return NONE
 	for d in range(-2,3):
 		if l.paths[3][posmod(k+d,l.points.size())]==0:
 			return NONE

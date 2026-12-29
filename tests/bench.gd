@@ -24,6 +24,7 @@ const SCENES := {
 	nitro=["Avenida Nove de Julho","solo",0.2,true,4.5,"nitro"],
 	caos=["Avenida Paulista","",0.45,true,8.6,"nitro"],
 	giro=["Avenida São João","solo",0.3,false,3.0,"spin"],
+	masp=["Avenida Paulista","",0.05,false,4.5,""],
 }
 var tour: Node3D
 var car: CharacterBody3D
@@ -131,6 +132,18 @@ func change(name: String,on: bool) -> void:
 				if on:
 					dressed[paint] = paint.shader
 				paint.shader = plain if on else dressed[paint]
+		# The fronts without relief, without awnings, signs and balconies, and the complete
+		# squares of the city only from closer by.
+		"flat": Materials.buildings().set_shader_parameter("relief_reach",0.01 if on else 70.0)
+		"bare":
+			for c in tour.stream.cells.values():
+				for look in c.looks:
+					if look.name.begins_with("Details"):
+						look.visible = not on
+		"closer":
+			Profile.open().detail = 220.0 if on else 320.0
+			for c in tour.stream.cells.values():
+				tour.stream.dress(c)
 		"scatterless": tour.traffic.scatter.visible = not on
 		# Every vehicle worked out as if it were beside the player.
 		"untiered":

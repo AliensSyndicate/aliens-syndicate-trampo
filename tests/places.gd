@@ -1,7 +1,9 @@
+class_name TestPlaces
 extends SceneTree
 # Where people go on the real map besides the sidewalks: the squares, the roadway of Rua
 # 25 de Março and the shops; and how they move there. The car stands still by each place
 # for a while. tests/places.gd -- [part...]
+const Phone = preload("phone.gd")
 const Agent = preload("../world/crowd/agent.gd")
 const Mode = Agent.Mode
 const Walks = preload("../world/crowd/walks.gd")
@@ -32,7 +34,7 @@ func run() -> void:
 	ball.collision_mask = 1
 	for i in 3:
 		await physics_frame
-	var only := OS.get_cmdline_user_args()
+	var only := Phone.words()
 	if only.is_empty() or "map" in only:
 		map(tour)
 	for title: String in PARTS:

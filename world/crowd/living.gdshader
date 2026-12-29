@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled, diffuse_lambert_wrap;
+render_mode specular_disabled;
 // One shader for every person and animal. Bones come from a texture with all
 // the clips; colours from a table with one row per outfit.
 const int ROWS = 2048;
@@ -56,4 +56,14 @@ void fragment() {
 	base *= mix(vec3(1.0),vec3(1.0,0.50,0.42),page.a);
 	ALBEDO = base*page.r*2.0;
 	ROUGHNESS = 0.9;
+}
+
+// As in an anime: light and shade with a clear line between them, the shade a little
+// warm on its edge, and a thin light along the side of the body that faces the sun.
+void light() {
+	float facing = dot(NORMAL, LIGHT);
+	float lit = smoothstep(-0.02, 0.10, facing)*ATTENUATION;
+	float edge = lit*(1.0-lit)*4.0;
+	float rim = smoothstep(0.62, 0.80, 1.0-max(dot(NORMAL, VIEW), 0.0))*smoothstep(0.0, 0.5, facing)*ATTENUATION;
+	DIFFUSE_LIGHT += LIGHT_COLOR/PI*(lit*0.66+edge*vec3(0.14,0.04,0.02)+rim*0.22);
 }

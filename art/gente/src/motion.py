@@ -570,7 +570,7 @@ class Person:
         leg = (s.J["thighL"][1] - s.J["footL"][1]) / s.k
         high = s.J["hips"][1] / s.k
         body = Track(L, [(0, {"angle": 0, "down": 0, "tuck": 0, "spine": 0, "arms": 0, "flex": 0, "open": 0}, smooth), (.22, {"angle": 26, "down": -.10, "spine": 18, "arms": 70, "flex": 20, "open": 24, "tuck": 0}, slow_in),
-                         (.52, {"angle": 96, "down": -.66, "spine": 26, "arms": 96, "flex": 40, "open": 16, "tuck": .55}, slow_out), (.80, {"angle": 205, "down": -.72, "spine": 34, "arms": 60, "flex": 84, "open": 8, "tuck": .95}, linear),
+                         (.52, {"angle": 96, "down": -.66, "spine": 26, "arms": 66, "flex": 96, "open": 26, "tuck": .55}, slow_out), (.80, {"angle": 205, "down": -.72, "spine": 34, "arms": 52, "flex": 104, "open": 10, "tuck": .95}, linear),
                          (1.12, {"angle": 335, "down": -.70, "spine": 24, "arms": 50, "flex": 60, "open": 6, "tuck": .75}, linear), (1.36, {"angle": 372, "down": -.58, "spine": 14, "arms": 36, "flex": 50, "open": 10, "tuck": .35}, slow_in),
                          (1.80, {"angle": 366, "down": -.16, "spine": 16, "arms": 20, "flex": 30, "open": 4, "tuck": 0}, smooth), (2.02, {"angle": 360, "down": -.02, "spine": 12, "arms": 14, "flex": 34}, smooth), (L, {"angle": 360, "down": -.012, "spine": 0, "arms": 0, "flex": 0, "open": 0}, smooth)], wave=0)
         stand = lambda t: 1 - smooth(np.clip((t - .20) / .24, 0, 1)) + smooth(np.clip((t - 1.16) / .24, 0, 1))
@@ -601,7 +601,7 @@ class Person:
                     "armL.fwd": arms - 6 * pat, "armR.fwd": arms + 6 * pat, "armL.out": wide, "armR.out": wide, "foreL.flex": flex + 14 * pat, "foreR.flex": flex - 14 * pat}.get(c, 0)
         frames = s.bake(f, L, False, CALM, None, springs=False)
         # Nothing of the body goes into the ground: it rolls over what is lowest.
-        round_ = [("head", (0, .13, .02), .17), ("chest", (0, .18, -.02), .19), ("chest", (0, .02, -.02), .18), ("hips", (0, .02, -.02), .17), ("foreL", (0, 0, 0), .05), ("foreR", (0, 0, 0), .05), ("handL", (0, 0, 0), .09), ("handR", (0, 0, 0), .09), ("shinL", (0, 0, 0), .07), ("shinR", (0, 0, 0), .07)]
+        round_ = [("head", (0, .13, .02), .17), ("chest", (0, .18, -.02), .19), ("chest", (0, .02, -.02), .18), ("hips", (0, .02, -.02), .17), ("foreL", (0, 0, 0), .05), ("foreR", (0, 0, 0), .05), ("handL", (0, 0, 0), .03), ("handR", (0, 0, 0), .03), ("shinL", (0, 0, 0), .07), ("shinR", (0, 0, 0), .07)]
         need = np.array([max(0, -min((P[b] + R[b] @ (np.array(at) * s.k))[1] - r * s.k for b, at, r in round_)) for R, P in frames])
         need = np.array([need[max(0, i - 2):i + 3].max() for i in range(len(need))])
         need = np.convolve(np.pad(need, 2, "edge"), np.array([1, 2, 3, 2, 1]) / 9, "valid")

@@ -84,6 +84,8 @@ Mapas e níveis das referências, personagens, veículos distintivos, interfaces
 
 Ananta orienta o acabamento da imagem: cidade contemporânea de aparência realista estilizada, habitada por personagens de estética anime 3D. No TRAMPO isso vale para proporção e expressão dos personagens, limpeza dos materiais, cor e luz de dia. A cidade continua sendo São Paulo e os personagens são originais. Nenhum número técnico daquele jogo é presumido aqui.
 
+**Aplicado em 29/12/2026 (atividade 14):** fachadas e calçamento pintados com relevo limpo e poucas cores por peça, sol quente com sombra azulada, e pessoas com olhos grandes, nariz e boca simples e uma linha clara entre luz e sombra. Ver as seções 5.5, 5.6, 6.3 e 13.5.
+
 ## 4. Mapa de São Paulo
 
 ### 4.1 Macroestrutura definida
@@ -230,7 +232,7 @@ A ambientação da praça (seção 5.6) deve conviver com a largada: nada indest
 - O objetivo é representar a característica comercial e movimentada da rua. O comportamento não se repete nas demais vias.
 - A proteção contra atropelamentos (seção 13) vale integralmente.
 
-**Situação (29/12/2026):** os veículos já andam ali a 2,6 m/s em média e no máximo a 3,3 m/s, e nenhuma outra rua tem essa velocidade. A multidão na pista fica para a atividade 13.
+**Situação (29/12/2026):** os veículos já andam ali a 2,6 m/s em média e no máximo a 3,3 m/s, e nenhuma outra rua tem essa velocidade. Desde a atividade 13 a multidão também usa a pista: no teste do computador, cerca de 60 pessoas passeiam ali em volta do jogador, entre calçadas, pista e lojas. Elas se afastam de quem se aproxima, como manda a seção 13.2, e em nenhuma outra rua se passeia no asfalto. Idosos, crianças, cadeirantes e quem leva cachorro ficam nas calçadas.
 
 ## 5. Modelagem e construção do cenário
 
@@ -279,11 +281,11 @@ Primeiro congelar o blockout de vias, cruzamentos, inclinações, alturas e pont
 - As diferenças arquitetônicas visuais que dão identidade a cada edifício são mantidas.
 - Atalhos e passagens entre prédios só existem quando planejados. Eles comunicam que são transitáveis com pedestres, árvores, bancos, postes, pombos, outros animais e demais elementos urbanos.
 
-**Implementado em 29/12/2026.** Os prédios continuam provisórios, sem a arquitetura final, que é da atividade 14.
+**Implementado em 29/12/2026.** Os prédios receberam a arquitetura na atividade 14, sem mudar a casca de colisão descrita aqui (ver "Arquitetura", abaixo).
 
 - **Quarteirão fechado:** cada quarteirão é uma massa única, dividida em prédios que compartilham a parede. A frente fica 60 cm atrás da calçada. As esquinas são chanfradas e nenhuma reentrância estreita sobra na frente.
 - **Colisor separado do desenho:** o que o carro toca é uma casca contínua por quarteirão, sem as divisões entre prédios, os recuos de altura e os detalhes da fachada. Desenho e colisor ficam a no máximo 1 cm um do outro na altura do carro.
-- **Aberturas:** só existem as planejadas, que são praças, adros, marcos, acessos de túneis e viadutos e o Vale do Anhangabaú, aberto sob o Viaduto do Chá. Nenhuma tem menos de 5 m de largura. Nenhum atalho novo entre prédios foi criado: a escolha dos lugares é do idealizador.
+- **Aberturas:** só existem as planejadas, que são praças, adros, marcos, acessos de túneis e viadutos e o Vale do Anhangabaú, aberto sob o Viaduto do Chá. Nenhuma tem menos de 5 m de largura. A escolha de atalhos entre prédios é do idealizador. Abrir os pontos turísticos ao carro, a pedido dele, criou duas passagens: da Avenida Paulista à Rua Antônio Carlos, pelo vão do MASP e pelo Mirante 9 de Julho, e da Rua Rui Barbosa à Rua São Carlos do Pinhal, pela Escadaria do Bixiga. Falta ele confirmar se ficam.
 - **Borda da cidade:** a fileira externa é um único colisor contínuo nos quatro lados.
 - **Ajuste no hatch:** numa rua em subida, o motor de física parava o carro por completo ao raspar uma parede lisa. Isso foi desligado, e o carro preso num canto agora mostra a velocidade real. A física dos veículos continua sendo da atividade 06.
 
@@ -297,9 +299,33 @@ Primeiro congelar o blockout de vias, cruzamentos, inclinações, alturas e pont
 
 O mesmo teste mediu as duas versões, no próprio Godot, no computador. O hatch também entrou em 126 cantos internos e saiu de todos. No Galaxy S10 passaram as mesmas verificações: entradas, vãos, degraus, objetos, cantos e o carro raspando nas três partes da cidade.
 
+#### Arquitetura (atividade 14, 29/12/2026)
+
+- **Prédios comuns:** 3.383, montados com um conjunto de 35 peças pintadas para o jogo: paredes, térreos, lojas, coberturas, letreiros, murais e pisos. Cada região tem a sua mistura: ecléticos, azulejos e art déco no Centro Histórico, painéis e varandas na República e na Consolação, vidro e granito na Paulista, sobrados no Bixiga e na Liberdade, galpões e lojas na 25 de Março e no Brás. Cor, peça, toldo, letreiro, varanda, caixa d'água e antena variam de prédio para prédio.
+- **Lojas:** térreo comercial com vitrines, portas de enrolar, toldos e letreiros. Todos os nomes são fictícios.
+- **Marcos:** 18, com modelo próprio: Catedral da Sé, Theatro Municipal, Mosteiro de São Bento, Terminal Parque Dom Pedro II, Mercado Municipal, Pátio do Colégio, Martinelli, Altino Arantes, Galeria do Rock, Copan, Edifício Itália, Terminal Bandeira, MASP, FIESP, Conjunto Nacional, Estação da Luz, Pinacoteca e Impostômetro. Os que são prédios ficam sobre um embasamento de 1 m, que coincide com a parede sólida.
+- **Sem modelo próprio:** o torii da Liberdade, a igreja do Largo São Francisco e a do Patriarca, porque os seus lugares no mapa são praças abertas. A Escadaria do Bixiga é desenhada em degraus, sem modelo.
+
+#### Pontos turísticos acessíveis de carro (pedido do idealizador, 29/12/2026)
+
+As áreas turísticas têm que ser acessíveis de carro. A regra aplicada: numa praça ou num marco com área aberta, o carro entra e circula; num prédio, ele chega até a frente.
+
+| Lugar | O que o carro faz |
+|---|---|
+| MASP | Entra pela Paulista, passa sob o vão livre, entre os quatro pilares, a escada e o elevador, e desce até o Mirante 9 de Julho. O piso acompanha a ladeira, que cai 7 m |
+| Praça da Sé e demais praças | Entra por qualquer lado. Já era assim |
+| Pátio do Colégio | Entra no largo em frente à igreja e dá a volta no monumento |
+| Terminais Parque Dom Pedro II e Bandeira | Anda entre as plataformas. Pilares, bancos e guichês são sólidos |
+| Escadaria do Bixiga | Sobe e desce os degraus, de uma rua à outra |
+| Catedral, Theatro, Mosteiro, Mercado, Luz, Pinacoteca e os edifícios | Chega até a frente. O prédio é sólido |
+
+Parque Trianon, FIESP e Conjunto Nacional ficam na fachada que fecha o mapa (seção 4.1.1): o carro chega só até a calçada em frente. O teste `blocks_visits` procura o caminho da rua até cada um dos outros 28 lugares e dirige até lá e de volta. Passou no computador e no Galaxy S10.
+
 ### 5.6 Praças e espaços públicos
 
 **Atividades 13 e 15.** As praças são áreas urbanas vivas, e não vazios entre ruas. Elementos: árvores, bancos, carrinhos de vendedores, pombos, cachorros, gatos, pedestres, turistas, torcedores e elementos urbanos destrutíveis. Os NPCs circulam pelo interior das praças, e não somente pelas calçadas externas. A Praça da Sé concilia essa ambientação com a largada das partidas (seção 4.5).
+
+**Calçamento (atividade 14, 29/12/2026):** as seis áreas verdes do mapa têm caminhos de placas de pedra, um largo central com mosaico de pedra portuguesa e canteiros de grama entre eles. Os dois mosaicos são desenhos próprios. Tudo fica no mesmo nível, então o carro passa por qualquer lugar, e as pessoas andam só pelos caminhos. Cada praça junta a mesma quantidade de gente de antes dos canteiros. Na Praça da Sé, o largo central tem 27 m de raio e nenhum canteiro, para caberem os dez veículos da largada. Árvores, bancos e carrinhos são da atividade 15.
 
 ## 6. Texturas e materiais
 
@@ -321,6 +347,15 @@ Usar materiais repetíveis, trim sheets, atlas de placas e comércio, variação
 Faixas iniciais propostas para teste, não limites finais: 256–512 px para props pequenos; 512–1024 px para fachadas repetíveis e veículos NPC; atlas de 1024–2048 px para kits, materiais compartilhados e carro principal. Textura especial maior somente se houver evidência visual e orçamento. Ativar mipmaps em materiais 3D e compressão de VRAM adequada a cada dispositivo; validar ASTC/ETC2 conforme o aparelho, sem presumir suporte universal.
 
 Vidros de edifícios preferencialmente com reflexos aproximados e interiores escuros fictícios, em vez de transparência cara em centenas de janelas.
+
+### 6.3 Materiais em uso
+
+**Atividade 14, 29/12/2026.**
+
+- **Um material para todos os prédios**, com 35 peças de 512 px num único conjunto de texturas: cor, relevo, rugosidade e vidro. O relevo aparece até 70 m, e o vidro reflete um céu aproximado, sem custo de reflexo real.
+- **Um material para todo o chão:** asfalto, calçada, calçamento das praças, grama e faixas. As calçadas escureceram para não estourar no sol.
+- **Pessoas:** um material só, com sombreamento anime feito por conta própria no shader.
+- **Origem e licença:** as peças foram pintadas por código, sobre texturas CC0 do Poly Haven e do ambientCG. As texturas estão em art/materiais/CATALOGO_LICENCAS.md e os demais recursos de terceiros, em art/materiais/RECURSOS_DE_TERCEIROS.md. **Pendente antes da distribuição:** a licença do pacote de veículos AWBMECREATIONS não pôde ser confirmada, porque a página do autor saiu do ar e o pacote não traz o texto dela.
 
 ## 7. Iluminação, atmosfera, clima e efeitos
 
@@ -542,6 +577,8 @@ O multiplayer exige regra específica para jogador contra jogador, preferencialm
 | Van em sedã | 24 m/s | 26 m/s |
 | Hatch em van | 14 m/s | 18 m/s |
 
+**Carro abaixo do asfalto (29/12/2026).** Um veículo solto em cima do carro do jogador podia empurrá-lo através do chão. O carro que passa mais de 1 m abaixo do asfalto, sem piso embaixo, volta para cima dele no mesmo lugar. Antes ele caía até o limite inferior do mapa e, numa partida em rede, podia ficar preso ali até o fim.
+
 ## 11. Destruição ambiental
 
 A sensação de quebra-quebra é requisito central. A maior parte dos objetos urbanos menores deve responder ao jogador, e não parecer presa ao chão.
@@ -642,7 +679,7 @@ Usar zonas de interesse da câmera e do jogador. Priorizar tráfego nas vias vis
 | Animais em volta do jogador (mesmos lugares) | 98, 182, 173, 186 | 71, 101, 100, 97 |
 | Lugares de objetos no mapa inteiro | 11.270 | 7.659 (eram 7.846 antes da atividade 04) |
 
-O trânsito e as pessoas acompanham o jogador em vez de se espalhar pelo mapa inteiro. Por isso a metade global também aparece como metade em volta do carro. Os 60 veículos são o máximo por jogador e incluem os estacionados. O ajuste dos veículos por região está na seção 12.3.1, e o das pessoas fica para a atividade 13.
+O trânsito e as pessoas acompanham o jogador em vez de se espalhar pelo mapa inteiro. Por isso a metade global também aparece como metade em volta do carro. Os 60 veículos são o máximo por jogador e incluem os estacionados. O ajuste dos veículos por região está na seção 12.3.1, e o das pessoas, na seção 13.4: os lugares movimentados recebem mais gente, dentro do mesmo total.
 
 Em hardware limitado, simplificar geometria, frequência da IA e partículas antes de deixar São Paulo deserta.
 
@@ -705,19 +742,23 @@ Se não houver espaço ou tempo para a esquiva, **o veículo atravessa o NPC sem
 
 Categorias físicas e filtros de colisão separam seres vivos de tudo o que se move. A travessia é o último recurso: a esquiva continua sendo a resposta normal, e a multidão não deve parecer um conjunto de fantasmas.
 
-**Atividade 13.** O jogo atual ainda segue a regra da versão 2.1, com reação antecipada e veículo que cede quando a previsão falha. A troca acontece nessa atividade.
+**Situação (29/12/2026):** a regra da versão 2.1, com reação antecipada e veículo que cedia, saiu do jogo. A pessoa reage quando o veículo chega a cerca de 2 m e só se estiver no caminho dele. Se não der tempo, o veículo passa, e a condução fica igual à de uma rua vazia. O teste põe pessoas na frente do carro, já a 2,5 m. Até 22 km/h ele atravessou 1 de 24; entre 43 e 108 km/h, 15 de 58. A quantidade muda um pouco a cada sorteio.
 
 ### 13.4 Navegação
 
-**Atividade 13.** Os NPCs não ficam limitados às calçadas. Usam calçadas, faixas de pedestres, áreas internas de praças, caminhos de parques, rotas alternativas planejadas e áreas comerciais caminháveis. As travessias convencionais respeitam os semáforos. A Rua 25 de Março segue a regra própria da seção 4.6.
+Os NPCs não ficam limitados às calçadas. Usam calçadas, faixas de pedestres, áreas internas de praças, caminhos de parques, rotas alternativas planejadas e áreas comerciais caminháveis. As travessias convencionais respeitam os semáforos. A Rua 25 de Março segue a regra própria da seção 4.6.
 
 Agentes esperam para atravessar, conversam, carregam sacolas, usam cadeira de rodas, saem de lojas e passeiam com animais. Pedestres distantes podem ser aglomerados com atualização e animação reduzidas. Não eliminar multidão para resolver um problema de efeitos.
+
+**Situação (29/12/2026):** além das calçadas e das faixas, as pessoas andam por dez praças (Sé, República, Roosevelt, Dom Orione, Liberdade, Patriarca, Ramos de Azevedo, Bandeira, Largo São Francisco e Vale do Anhangabaú) e pela pista da Rua 25 de Março. Há 2.283 portas de loja por onde elas entram e saem, as mais próximas desenhadas com a porta aberta. Os lugares movimentados recebem mais gente: Praça da Sé, 25 de Março e Avenida Paulista. As vagas de largada na Praça da Sé ficam livres de grupos parados. As praças são calçadas desde a atividade 14, e as pessoas andam pelos caminhos, fora dos canteiros (seção 5.6).
 
 O comportamento de reclamação é humor urbano, não incentivo a perseguir pessoas. Não conceder bônus, multiplicadores, dinheiro ou conquistas por assustar pedestres.
 
 ### 13.5 Personagens
 
 **Atividades 13, 14 e 15.** Estética anime 3D, coerente com a referência visual. Muitos tipos, idades e roupas, com personagens originais. Não há bebês.
+
+**Situação (29/12/2026):** os 16 tipos de pessoa têm o rosto no estilo anime: olhos altos com íris grande e brilho, nariz e boca simples, queixo fino e cabeça um pouco maior que a real. O corpo, o esqueleto e as animações não mudaram. Uniformes escolares, policiais, torcedores e camisas são da atividade 15.
 
 | Grupo | Definição |
 |---|---|
@@ -737,7 +778,14 @@ O comportamento de reclamação é humor urbano, não incentivo a perseguir pess
 
 Preparar: parado, caminhando, correndo, pulando, usando celular, entrando e saindo do veículo, entregando e recolhendo objetos, gesticulando, reclamando, xingando, tropeçando, caindo e rolando no chão. **Quedas e rolamentos nunca são reação a um veículo.**
 
-A velocidade de deslocamento acompanha a reprodução da animação, para que ninguém deslize pelo chão. O deslizamento existente deve ser corrigido.
+A velocidade de deslocamento acompanha a reprodução da animação, para que ninguém deslize pelo chão.
+
+**Situação (29/12/2026):** todos os movimentos da lista existem. Foram feitos por código próprio, com o mesmo esqueleto dos personagens; nada veio do Mixamo. Novos nesta atividade: usar o celular parado e andando, levar sacola, entregar e recolher, entrar e sair do veículo, pular, tropeçar, e cair rolando. Reclamar e xingar têm um gesto cada, com a fala nos balões.
+
+- Só quem combina com o movimento o faz: idosos, gari e cadeirante não tropeçam nem pulam, e só cinco tipos jovens caem e rolam.
+- Tropeços e quedas são raros e só acontecem longe de qualquer veículo em movimento.
+- Quem compra num carrinho ou numa banca troca a mercadoria com o vendedor.
+- O teste mede os pés de todas as pessoas a cada passo, em cinco lugares da cidade, e não encontra deslizamento.
 
 ## 14. Rampas, saltos e verticalidade
 
@@ -1226,6 +1274,25 @@ No Galaxy S10, com `tests/phone.sh bench`, começando com o aparelho a 33 °C e 
 
 A partida abre em 7,3 s. O S10 sustenta os 30 quadros do Médio, no limite, e não chega aos 60 em nenhum perfil. Oclusão, ruínas, detritos, ritmo de quadros e perfis também passaram no aparelho.
 
+**Atividade 14, com a arquitetura, os marcos e os pontos turísticos abertos (29/12/2026).** Mesmo aparelho, mesmo percurso, perfil Médio. Entre uma passada e outra, o mesmo lugar varia até 5 quadros por segundo, então diferenças menores que isso não dizem nada:
+
+| Lugar, no S10 | Quadros por segundo | GPU por quadro | CPU por quadro |
+|---|---|---|---|
+| Em frente ao MASP | 28,8 | 23,3 ms | 18,6 ms |
+| Paulista | 30,8 a 33,6 | 21,3 a 23,1 ms | 17,1 a 18,6 ms |
+| Centro estreito | 29,2 a 32,8 | 22,0 a 24,3 ms | 17,9 a 19,8 ms |
+| Cruzamento da Ipiranga | 29,6 a 30,8 | 23,6 a 24,8 ms | 19,0 a 19,7 ms |
+| Viaduto do Chá | 26,8 a 34,1 | 21,6 a 26,7 ms | 15,8 a 22,1 ms |
+| Nove de Julho com nitro | 29,1 a 29,8 | 24,5 a 25,0 ms | 18,7 a 19,2 ms |
+| Giro na São João | 30,3 | 23,9 ms | 18,3 ms |
+| No alto, sem trânsito | 36,6 | 20,7 ms | 11,3 ms |
+
+- Os 30 quadros do Médio foram mantidos, no limite, como na atividade 05. A GPU fica cerca de 1 ms acima.
+- **Desenho:** de 390 a 430 chamadas e de 145 a 220 mil triângulos por quadro. Cerca de 250 das chamadas são da interface.
+- **Testado sem ganho mensurável:** tirar o relevo das fachadas, os toldos e letreiros, a interface ou aproximar a cidade simplificada. Nada disso foi cortado.
+- **Memória:** RAM de 160 a 170 MB e vídeo de 198 a 208 MB. O jogo abre em 4,7 s, e em 9,5 s na primeira vez depois de instalado.
+- **Falta medir:** túnel, trânsito parado e os outros perfis com a arquitetura.
+
 > As medições daqui em diante foram feitas no mapa anterior, de 4 km², e com a densidade daquele dia. Valem como comparação entre técnicas. Os valores absolutos do mapa de 2 km² são os da tabela acima.
 
 Todas no Galaxy S10 (SM-G973F, Mali-G76, Android 12) por USB, em 28/12/2026, com `tests/phone.sh bench`. O carro faz sempre o mesmo percurso, com trânsito e pedestres. A base oscila cerca de 2 FPS entre uma passada e outra, então diferenças menores que isso não contam. “Ciclos” são milhões de ciclos de GPU por quadro. É a medida mais firme, porque o aparelho muda a frequência sozinho.
@@ -1347,7 +1414,6 @@ Revelou também que os bandos de pombos fugiam conforme o som das buzinas, que s
 - Só um Android foi medido. Não há aparelho iOS nem preset de exportação para ele.
 - A física da engine não repete capotagens com exatidão. Por isso, em rede, o servidor envia a posição dos destroços (seção 17.3).
 - Não há iluminação pré-calculada.
-- Os prédios são caixas provisórias. Os números precisam ser refeitos com os modelos finais.
 - A cidade distante é um arquivo gerado. Precisa ser refeita com `tools/view.gd` quando mudarem o mapa, as texturas ou o shader das ruas. O jogo avisa no log.
 - A luz e o asfalto finais entraram depois da medição dos perfis. Uma medição curta na Paulista e no centro, já com o asfalto final, deu de 29 a 31 FPS no Médio e 37 no Baixo. Jogando normalmente na Paulista, na versão final e com o aparelho já aquecido por horas de teste, o Médio ficou entre 23 e 26 FPS, com quedas a 17. A diferença para o percurso de medição ainda não foi explicada.
 
@@ -1380,8 +1446,8 @@ Substitui as fases da versão 2.1. Cada atividade só começa com aprovação ex
 | 10 | Economia, pontuação e regras da partida | 16.5, 17.1 | Executada em 29/12/2026 e validada numa partida inteira de dez minutos com dez jogadores automáticos, um deles no Galaxy S10. Não concluída: falta o idealizador aprovar a gorjeta (metade do prazo) e o desconto proporcional, que são interpretações do que ele pediu |
 | 11 | Interface e HUD | 18 | Executada em 29/12/2026 e validada no computador, em quatro formatos de tela, três idiomas e três tipos de recorte, e aberta no Galaxy S10. Não concluída: ranking com dez jogadores já visto no aparelho. Faltam nome e avatar das contas e a aprovação do idealizador |
 | 12 | Trânsito e semáforos | 12, 4.6 | Executada em 29/12/2026 e validada no computador e no Galaxy S10, inclusive numa partida de dez minutos. Não concluída: falta a aprovação do idealizador |
-| 13 | NPCs, navegação e animações | 13, 4.6 | Multidão já funciona, com a regra de proteção antiga |
-| 14 | Identidade visual, texturas e materiais | 5, 6 | Biblioteca de materiais iniciada |
+| 13 | NPCs, navegação e animações | 13, 4.6 | Executada em 29/12/2026 e validada no computador e no Galaxy S10: esquiva a cerca de 2 m, veículo que passa sem contato, praças, 25 de Março, lojas e todos os movimentos da seção 13.6. No S10 passaram as dez suítes de pessoas, animais, trabalhos e rede, com 29,7 FPS na partida em rede. Não concluída: falta a aprovação do idealizador |
+| 14 | Identidade visual, texturas e materiais | 5, 6 | Executada em 29/12/2026: fachadas, lojas, 18 marcos, calçadas, praças, luz e rostos anime. Validada no computador. **Não concluída:** falta medir o desempenho no Galaxy S10 e a aprovação do idealizador |
 | 15 | Ambientação, vegetação, animais e torcedores | 5.6, 13.5 | Aguarda aprovação |
 | 16 | Sistema climático | 7.1 | Aguarda aprovação |
 | 17 | Áudio e dublagem | 19 | Efeitos implementados, sem dublagem |

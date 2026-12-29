@@ -21,9 +21,17 @@ var shown := ""
 var coming := ""
 var lasted := 0.0
 
+const TILT := 0.065
+var _strip := StyleBoxFlat.new()
+
 func setup(language: RefCounted,scene: Node3D) -> void:
 	prepare(language)
 	tour = scene
+	_strip.bg_color = Color(PAPER.r,PAPER.g,PAPER.b,0.78)
+	_strip.border_color = Color(INK,0.16)
+	_strip.set_border_width_all(1)
+	_strip.set_corner_radius_all(5)
+	_strip.anti_aliasing = true
 	for e: Dictionary in tour.network.edges:
 		var path: PackedVector3Array = e.path
 		var a := path[0]
@@ -98,7 +106,9 @@ func box() -> Rect2:
 func _draw() -> void:
 	var r := box()
 	var strip := Rect2(r.position-Vector2(8,1),r.size+Vector2(16,2))
-	plate(strip.grow_individual(1,1,1,1),Color(INK,0.85))
-	plate(strip,Color(PAPER,0.94))
-	var at := (r.position+Vector2(0,font.get_ascent(LETTERS))).round()
+	var pivot := Vector2(strip.position.x,strip.get_center().y)
+	draw_set_transform(pivot,TILT,Vector2.ONE)
+	draw_style_box(_strip,Rect2(strip.position-pivot,strip.size))
+	var at := (r.position-pivot+Vector2(0,font.get_ascent(LETTERS))).round()
 	draw_string(font,at,shown,HORIZONTAL_ALIGNMENT_LEFT,-1,LETTERS,INK)
+	draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)

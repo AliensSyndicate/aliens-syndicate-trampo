@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1254" height="1254" viewBox="0 0 1254 1254">
+<title>Mercado Aberto</title>
+<rect width="1254" height="1254" fill="#FFEB00"/>
+<g fill="#001375" transform="translate(0 11)">
+<ellipse cx="627" cy="414" rx="307" ry="222"/>
+<ellipse cx="627" cy="402" rx="292" ry="194" fill="#FFEB00"/>
+<g stroke="#001375" stroke-linejoin="round" stroke-linecap="round" fill="white" stroke-width="14">
+<path d="M539 272L565 307M627 246V293M715 272L689 307" stroke-width="27"/>
+<path d="M468 375Q627 318 786 375V505L627 567L468 505Z"/>
+<path d="M627 385V567M627 385L468 324L391 375L566 436ZM627 385L786 324L863 375L688 436Z"/>
+</g>
+<g fill-rule="evenodd" stroke="#001375" stroke-width="3" stroke-linejoin="round">
+<g transform="translate(124.5 829)"><path transform="translate(0 0) " d="M0 0V-78C0-138 64-155 99-119C130-154 196-139 196-78V0H158V-78C158-109 117-109 117-78V0H79V-78C79-109 38-109 38-78V0Z"/>
+<path transform="translate(207 0) " d="M43-55C45-25 80-19 96-39H134C119 26 0 20 0-66C0-161 146-164 136-55ZM43-83H95C92-114 47-114 43-83Z"/>
+<path transform="translate(356 0) " d="M0 0V-78Q0-136 60-136H80V-101H65Q40-101 40-75V0Z"/>
+<path transform="translate(441 0) " d="M131-88H92C81-116 43-111 43-67S81-19 92-49H131C122 29 0 22 0-67S123-160 131-88Z"/>
+<path transform="translate(587 0) " d="M5-91C10-150 122-156 122-91V0H86V-12C65 15 0 10 0-38C0-70 24-83 62-83Q84-83 84-92C84-108 50-109 45-91ZM83-60C73-54 40-61 40-41C40-20 83-22 83-52Z"/>
+<path transform="translate(723 0) " d="M133-181V-55Q133 5 67 5C-31 5-15-178 93-125V-155Q93-181 121-181ZM40-67C40-18 95-18 95-67S40-116 40-67Z"/>
+<path transform="translate(865 0) " d="M0-67A70 71 0 1 0 140-67A70 71 0 1 0 0-67M42-67A28 37 0 1 0 98-67A28 37 0 1 0 42-67"/></g>
+<g transform="translate(247 1034) scale(1.02)"><path transform="translate(0 0) " d="M5-91C10-150 122-156 122-91V0H86V-12C65 15 0 10 0-38C0-70 24-83 62-83Q84-83 84-92C84-108 50-109 45-91ZM83-60C73-54 40-61 40-41C40-20 83-22 83-52Z"/>
+<path transform="translate(137 0) translate(133 0) scale(-1 1)" d="M133-181V-55Q133 5 67 5C-31 5-15-178 93-125V-155Q93-181 121-181ZM40-67C40-18 95-18 95-67S40-116 40-67Z"/>
+<path transform="translate(282 0) " d="M43-55C45-25 80-19 96-39H134C119 26 0 20 0-66C0-161 146-164 136-55ZM43-83H95C92-114 47-114 43-83Z"/>
+<path transform="translate(432 0) " d="M0 0V-78Q0-136 60-136H80V-101H65Q40-101 40-75V0Z"/>
+<path transform="translate(524 0) " d="M0-159L40-169V-136H70V-102H40V-54Q40-36 56-36H71V0C17 10 0-9 0-54Z"/>
+<path transform="translate(605 0) " d="M0-67A70 71 0 1 0 140-67A70 71 0 1 0 0-67M42-67A28 37 0 1 0 98-67A28 37 0 1 0 42-67"/></g>
+</g></g></svg>

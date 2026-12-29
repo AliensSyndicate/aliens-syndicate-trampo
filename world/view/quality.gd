@@ -36,9 +36,10 @@ func apply() -> void:
 		spark(effect)
 	for paint: ShaderMaterial in [Materials.roads(),Materials.buildings(),Materials.props()]:
 		for u: Dictionary in paint.shader.get_shader_uniform_list():
-			if u.type==TYPE_OBJECT:
-				var texture: Texture2D = whole.get_or_add([paint,u.name],paint.get_shader_parameter(u.name))
-				paint.set_shader_parameter(u.name,p.fit_texture(texture))
+			# The plan of the squares is a drawing, not a surface: smaller, it would lose its lines.
+			if u.type==TYPE_OBJECT and u.name!="gardens":
+				var texture: Texture = whole.get_or_add([paint,u.name],paint.get_shader_parameter(u.name))
+				paint.set_shader_parameter(u.name,p.fit_pages(texture) if texture is TextureLayered else p.fit_texture(texture))
 	tour.traffic.adjust(p)
 	tour.crowd.cast.adjust(p)
 	if tour.stream:

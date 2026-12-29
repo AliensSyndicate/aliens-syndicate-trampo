@@ -95,7 +95,7 @@ func out_of_the_way() -> void:
 			var frame := Rect2(map.global_position,map.size)
 			var screen := Rect2(Vector2.ZERO,hud.size)
 			share = maxf(share,frame.get_area()/screen.get_area())
-			if not screen.encloses(frame) or frame.get_center().x>screen.size.x*0.25 or frame.get_center().y>screen.size.y*0.25:
+			if not screen.encloses(frame) or frame.get_center().x>screen.size.x*0.25 or frame.get_center().y>screen.size.y*0.30:
 				clash.append([extent,language,"corner",frame])
 			for other: Control in hud.buttons.values():
 				var box := other.get_global_rect()

@@ -42,7 +42,7 @@ suite() {
 	grep '^\[bench\]' "$out/log"
 	[ -z "$why" ] && [ -z "$VERBOSE" ] || grep -v -E '^$|Godot Engine|database|^\[perf\]' "$out/log" | tail -60 | cut -c1-240
 }
-for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge roads_jumps level level_steps blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners streets minimap view view_look view_play view_steady drive vehicles impacts clash garage controls alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck market work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
+for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge roads_jumps level level_steps blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners blocks_visits streets minimap view view_look view_play view_steady drive vehicles impacts clash garage controls alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck places places_more market work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
 	case $name in
 		start) suite $name TestStart false 60 ;;
 		map) suite $name TestMap false 90 ;;
@@ -57,6 +57,7 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		blocks) suite $name TestBlocks false 200 planned openings seen roofs ;;
 		blocks_scrape1|blocks_scrape2|blocks_scrape3) suite $name TestBlocks true 400 scrape_${name#blocks_scrape} ;;
 		blocks_corners) suite $name TestBlocks true 400 corners ;;
+		blocks_visits) suite $name TestBlocks true 200 visits sunk ;;
 		streets) suite $name TestStreets false 120 ;;
 		# A match of ten: the phone, over Wi-Fi, and nine players and the server here.
 		# net_long: a whole match of ten minutes.
@@ -114,10 +115,12 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		flow60_odd) suite $name TestFlow true 300 --60 --odd ;;
 		life) suite $name TestLife true 300 start paulista centro ;;
 		life_east) suite $name TestLife true 300 se baixada ;;
-		crowd) suite $name TestCrowd true 300 population routine ;;
+		crowd) suite $name TestCrowd true 300 population routine distance untouched ;;
 		crowd_cross) suite $name TestCrowd true 300 crossings jump chain ;;
 		crowd_push) suite $name TestCrowd true 300 sidewalks reverse cornered ;;
 		crowd_wreck) suite $name TestCrowd true 300 weaving debris chase ;;
+		places) suite $name TestPlaces true 300 map se marco paulista ;;
+		places_more) suite $name TestPlaces true 300 republica comum ;;
 		work) suite $name TestWork true 300 offers rules screen ;;
 		work_board) suite $name TestWork true 300 boarding ;;
 		work_rides) suite $name TestWork true 300 rides ;;

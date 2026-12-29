@@ -194,9 +194,11 @@ static func plain(line: PackedVector2Array) -> PackedVector2Array:
 # --- what stays open ---------------------------------------------------------
 
 static func rectangle(place: Array) -> PackedVector2Array:
-	var at := Vector2(place[2],place[3])
-	var half := Vector2(place[4],place[5])/2
-	return PackedVector2Array([at-half,at+Vector2(half.x,-half.y),at+half,at+Vector2(-half.x,half.y)])
+	var size := Vector2(place[4],place[5])
+	return corners(Rect2(Vector2(place[2],place[3])-size/2,size))
+
+static func corners(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
 
 static func reach(from: Vector2,way: Vector2,outline: PackedVector2Array) -> float:
 	var best := INF
@@ -260,11 +262,13 @@ func leads_through(piece: PackedVector2Array,outline: PackedVector2Array) -> boo
 	return ends.size()>1 and not ramps.any(func(r): return touching(Geometry2D.offset_polygon(piece,4)[0],[r[0]]))
 
 # masses: outlines of all that is solid. low: what closes the space below a deck, as
-# [outline, track, outline of the whole deck]. sites: landmarks, as [outline, name]. lots: the rest, divided.
+# [outline, track, outline of the whole deck]. sites: landmarks, as [outline, name]; free_sites: places of
+# those that stand on open ground (see OPEN_SITES in city_plan.gd). lots: the rest, divided.
 # open: what is not built, as [names, outline].
 func plan(b: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
 	var outline: PackedVector2Array = shrunk([turned(b.outline)],BACK)[0]
 	var sites := []
+	var free_sites := []
 	var open := []
 	var names := []
 	for place: Array in Plan.PLACES:
@@ -272,7 +276,20 @@ func plan(b: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
 			continue
 		var lot := turned(rectangle(place))
 		if place[1]=="site":
-			sites.append([lot,place[0]])
+			var halves := Plan.halves(place)
+			if halves[0].has_area():
+				# And the same reaching over the open ground in front of it, to divide without
+				# leaving a thread there.
+				var long := halves[0]
+				if halves[1].has_area():
+					long = long.merge(halves[1].intersection(halves[0].grow(0.05)))
+				sites.append([turned(corners(halves[0])),place[0],turned(corners(long))])
+			else:
+				free_sites.append(place)
+			if halves[1].has_area():
+				# A little over what is built: areas that only touch do not become one.
+				open.append(turned(corners(halves[1].grow(0.1 if halves[0].has_area() else 0.0))))
+				names.append([place[0],open[-1]])
 		else:
 			open.append(lot)
 			names.append([place[0],lot])
@@ -313,7 +330,7 @@ func plan(b: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
 	var here := ramps.filter(func(r): return touching(outline,[Geometry2D.offset_polygon(r[0],3)[0]]))
 	var all := built+low+sites.map(func(s): return s[0])
 	if all.is_empty():
-		return {"masses":[],"low":[],"sites":[],"lots":[],"open":[["parque",outline]]}
+		return {"masses":[],"low":[],"sites":[],"free_sites":free_sites,"lots":[],"open":[["parque",outline]]}
 	var whole := shrunk(grown(all+here.map(func(r): return r[0]),ROUND),ROUND)
 	for r: Array in here:
 		whole = cut(whole,r[2])
@@ -324,7 +341,7 @@ func plan(b: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
 	for r: Array in here:
 		whole = cut(whole,r[2])
 	whole = whole.filter(func(p): return area(p)>40).map(func(p): return plain(p))
-	var out := {"masses":whole,"low":[],"sites":[],"lots":[],"open":[]}
+	var out := {"masses":whole,"low":[],"sites":[],"free_sites":free_sites,"lots":[],"open":[]}
 	var rest := whole.duplicate()
 	for d: Array in decks:
 		for piece: PackedVector2Array in apart(common(whole,d[2])):
@@ -337,7 +354,7 @@ func plan(b: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
 		for piece: PackedVector2Array in common(rest,s[0]):
 			if area(piece)>area(s[0])*0.9:
 				out.sites.append([piece,s[1]])
-		rest = cut(rest,s[0])
+		rest = cut(rest,s[2])
 	for p: PackedVector2Array in rest:
 		divide(p,whole,rng,out.lots)
 	out.lots = tidied(out.lots)

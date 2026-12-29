@@ -6,6 +6,18 @@ uniform sampler2D nor_asphalt : hint_normal, filter_linear_mipmap, repeat_enable
 uniform sampler2D tex_walk : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_concrete : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// The pavements are three of the pieces of art/fachadas/src/kit.py, eight metres wide.
+uniform sampler2DArray tex_floor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+const float FLOOR_PATTERN = 32.0;
+const float FLOOR_STEPS = 33.0;
+const float FLOOR_SLABS = 34.0;
+// The squares of the whole map from above: red, how far into a bed of grass, and green,
+// how far into the round place with a pattern. See world/roads/gardens.gd.
+uniform sampler2D gardens : filter_linear, repeat_disable;
+const float MAP = 1600.0;
+// The sidewalks and slabs are light, and the sun is strong: this keeps their drawing.
+const vec3 SUNNY = vec3(0.66, 0.64, 0.60);
+const vec3 STONE = vec3(0.64, 0.61, 0.56);
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nor;
@@ -89,11 +101,29 @@ void fragment() {
 		t_conc = textureGrad(tex_concrete, uv / 4.2, gx / 4.2, gy / 4.2).rgb;
 	}
 	vec3 t_walk = vec3(0.0);
-	if (max(m_walk, m_yard) > 0.05) {
+	if (m_walk > 0.05) {
 		t_walk = textureGrad(tex_walk, uv / 4.8, gx / 4.8, gy / 4.8).rgb;
 	}
 	vec3 t_grass = vec3(0.0);
+	vec3 t_floor = vec3(0.0);
+	float bed = 0.0;
+	float stone_edge = 0.0;
 	if (m_land > 0.05) {
+		vec2 plan = texture(gardens, uv_xz / MAP + 0.5).rg;
+		// Eight metres from one end of the scale to the other.
+		float inside = (plan.r - 0.5) * 8.0;
+		float blur = clamp(length(gx) + length(gy), 0.02, 1.5);
+		bed = smoothstep(-blur, blur, inside);
+		stone_edge = (1.0 - smoothstep(0.16, 0.16 + blur, abs(inside + 0.16))) * step(blur, 1.0);
+		float figured = smoothstep(-blur, blur, (plan.g - 0.5) * 8.0);
+		float which = figured > 0.5 ? (uv_xz.x < -300.0 || uv_xz.y > 300.0 ? FLOOR_STEPS : FLOOR_PATTERN) : FLOOR_SLABS;
+		t_floor = textureGrad(tex_floor, vec3(uv / 8.0, which), gx / 8.0, gy / 8.0).rgb;
+		// A ring of dark stone around the pattern.
+		t_floor *= 1.0 - 0.55 * (1.0 - smoothstep(0.35, 0.35 + blur, abs((plan.g - 0.5) * 8.0)));
+	} else if (m_yard > 0.05) {
+		t_floor = textureGrad(tex_floor, vec3(uv / 8.0, FLOOR_SLABS), gx / 8.0, gy / 8.0).rgb;
+	}
+	if (bed > 0.0) {
 		vec3 g_near = textureGrad(tex_grass, uv / 3.0, gx / 3.0, gy / 3.0).rgb;
 		vec3 g_far = textureGrad(tex_grass, uv / 13.0, gx / 13.0, gy / 13.0).rgb;
 		t_grass = mix(g_near, g_far, 0.38);
@@ -117,7 +147,7 @@ void fragment() {
 	}
 	if (m_walk > 0.05) {
 		// Single unified Gataki R063 sidewalk matching world/gataki/paving.gdshader everywhere
-		vec3 walk_alb = mix(t_conc * 0.96, t_walk * vec3(0.96, 0.95, 0.92) * macro, 0.92);
+		vec3 walk_alb = mix(t_conc * 0.96, t_walk * SUNNY * macro, 0.92);
 		alb = mix(alb, clamp(walk_alb, vec3(0.04), vec3(0.92)), m_walk);
 		rough = mix(rough, 0.78, m_walk);
 	}
@@ -130,12 +160,13 @@ void fragment() {
 		// Rich park grass with natural breakup and visible blade texture at mid-distance
 		float turf = 0.86 + 0.28 * sin(v_world_pos.x * 0.09 + 1.3) * cos(v_world_pos.z * 0.08 - 0.7);
 		vec3 grass_alb = t_grass * vec3(0.92, 1.14, 0.78) * macro * turf;
-		alb = mix(alb, clamp(grass_alb, vec3(0.03), vec3(0.68)), m_land);
-		rough = mix(rough, 0.90, m_land);
+		vec3 ground = mix(t_floor * STONE * macro, clamp(grass_alb, vec3(0.03), vec3(0.68)), bed);
+		ground = mix(ground, vec3(0.42, 0.39, 0.34), stone_edge);
+		alb = mix(alb, ground, m_land);
+		rough = mix(rough, mix(0.74, 0.90, bed), m_land);
 	}
 	if (m_yard > 0.05) {
-		vec3 yard_alb = mix(t_conc * 1.02, t_walk * 0.92, 0.45);
-		alb = mix(alb, yard_alb, m_yard);
+		alb = mix(alb, t_floor * STONE * macro, m_yard);
 		rough = mix(rough, 0.80, m_yard);
 	}
 	if (m_conc > 0.05) {

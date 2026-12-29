@@ -2,13 +2,14 @@ class_name TestBlocks
 extends SceneTree
 # The blocks of the city: solid from corner to corner, open only where that was
 # planned, and with nothing on their fronts that stops a car. Parts: planned openings
-# seen roofs (measured by rays), scrape corners (driven with the car of the game).
+# seen roofs (measured by rays), scrape corners visits (driven with the car of the game).
 const Car = preload("../world/car.gd")
 const Plan = preload("../world/city_plan.gd")
 const Network = preload("../world/roads/network.gd")
 const Sector = preload("../world/roads/sector.gd")
 const Atlas = preload("../world/roads/atlas.gd")
 const Relief = preload("../world/roads/relief.gd")
+const Landmarks = preload("../world/roads/landmarks.gd")
 const FRAME := 1.0/60
 const CARS := 40
 # As fast as a car still follows a street with bends, without a driver who thinks ahead.
@@ -40,7 +41,7 @@ func check(ok: bool,title: String,detail: Variant = "") -> void:
 func run() -> void:
 	random.seed = 2503
 	var words := preload("phone.gd").words()
-	var parts := Array(words) if not words.is_empty() else ["planned","openings","seen","roofs","scrape","corners"]
+	var parts := Array(words) if not words.is_empty() else ["planned","openings","seen","roofs","scrape","corners","visits","sunk"]
 	net = load(Network.HERE)
 	Relief.open()
 	for e in net.edges:
@@ -218,6 +219,9 @@ static func runs(list: Array) -> Array:
 
 # --- what is seen and what is touched -----------------------------------------
 
+static func landmark(p: Vector2) -> bool:
+	return Plan.PLACES.any(func(s): return s[1]=="site" and s[0] in Landmarks.WHO and s[0]!="Impostômetro" and absf(p.x-s[2])<s[4]/2.0+0.3 and absf(p.y-s[3])<s[5]/2.0+0.3)
+
 # At the height of the car, of a van and of a jump: all fronts are where they look.
 func seen() -> void:
 	var bad := []
@@ -229,7 +233,8 @@ func seen() -> void:
 			for s: Array in along(m,0.5):
 				var p: Vector2 = s[0]
 				var ground := Relief.height(p.x,p.y)
-				for high: float in [0.6,2.5,7.0]:
+				# A landmark stands on a terrace, and only that is where cars touch it.
+				for high: float in ([0.6] if landmark(p) else [0.6,2.5,7.0]):
 					# Something else may stand in front, such as the deck of a viaduct.
 					var touch := level(p-s[1]*0.6,p+s[1]*1.5,ground+high,SOLID)
 					var look := level(p-s[1]*0.6,p+s[1]*1.5,ground+high,SEEN)
@@ -267,7 +272,8 @@ func roofs() -> void:
 					if not [Vector2(0.3,0.1),Vector2(-0.1,0.3),Vector2(-0.3,-0.1),Vector2(0.1,-0.3)].all(func(o): return Geometry2D.is_point_in_polygon(p+o,m)) or from_steep(p)<1:
 						continue
 					var ground := Relief.height(p.x,p.y)
-					for layer in [SOLID,SEEN]:
+					# The roofs of a landmark are its own, and some are open.
+					for layer in ([SOLID] if landmark(p) else [SOLID,SEEN]):
 						looked += 1
 						ray.from = Vector3(p.x,ground+200,p.y)
 						ray.to = Vector3(p.x,ground-1,p.y)
@@ -383,6 +389,161 @@ func follow(path: Array) -> void:
 			mark = car.position
 	car.queue_free()
 	running -= 1
+
+# Every place that people come to see can be reached by car: into the middle of a square
+# or of a landmark that stands on open ground, and up to the front of a building. A car
+# drives there from the street and back again.
+const STEP := 2.0
+
+func visits() -> void:
+	stops.clear()
+	var far := []
+	var shut := []
+	var routes := []
+	for place: Array in Plan.PLACES:
+		# On the other side of the ring there is only the front of the houses.
+		if place[1] in ["axis","metro"] or absf(place[3])>Plan.HALF:
+			continue
+		var at := Vector2(place[2],place[3])
+		var size := Vector2(place[4],place[5])
+		var lot := Rect2(at-size/2,size)
+		var open: Rect2 = lot if place[1]=="park" else Plan.halves(place)[1]
+		var streets := PackedVector2Array()
+		for e in net.edges:
+			if e.structure!="solo":
+				continue
+			for p: Vector3 in e.path:
+				var q := Vector2(p.x,p.z)
+				if lot.grow(70).has_point(q) and from_steep(q)>4 and roomy(q):
+					streets.append(q)
+		var known := reached(streets,lot.grow(70))
+		var spots := known.keys().filter(func(c): return open.has_point(Vector2(c)*STEP))
+		if open.has_area():
+			# The rest are pillars, kiosks and monuments, and what is too close to them.
+			var share: float = spots.size()/(open.get_area()/STEP/STEP)
+			if share<0.5:
+				shut.append([place[0],snappedf(share,0.01)])
+		var goal := Vector2i.ZERO
+		var least := INF
+		for c: Vector2i in known:
+			var p := Vector2(c)*STEP
+			var away := p.distance_to(open.get_center()) if open.has_area() else p.distance_to(p.clamp(lot.position,lot.end))
+			if away<least:
+				least = away
+				goal = c
+		if least>(8.0 if open.has_area() else 5.0):
+			far.append([place[0],snappedf(least,0.1)])
+			continue
+		var line := [Vector2(goal)*STEP]
+		while known[goal]!=goal:
+			goal = known[goal]
+			line.append(Vector2(goal)*STEP)
+		# Ten metres are enough to steer the car into the direction of the way.
+		if line.size()>5:
+			routes.append([place[0],line])
+	await physics_frame
+	check(routes.size()>20 and far.is_empty(),"a car reaches every place that people come to see","%d places, too far from %s" % [routes.size(),far])
+	check(shut.is_empty(),"squares and open landmarks are open to it","less than half of %s" % [shut])
+	for r: Array in routes:
+		jobs.append(r)
+		var back: Array = r[1].duplicate()
+		back.reverse()
+		jobs.append([r[0]+", there",back])
+	await drive_all(travel)
+	check(stops.is_empty(),"and drives there and back","stuck at %s" % [stops])
+
+func roomy(p: Vector2) -> bool:
+	var shape := PhysicsShapeQueryParameters3D.new()
+	shape.shape = SphereShape3D.new()
+	shape.shape.radius = 1.9
+	shape.collision_mask = SOLID
+	var high := Relief.height(p.x,p.y)
+	shape.transform.origin = Vector3(p.x,high+2.5,p.y)
+	if not space.intersect_shape(shape,1).is_empty():
+		return false
+	# And ground on all sides, not the open cut of a ramp.
+	ray.collision_mask = SOLID
+	ray.hit_back_faces = false
+	for off: Vector2 in [Vector2.ZERO,Vector2(1.5,0),Vector2(-1.5,0),Vector2(0,1.5),Vector2(0,-1.5)]:
+		ray.from = Vector3(p.x+off.x,high+1,p.y+off.y)
+		ray.to = Vector3(p.x+off.x,high-1,p.y+off.y)
+		if space.intersect_ray(ray).is_empty():
+			return false
+	return true
+
+# All that a car gets to from the streets without leaving `area`: each cell and the one before.
+func reached(streets: PackedVector2Array,area: Rect2) -> Dictionary:
+	var out := {}
+	for p in streets:
+		var first := Vector2i((p/STEP).round())
+		if roomy(Vector2(first)*STEP):
+			out[first] = first
+	var queue := out.keys()
+	var i := 0
+	while i<queue.size():
+		var c: Vector2i = queue[i]
+		i += 1
+		for way: Vector2i in [Vector2i.RIGHT,Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN,Vector2i(1,1),Vector2i(-1,1),Vector2i(1,-1),Vector2i(-1,-1)]:
+			var n := c+way
+			var p := Vector2(n)*STEP
+			if out.has(n) or not area.has_point(p) or not roomy(p) or not roomy(p-Vector2(way)*STEP/2):
+				continue
+			out[n] = c
+			queue.append(n)
+	return out
+
+func travel(job: Array) -> void:
+	running += 1
+	var line: Array = job[1]
+	var car := new_car(line[0],(line[2]-line[0]).normalized(),4)
+	var k := 0
+	var time := 0.0
+	var mark := car.position
+	var still := 0.0
+	var back := 0.0
+	while k<line.size()-2 and time<line.size()*STEP/2+12:
+		await physics_frame
+		var at := Vector2(car.position.x,car.position.z)
+		for n in range(k+1,mini(k+6,line.size())):
+			if at.distance_to(line[n])<at.distance_to(line[k])+0.5:
+				k = n
+		var aim: Vector2 = line[mini(k+3,line.size()-1)]-at
+		var ahead := Vector2(-car.basis.z.x,-car.basis.z.z)
+		var turn := clampf(ahead.angle_to(aim)*3,-1,1)
+		# With its nose against a wall it goes back a little, as anybody would.
+		still = 0.0 if car.position.distance_to(mark)>1 else still+FRAME
+		if still==0:
+			mark = car.position
+		if still>0.8:
+			back = 1.2
+			still = 0
+			mark = car.position
+		back -= FRAME
+		car.drive(FRAME,-turn if back>0 else turn,back>0,false)
+		if car.speed>7:
+			car.velocity *= 7/car.speed
+			car.speed = 7
+		time += FRAME
+	if k<line.size()-2:
+		stops.append([job[0],Vector2(car.position.x,car.position.z).round()])
+	car.queue_free()
+	running -= 1
+
+# Something heavy on top of a car may press it through the asphalt, which has nothing
+# under it. It comes back up where it was: see world/car.gd.
+func sunk() -> void:
+	var lost := []
+	for at: Vector2 in [Vector2(-79,172),Vector2(0,17),Vector2(-300,690)]:
+		var car := new_car(at,Vector2.RIGHT,0)
+		car.position.y -= 2.4
+		for i in 90:
+			await physics_frame
+			car.drive(FRAME,0,false,false)
+		var off := car.position.y-Relief.height(car.position.x,car.position.z)
+		if absf(off)>0.3 or Vector2(car.position.x,car.position.z).distance_to(at)>30:
+			lost.append([at,car.position.round(),snappedf(off,0.1)])
+		car.queue_free()
+	check(lost.is_empty(),"a car pressed through the ground comes back on top of it",lost)
 
 # Straight into every inner corner at full speed, and out of it backwards.
 func corners() -> void:

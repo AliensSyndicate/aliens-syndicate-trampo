@@ -108,7 +108,7 @@ void fragment() {
 		vec3 t_conc = textureGrad(tex_concrete, uv_xz / 4.2, gx / 4.2, gy / 4.2).rgb;
 		float lum = dot(raw, vec3(0.333));
 		float bevel_shade = clamp(lum * 1.18, 0.78, 1.06);
-		alb = mix(t_conc * 0.96, t_walk * vec3(0.96, 0.95, 0.92) * macro, 0.92) * bevel_shade;
+		alb = mix(t_conc * 0.96, t_walk * vec3(0.66, 0.64, 0.60) * macro, 0.92) * bevel_shade;
 		rough = 0.78;
 	}
 

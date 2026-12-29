@@ -109,7 +109,7 @@ func place(id: String) -> void:
 				x = box.end.x
 				if (i<2 and box.end.x>hud.size.x*0.4) or (i>1 and box.position.x<hud.size.x*0.6) or box.position.y<hud.size.y*0.7:
 					wrong.append([extent,language,key,"side",box])
-				if not Rect2(Vector2.ZERO,hud.size).grow(-20).encloses(box) or box.size!=Vector2(166,120):
+				if not Rect2(Vector2.ZERO,hud.size).grow(-20).encloses(box) or box.size!=Vector2(166,144):
 					wrong.append([extent,language,key,"size",box])
 	root.size = before
 	hud.lang.messages = texts

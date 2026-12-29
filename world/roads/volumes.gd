@@ -1,27 +1,24 @@
 extends RefCounted
-# Provisional buildings on the blocks, and the closed row of them on the far side of
-# the ring. They only say where something will stand: no architecture yet. massing.gd
-# decides what is built and what stays open. From that come two separate things:
+# The buildings on the blocks, and the closed row of them on the far side of the ring.
+# massing.gd decides what is built and what stays open. From that come two separate things:
 #
 # What is seen: one building for each lot, wall to wall with its neighbours, with its
-# own height and colour. Only the walls that somebody can see are made.
+# own height and looks. Only the walls that somebody can see are made. What they look
+# like is up to fronts.gd, and landmarks.gd for those that everybody knows.
 #
 # What is touched (`shell`): one plain wall around the whole mass, without the borders
-# between buildings nor any detail of their fronts. A front can get cornices, awnings
-# and doors later, and cars go along it as before.
+# between buildings nor any detail of their fronts. A front has cornices, awnings and
+# signs, and cars go along it as if they were not there.
 const Paving = preload("paving.gd")
 const Relief = preload("relief.gd")
 const Network = preload("network.gd")
 const Massing = preload("massing.gd")
 const Plan = preload("../city_plan.gd")
-const TINTS := [Color("adbac0"),Color("edd3aa"),Color("bfccc4"),Color("cf9279"),Color("99b7c4")]
-const EDGE_TINTS := [Color("8897a3"),Color("a2adb6"),Color("94a0a8"),Color("7e8c98")]
-const PLINTH := Color("526777")
-const EDGE_PLINTH := Color("4a5a6a")
+const Fronts = preload("fronts.gd")
+const Landmarks = preload("landmarks.gd")
 const FAR := Color("586470")
-const MASS := [Color("687482"),Color("74808d"),Color("5f6c79")]
+const MASS := [Color("b9c6d2"),Color("cfd3d4"),Color("a9b9c6"),Color("d6cbbd")]
 const FLOOR := 3.1
-const TALL := {"Edifício Altino Arantes":34,"Edifício Itália":36,"Edifício Martinelli":24,"Edifício Copan":30,"Edifício da FIESP":18,"Conjunto Nacional":22}
 # Walls start this far below the lowest ground beside them.
 const FOOT := 0.4
 # Height of the solid walls over the ground beside them: higher than anything flies, and
@@ -37,6 +34,8 @@ const PIECE := 40.0
 var net: Network
 var paving: Paving
 var massing: Massing
+var fronts := Fronts.new()
+var landmarks := Landmarks.new()
 var rng := RandomNumberGenerator.new()
 var count := 0
 # Triangles that are solid, by square.
@@ -44,6 +43,8 @@ var shell := {}
 var problems: Array[String] = []
 # The horizon, which nobody reaches: [positions, normals, colours, UVs].
 var horizon := [PackedVector3Array(),PackedVector3Array(),PackedColorArray(),PackedVector2Array()]
+# And the buildings on it.
+var skyline := {}
 var ring := PackedVector2Array()
 
 func _init(from: Paving) -> void:
@@ -64,6 +65,7 @@ func build() -> void:
 		else:
 			fill(b)
 	problems.append_array(massing.problems)
+	problems.append_array(landmarks.problems)
 
 # --- blocks -----------------------------------------------------------------
 
@@ -73,11 +75,17 @@ func fill(b: Dictionary) -> void:
 	b.open = what.open
 	var lots := []
 	for s: Array in what.low:
-		lots.append({"line":s[0],"track":s[1]})
+		lots.append({"line":s[0],"track":s[1],"site":[]})
 	for s: Array in what.sites:
-		lots.append(lot(s[0],TALL.get(s[1],5),TINTS[1]))
+		var l := lot(s[0],4)
+		if landmarks.has(s[1]):
+			l.site = Plan.PLACES[Plan.PLACES.find_custom(func(p): return p[0]==s[1])]
+			l.roof = l.high+Landmarks.terrace(s[1])
+		lots.append(l)
 	for line: PackedVector2Array in what.lots:
-		lots.append(lot(line,floors(Massing.middle(line)),TINTS[rng.randi()%TINTS.size()]))
+		lots.append(lot(line,floors(Massing.middle(line))))
+		# One draw less, and every house would have another height.
+		rng.randi()
 	var own: int = what.low.size()+what.sites.size()
 	# From here on every wall is known by what is on its other side.
 	for l: Dictionary in lots:
@@ -91,23 +99,44 @@ func fill(b: Dictionary) -> void:
 		# In the middle of the block nobody needs to be tall.
 		if street<0.05:
 			l.roof = lerpf(l.high,l.roof,0.45)
-	for i in range(own,lots.size()):
-		var l: Dictionary = lots[i]
-		var near := deck_beside(l.line)
-		l.roof = maxf(l.roof,near+OVER+1)
+	for l: Dictionary in lots:
+		if l.track<0 and not l.site:
+			l.house = fronts.plan(Massing.middle(l.line),l.high,l.roof-l.high,deck_beside(l.line)+OVER+1)
+			l.roof = l.house.roof
 	for l: Dictionary in lots:
 		draw(l,lots)
+	for s: Array in what.sites:
+		if s[1]=="Impostômetro":
+			board(s[0])
+	for place: Array in what.free_sites:
+		landmarks.dig(paving.pieces,place)
+		if landmarks.has(place[0]):
+			landmarks.stand(fronts,place[0],Vector2(place[2],place[3]),place[4],place[5],0)
+		else:
+			landmarks.steps(fronts,place[0],Plan.halves(place)[1])
 	count += lots.size()
 	for line: PackedVector2Array in what.masses:
 		harden(line,what.low)
+	for h: Array in landmarks.hard:
+		post(h[0],h[1],h[2])
+	landmarks.hard.clear()
 
-func lot(line: PackedVector2Array,levels: int,tint: Color) -> Dictionary:
+# The panel that counts the taxes, on the wall that looks at Rua Boa Vista.
+func board(line: PackedVector2Array) -> void:
+	var low := Vector2.INF
+	var high := -Vector2.INF
+	for p in line:
+		low = low.min(p)
+		high = high.max(p)
+	landmarks.stand(fronts,"Impostômetro",Vector2((low.x+high.x)/2,low.y-0.3),(high.x-low.x)*0.8,0.5,lot(line,1).high+5.2)
+
+func lot(line: PackedVector2Array,levels: int) -> Dictionary:
 	var high := -INF
 	for i in line.size():
 		for f: float in [0.0,0.5]:
 			var p := line[i].lerp(line[(i+1)%line.size()],f)
 			high = maxf(high,Relief.height(p.x,p.y))
-	return {"line":line,"high":high,"roof":high+levels*FLOOR,"tint":tint,"track":-1}
+	return {"line":line,"high":high,"roof":high+levels*FLOOR,"track":-1,"site":[],"house":{}}
 
 func floors(p: Vector2) -> int:
 	# Tall in the Centro and on the Paulista, low in between.
@@ -159,38 +188,52 @@ func sides(l: Dictionary,lots: Array) -> Array:
 	return out
 
 func draw(l: Dictionary,lots: Array) -> void:
+	if l.track>=0:
+		# What closes the space below a viaduct ends inside of its deck.
+		for s: Array in l.sides:
+			if s[2]<0:
+				var a: Vector2 = s[0]
+				var c: Vector2 = s[1]
+				var foot := lowest(a,c)
+				var out: Vector2 = s[3]-(a+c)/2
+				for into: Dictionary in [fronts.near,fronts.far]:
+					fronts.quad(into,Vector3(a.x,foot,a.y),Vector3(c.x,foot,c.y),Vector3(c.x,below(l.track,c),c.y),Vector3(a.x,below(l.track,a),a.y),Fronts.paint(Fronts.CONCRETE,Fronts.PEDRA),Vector3(out.x,0,out.y),Vector2(0,0),Vector2(a.distance_to(c),4)/4)
+		return
+	if l.site:
+		if l.site[0] in Plan.OPEN_SITES:
+			landmarks.dig(paving.pieces,l.site)
+		terrace(l.line,l.sides.filter(func(s): return s[2]<0),l.roof)
+		var place: Array = l.site
+		var way: Vector2 = Landmarks.WHO[place[0]][1]
+		var size := Vector2(place[4],place[5]) if way.x==0 else Vector2(place[5],place[4])
+		landmarks.stand(fronts,place[0],Vector2(place[2],place[3]),size.x,size.y,l.roof)
+		return
+	for line: Array in Fronts.chains(l.sides.filter(func(s): return s[2]<0)):
+		# Outside is on the same side of all of them.
+		fronts.front(l.house,line,outside(l,line[0],line[1]))
 	for s: Array in l.sides:
+		if s[2]<0:
+			continue
 		var a: Vector2 = s[0]
 		var c: Vector2 = s[1]
-		var out: Vector2 = s[3]-(a+c)/2
-		var up := Vector3(out.x,0,out.y)
-		if l.track>=0:
-			# What closes the space below a viaduct ends inside of its deck.
-			if s[2]<0:
-				var foot := lowest(a,c)
-				paving.quad(Vector3(a.x,foot,a.y),Vector3(c.x,foot,c.y),Vector3(c.x,below(l.track,c),c.y),Vector3(a.x,below(l.track,a),a.y),PLINTH,up)
-			continue
-		if s[2]<0:
-			wall(a,c,lowest(a,c),l.high+3.2,l.roof,PLINTH,l.tint,out)
-			continue
 		var other: Dictionary = lots[s[2]]
 		var from: float = minf(below(other.track,a),below(other.track,c)) if other.track>=0 else other.roof
 		if l.roof-from>0.05:
-			paving.quad(Vector3(a.x,from,a.y),Vector3(c.x,from,c.y),Vector3(c.x,l.roof,c.y),Vector3(a.x,l.roof,a.y),l.tint,up)
-	if l.track>=0:
-		return
-	cover(l.line,func(_p): return l.roof,l.tint)
+			fronts.party(l.house,a,c,from,s[3]-(a+c)/2)
+	if not fronts.crown(l.house,l.line):
+		problems.append("a roof at %s cannot be made" % l.line[0].round())
 
-func cover(line: PackedVector2Array,height: Callable,tint: Color) -> void:
-	var order := Geometry2D.triangulate_polygon(line)
-	if order.is_empty():
-		problems.append("a roof at %s cannot be made" % line[0].round())
-	for i in range(0,order.size(),3):
-		var p: Array[Vector3] = []
-		for k in 3:
-			var q := line[order[i+k]]
-			p.append(Vector3(q.x,height.call(q),q.y))
-		paving.face(p[0],p[1],p[2],tint,Vector3.UP)
+static func outside(l: Dictionary,a: Vector2,c: Vector2) -> Vector2:
+	var way := (c-a).orthogonal().normalized()*0.05
+	return -way if Geometry2D.is_point_in_polygon((a+c)/2+way,l.line) else way
+
+# What a landmark stands on.
+func terrace(line: PackedVector2Array,walls: Array,high: float) -> void:
+	var ink := Fronts.paint(Fronts.CONCRETE.lightened(0.25),Fronts.PEDRA)
+	for into: Dictionary in [fronts.near,fronts.far]:
+		for s: Array in walls:
+			fronts.plain(into,s[0],s[1],lowest(s[0],s[1]),high,ink,s[3]-(s[0]+s[1])/2)
+		fronts.roof(into,line,high,ink,4)
 
 # Foot of a wall: below the ground everywhere along it.
 func lowest(a: Vector2,c: Vector2) -> float:
@@ -200,11 +243,6 @@ func lowest(a: Vector2,c: Vector2) -> float:
 		var p := a.lerp(c,float(k)/steps)
 		low = minf(low,Relief.height(p.x,p.y))
 	return low-FOOT
-
-func wall(a: Vector2,c: Vector2,foot: float,plinth: float,roof: float,dark: Color,tint: Color,out: Vector2) -> void:
-	var up := Vector3(out.x,0,out.y)
-	paving.quad(Vector3(a.x,foot,a.y),Vector3(c.x,foot,c.y),Vector3(c.x,plinth,c.y),Vector3(a.x,plinth,a.y),dark,up)
-	paving.quad(Vector3(a.x,plinth,a.y),Vector3(c.x,plinth,c.y),Vector3(c.x,roof,c.y),Vector3(a.x,roof,a.y),tint,up)
 
 # --- viaducts ---------------------------------------------------------------
 
@@ -275,6 +313,17 @@ func harden(line: PackedVector2Array,low: Array) -> void:
 			if absf((p[2]-p[0]).cross(p[1]-p[0]).normalized().y)>0.1:
 				solid(p[0],p[1],p[2],Vector3.UP)
 
+# Something that stands alone on open ground.
+func post(box: Rect2,low: float,high: float) -> void:
+	var line := Massing.turned(Massing.corners(box))
+	var top := func(_p: Vector2) -> float: return low+high
+	fence(line,top)
+	var p: Array[Vector3] = []
+	for q in line:
+		p.append(Vector3(q.x,top.call(q),q.y))
+	solid(p[0],p[1],p[2],Vector3.UP)
+	solid(p[0],p[2],p[3],Vector3.UP)
+
 # The same line with a point wherever the ground beside it is no longer straight.
 func bent(line: PackedVector2Array) -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -325,14 +374,14 @@ func perimeter(outline: PackedVector2Array) -> void:
 		var j := i
 		var wide := 0.0
 		var want := rng.randf_range(20,34)
-		while j<size and wide<want:
+		var site := beyond(outline[i].lerp(outline[(i+1)%size],0.5))
+		while j<size and (site or wide<want) and beyond(outline[j].lerp(outline[(j+1)%size],0.5))==site:
 			wide += outline[j].distance_to(outline[(j+1)%size])
 			j += 1
 		var levels := rng.randi_range(6,11)
 		var middle := outline[i].lerp(outline[j%size],0.5)
 		if middle.y>660:
 			levels = rng.randi_range(9,16)
-		var tint: Color = EDGE_TINTS[rng.randi()%EDGE_TINTS.size()]
 		var low := INF
 		var high := -INF
 		for k in range(i,j+1):
@@ -340,22 +389,42 @@ func perimeter(outline: PackedVector2Array) -> void:
 				var h := Relief.height(p.x,p.y)
 				low = minf(low,h)
 				high = maxf(high,h)
-		var roof := high+levels*3.4
-		for k in range(i,j):
-			var a := outline[k]
-			var c := outline[(k+1)%size]
-			var d := back[(k+1)%size]
-			var e := back[k]
-			wall(a,c,low-2,high+4,roof,EDGE_PLINTH,tint,a-e)
-			wall(e,d,low-2,high+4,roof,EDGE_PLINTH,tint,e-a)
-			paving.quad(Vector3(a.x,roof,a.y),Vector3(c.x,roof,c.y),Vector3(d.x,roof,d.y),Vector3(e.x,roof,e.y),tint,Vector3.UP)
 		var first := outline[i]
 		var last := outline[j%size]
-		wall(first,back[i],low-2,high+4,roof,EDGE_PLINTH,tint,first-outline[(i+1)%size])
-		wall(last,back[j%size],low-2,high+4,roof,EDGE_PLINTH,tint,last-outline[(j-1)%size])
+		var line := []
+		for k in range(i,j+1):
+			line.append(outline[k%size])
+		var lot := PackedVector2Array(line)
+		for k in range(j,i-1,-1):
+			lot.append(back[k%size])
+		if site:
+			var walls := []
+			for k in line.size()-1:
+				walls.append([line[k],line[k+1],-1,(line[k]+line[k+1])/2+outline[i]-back[i]])
+			terrace(lot,walls,high+Landmarks.TERRACE)
+			var way := (last-first).orthogonal().normalized()
+			if way.dot(outline[i]-back[i])<0:
+				way = -way
+			landmarks.stand(fronts,site[0],(first+last)/2-way*14,first.distance_to(last),27,high+Landmarks.TERRACE,way)
+		else:
+			var house := fronts.plan(middle,high,levels*3.4)
+			fronts.front(house,line,outline[i]-back[i])
+			fronts.party(house,first,back[i],low-2,first-outline[(i+1)%size])
+			fronts.party(house,last,back[j%size],low-2,last-outline[(j-1)%size])
+			for k in range(i,j):
+				fronts.plain(fronts.far,back[k],back[(k+1)%size],low-2,house.roof,Fronts.paint(house.tint,Fronts.EMPENA),back[k]-outline[k],7.2)
+			if not fronts.crown(house,Massing.turned(lot)):
+				problems.append("a roof of the ring at %s cannot be made" % middle.round())
 		count += 1
 		i = j
 	scenery()
+
+# The landmark that stands on this stretch of the edge, or [].
+static func beyond(p: Vector2) -> Array:
+	for place: Array in Plan.PLACES:
+		if place[1]=="site" and place[3]>Plan.HALF and absf(p.x-place[2])<place[4]/2.0 and absf(p.y-place[3])<place[5]:
+			return place
+	return []
 
 # Solid, it is a single wall as well, with a ledge on top as deep as the buildings.
 func enclose(outline: PackedVector2Array) -> void:
@@ -415,13 +484,11 @@ func scenery() -> void:
 			var foot := Relief.height(at.x,at.y)-6
 			var roof: float = foot+rng.randf_range(26,side[2])
 			var tint: Color = MASS[rng.randi()%MASS.size()]
-			var lot := [at-half,at+Vector2(half.x,-half.y),at+half,at+Vector2(-half.x,half.y)]
+			var lot := PackedVector2Array([at-half,at+Vector2(half.x,-half.y),at+half,at+Vector2(-half.x,half.y)])
+			var piece: int = [Fronts.GRELHA,Fronts.PASTILHA,Fronts.VIDRO,Fronts.SACADA,Fronts.GRANITO][rng.randi()%5]
 			for i in 4:
 				var a: Vector2 = lot[i]
 				var b: Vector2 = lot[(i+1)%4]
-				var out := (a+b)/2-at
-				far(Vector3(a.x,foot,a.y),Vector3(b.x,foot,b.y),Vector3(b.x,roof,b.y),tint,Vector3(out.x,0,out.y))
-				far(Vector3(a.x,foot,a.y),Vector3(b.x,roof,b.y),Vector3(a.x,roof,a.y),tint,Vector3(out.x,0,out.y))
-			far(Vector3(lot[0].x,roof,lot[0].y),Vector3(lot[1].x,roof,lot[1].y),Vector3(lot[2].x,roof,lot[2].y),tint,Vector3.UP)
-			far(Vector3(lot[0].x,roof,lot[0].y),Vector3(lot[2].x,roof,lot[2].y),Vector3(lot[3].x,roof,lot[3].y),tint,Vector3.UP)
+				fronts.wall(skyline,a,b,foot,roof,Fronts.paint(tint,piece),(a+b)/2-at,Vector2.ZERO,Vector2(a.distance_to(b)/7.2,(roof-foot)/6.2))
+			fronts.roof(skyline,lot,roof,Fronts.paint(Color("d8d4cb"),Fronts.LAJE),8)
 		s += 100

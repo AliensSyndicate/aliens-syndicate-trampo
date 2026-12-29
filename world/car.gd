@@ -14,6 +14,8 @@ const FleetCatalog = preload("fleet_catalog.gd")
 const NITRO := 1.3
 const NITRO_PULL := 1.8
 const GRAVITY := 21.0
+# This far under the asphalt, the car has passed through it.
+const SUNK := 1.0
 const GRIP := 15.0
 # Seconds that a drift takes to set in, and the tires to hold again.
 const SLIDE_IN := 0.1
@@ -461,10 +463,23 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 	contacts(before,dt)
 	settle(dt,steer)
 	effects(brake)
+	var ground := Relief.terrain(position.x,position.z)
+	# Something heavy on top of it may press it through the asphalt, which has nothing
+	# under it: back on top, where it was. A tunnel or an open cut has a floor.
+	if position.y<ground-SUNK and not is_on_floor() and bottomless():
+		position.y = ground+0.2
+		velocity.y = 0
+		carry = -INF
+		flying = false
+		reset_physics_interpolation()
 	# Below the ground of the city, which goes down to -16 m by the river, and
 	# below its tunnels.
-	if position.y < minf(0,Relief.terrain(position.x,position.z))-12:
+	elif position.y < minf(0,ground)-12:
 		reset()
+
+func bottomless() -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(position+Vector3.UP*0.1,position+Vector3.DOWN*40,1)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 # Blows against walls and whatever else does not give way.
 func contacts(before: Vector3,dt: float) -> void:

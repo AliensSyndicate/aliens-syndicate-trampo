@@ -439,9 +439,11 @@ func footing() -> void:
 				var u := w.heading(k)
 				var p := w.at(k)+Vector2(-u.y,u.x)*lane
 				looked[1] += 1
-				var off := Soil.height(p)-earth(p)
+				# On a viaduct and in a tunnel the wheels follow the way and not the ground.
+				var wheel := Soil.height(p) if w.deck.is_empty() else w.rise(k)
+				var off := wheel-(earth(p) if w.deck.is_empty() else below(p,wheel+0.6,1.5))
 				if is_nan(off) or absf(off)>FLOATS and not (absf(off)<BREAK and breaks_off(Vector3(p.x,0,p.y))):
-					wheels.append([9.0 if is_nan(off) else absf(off),"%s %+.2f m" % [w.title,off],Vector3(p.x,Soil.height(p),p.y)])
+					wheels.append([9.0 if is_nan(off) else absf(off),"%s %+.2f m" % [w.title,off],Vector3(p.x,wheel,p.y)])
 		if w.id%30==0:
 			await physics_frame
 	check("people walk on the ground",looked[0],people)
