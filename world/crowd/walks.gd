@@ -74,6 +74,14 @@ func inward(loop: int,k: int) -> Vector2:
 func gate(loop: int,before: float,after: float) -> Streets.Crossing:
 	return null if int(before)==int(after) else streets.loops[loop].gates.get(posmod(int(after),streets.loops[loop].points.size()))
 
+# The way into a square, or the door of a shop, passed between two points: the index in
+# the sidewalk, or -1.
+static func passed(places: Dictionary,count: int,before: float,after: float) -> int:
+	if places.is_empty() or int(before)==int(after):
+		return -1
+	var k := posmod(int(after),count)
+	return k if places.has(k) else -1
+
 # Eight people wait at each crossing, four on each side, keeping to the right.
 static func waiting(c: Streets.Crossing,place: int) -> Vector2:
 	var from := c.ends[place/4]

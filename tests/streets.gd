@@ -34,6 +34,8 @@ func run() -> void:
 	network(s)
 	lanes(s)
 	turns(s)
+	ramps(s,net)
+	regions(s)
 	sidewalks(s)
 	places(s)
 	for from: Vector2 in Tour.SIGHTS:
@@ -56,8 +58,9 @@ func automatic(s: Streets,from: Vector2) -> void:
 		var p := Vector2(here.x,here.z)
 		near = minf(near,p.distance_to(from))
 		var ahead := path.sample_baked(fmod(i*2.0+1,length))-here
-		walls += int(blocked(p,Vector2(ahead.x,ahead.z).normalized(),Vector3(1.8,1,2)))
-		off += int(s.kerb(p)>0.2)
+		var above := absf(here.y-Soil.height(p))>0.2
+		walls += int(blocked(p,Vector2(ahead.x,ahead.z).normalized(),Vector3(1.8,1,2),here.y if above else NAN))
+		off += int(s.kerb(p)>0.2 and not on_ramp(s,p))
 	check(length>400 and gap<2.6 and near<130 and walls==0 and off==0,"an automatic drive around %s" % from,"%.0f m, gaps %.1f m, %d walls, %d off the asphalt" % [length,gap,walls,off])
 
 func network(s: Streets) -> void:
@@ -86,11 +89,11 @@ func network(s: Streets) -> void:
 	var near := s.ways_near(start,60).filter(func(w): return w.at(w.length/2).distance_to(start)<150)
 	check(near.any(func(w): return w.title=="Avenida Paulista" and w.lanes.size()>=2),"traffic where the match starts",near.size())
 
-func blocked(p: Vector2,u: Vector2,size: Vector3) -> bool:
+func blocked(p: Vector2,u: Vector2,size: Vector3,ground := NAN) -> bool:
 	var shape := BoxShape3D.new()
 	shape.size = size
 	probe.shape = shape
-	probe.transform = Transform3D(Basis.looking_at(Vector3(u.x,0,u.y)),Soil.ground(p)+Vector3.UP*(1.0+size.y/2))
+	probe.transform = Transform3D(Basis.looking_at(Vector3(u.x,0,u.y)),(Soil.ground(p) if is_nan(ground) else Vector3(p.x,ground,p.y))+Vector3.UP*(1.0+size.y/2))
 	return not space.intersect_shape(probe,1).is_empty()
 
 func lanes(s: Streets) -> void:
@@ -103,8 +106,8 @@ func lanes(s: Streets) -> void:
 			for y in w.lanes:
 				count += 1
 				var p := w.at(d)+Vector2(-u.y,u.x)*y
-				walls += int(blocked(p,u,Vector3(1.9,1,4)))
-				off += int(s.kerb(p)>-0.8)
+				walls += int(blocked(p,u,Vector3(1.9,1,4),w.rise(d)))
+				off += int(w.deck.is_empty() and s.kerb(p)>-0.8)
 	check(walls==0,"no lane runs into a wall",[walls,count])
 	check(off<count/200,"lanes stay on the asphalt",[off,count])
 
@@ -119,12 +122,78 @@ func turns(s: Streets) -> void:
 				var worst := -9.0
 				var hit := false
 				for i in range(0,t.points.size(),2):
-					worst = maxf(worst,s.kerb(t.points[i]))
-					hit = hit or blocked(t.points[i],t.heading(i),Vector3(1.6,1,2))
+					if t.deck.is_empty():
+						worst = maxf(worst,s.kerb(t.points[i]))
+					hit = hit or blocked(t.points[i],t.heading(i),Vector3(1.6,1,2),NAN if t.deck.is_empty() else t.deck[i])
 				walls += int(hit)
 				off += int(worst>0.2)
 	check(walls==0,"no turn runs into a wall",[walls,count])
 	check(off<count/50,"turns stay on the asphalt",[off,count])
+
+func on_ramp(s: Streets,p: Vector2) -> bool:
+	for w in s.ways:
+		if not w.deck.is_empty():
+			for q in w.points:
+				if q.distance_to(p)<w.half+1:
+					return true
+	return false
+
+# The other levels: every tunnel and viaduct carries traffic both ways, on its own road.
+func ramps(s: Streets,net: Network) -> void:
+	var wanted := {}
+	for e in net.edges:
+		if e.level!=0:
+			wanted[e.name] = 0
+	var off := 0.0
+	var step := 0.0
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = 1
+	for w in s.ways:
+		if w.deck.is_empty():
+			continue
+		wanted[w.title] += 1
+		for d in range(0,int(w.length),3):
+			for y in w.lanes:
+				var p := w.ground(d,y)
+				ray.from = p+Vector3.UP*1.2
+				ray.to = p+Vector3.DOWN*1.2
+				var hit := space.intersect_ray(ray)
+				off = maxf(off,absf(hit.position.y-p.y) if hit else 9.0)
+	for w in s.ways:
+		for lane in w.lanes.size():
+			for t: Streets.Turn in s.ways_out(w,lane):
+				if not t.deck.is_empty():
+					step = maxf(step,maxf(absf(w.ground(w.length,w.lanes[lane]).y-t.deck[0]),absf(t.to.ground(0,t.to.lanes[t.into]).y-t.deck[-1])))
+	var known := true
+	for w in s.ways:
+		if not w.deck.is_empty():
+			for d in range(0,int(w.length),7):
+				known = known and s.on_ramp(w.ground(d,w.lanes[-1]))
+				# This one crosses no other.
+				if w.title=="Túnel Nove de Julho":
+					known = known and not s.on_ramp(w.ground(d)+Vector3.UP*7) and not s.on_ramp(w.ground(d)+Vector3.DOWN*3)
+	check(known,"a player there is taken for being on the road, and not above or below it")
+	check(wanted.values().all(func(n): return n==2),"traffic both ways in every tunnel and on every viaduct",wanted)
+	check(off<0.12,"with the wheels on the road",snappedf(off,0.01))
+	check(step<0.15,"and no step where a ramp begins",snappedf(step,0.01))
+
+# What each region is meant to have.
+func regions(s: Streets) -> void:
+	var paulista := s.ways.filter(func(w): return w.title=="Avenida Paulista")
+	check(paulista.all(func(w): return w.lanes.size()==3 and w.share==1),"three lanes each way on the Paulista",paulista.map(func(w): return w.lanes.size()))
+	var slow := s.ways.filter(func(w): return w.title=="Rua Vinte e Cinco de Março")
+	check(not slow.is_empty() and slow.all(func(w): return w.pace<=3) and s.ways.all(func(w): return w.pace>=4.5 or w in slow),"only the Rua 25 de Março is slow",slow.size())
+	for which in s.LENGTHS.size():
+		var fit := 0.0
+		var all := 0.0
+		for w in s.ways:
+			if w.half>=5.5:
+				all += w.length
+				fit += w.length if w.long[-1]&(1<<which) or w.long[0]&(1<<which) else 0.0
+		check(fit>all*0.8,"room for %.1f m on the wide streets" % s.LENGTHS[which],"%.0f%%" % (fit/all*100))
+	var bays := s.ways.filter(func(w): return w.bay>0)
+	var tight := bays.filter(func(w): return w.bay-w.lanes[-1]<Streets.BESIDE)
+	check(bays.size()>50 and tight.is_empty(),"streets with room to park beside the lane","%d streets, %.1f km" % [bays.size(),bays.reduce(func(sum,w): return sum+w.length,0.0)/1000])
 
 func sidewalks(s: Streets) -> void:
 	var walls := 0

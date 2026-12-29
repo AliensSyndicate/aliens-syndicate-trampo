@@ -1,13 +1,14 @@
 shader_type canvas_item;
-// Two rows of leaning segments: speed above, from green to red, and nitro below. The
-// last segment that is lit fills up little by little.
+// Two rows of leaning segments matching the white + ink + teal + yellow + coral palette:
+// speed above (white -> solar yellow -> coral red), nitro below (electric teal).
 const float COUNT = 24.0;
 const float LEAN = 0.24;
-const float FULL = 0.78;
+const float FULL = 0.80;
 uniform vec2 size = vec2(300.0,42.0);
 // Height of the upper row, and where the lower one starts.
 uniform float upper = 20.0;
 uniform float lower = 28.0;
+uniform float nitro_cols = 24.0;
 uniform float speed = 0.0;
 uniform float nitro = 1.0;
 uniform float firing = 0.0;
@@ -20,16 +21,25 @@ void fragment() {
 	float k = floor(u);
 	float f = (u-k)/FULL;
 	float soft = 1.0/(cell*FULL);
-	float inside = smoothstep(0.0,soft,f)*(1.0-smoothstep(1.0-soft,1.0,f));
-	inside *= step(0.0,k)*step(k,COUNT-0.5)*float(below || p.y<upper);
+	float in_cell = smoothstep(0.0,soft,f)*(1.0-smoothstep(1.0-soft,1.0,f));
+	float row_y = below ? (p.y-lower)/(size.y-lower) : p.y/upper;
+	float cols = below ? nitro_cols : COUNT;
+	in_cell *= step(0.0,k)*step(k,cols-0.5)*float(below || p.y<upper);
+	// Crisp jet-black ink border around each slanted segment.
+	float edge = step(f,0.13) + step(0.87,f) + step(row_y,0.14) + step(0.86,row_y);
+	float border = clamp(edge,0.0,1.0);
 	float value = below ? nitro : speed;
-	float lit = step(f,clamp(value*COUNT-k,0.0,1.0))*step(0.0001,value*COUNT-k);
-	float part = (k+0.5)/COUNT;
-	vec3 tint = part<0.5 ? vec3(0.2,0.86,0.42) : (part<0.78 ? vec3(1.0,0.8,0.16) : vec3(1.0,0.27,0.2));
+	float lit = step(f,clamp(value*cols-k,0.0,1.0))*step(0.0001,value*cols-k);
+	float part = (k+0.5)/cols;
+	vec3 tint = part<0.55 ? vec3(0.973,0.980,0.988) : (part<0.80 ? vec3(1.0,0.831,0.149) : vec3(0.937,0.243,0.212));
 	if (below) {
-		// Dimmer until it is full, when it can be used again.
-		tint = mix(vec3(0.1,0.45,1.0),vec3(0.45,0.92,1.0),firing);
-		tint *= nitro<1.0 && firing<0.5 ? 0.8 : 1.0;
+		// Electric turquoise-mint (#1ce8b5), brightening toward white while firing.
+		tint = mix(vec3(0.110,0.910,0.710),vec3(0.88,1.0,0.96),firing*0.55);
+		tint *= nitro<1.0 && firing<0.5 ? 0.62 : 1.0;
 	}
-	COLOR = vec4(mix(vec3(0.067,0.082,0.16),tint,lit),mix(0.62,1.0,lit)*inside);
+	vec3 ink = vec3(0.063,0.075,0.098);
+	vec3 fill = mix(vec3(0.063,0.075,0.098),tint,lit);
+	vec3 rgb = mix(fill,ink,border*0.95);
+	float alpha = mix(mix(0.46,1.0,lit),0.90,border)*in_cell;
+	COLOR = vec4(rgb,alpha);
 }

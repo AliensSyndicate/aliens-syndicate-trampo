@@ -96,6 +96,9 @@ func box() -> Rect2:
 	return Rect2(maxf(from,spot.x-wide/2),spot.y,wide,font.get_height(LETTERS))
 
 func _draw() -> void:
-	var at := (box().position+Vector2(0,font.get_ascent(LETTERS))).round()
-	draw_string_outline(font,at,shown,HORIZONTAL_ALIGNMENT_LEFT,-1,LETTERS,7,INK)
-	draw_string(font,at,shown,HORIZONTAL_ALIGNMENT_LEFT,-1,LETTERS,Color.WHITE)
+	var r := box()
+	var strip := Rect2(r.position-Vector2(8,1),r.size+Vector2(16,2))
+	plate(strip.grow_individual(1,1,1,1),Color(INK,0.85))
+	plate(strip,Color(PAPER,0.94))
+	var at := (r.position+Vector2(0,font.get_ascent(LETTERS))).round()
+	draw_string(font,at,shown,HORIZONTAL_ALIGNMENT_LEFT,-1,LETTERS,INK)

@@ -230,6 +230,8 @@ A ambientação da praça (seção 5.6) deve conviver com a largada: nada indest
 - O objetivo é representar a característica comercial e movimentada da rua. O comportamento não se repete nas demais vias.
 - A proteção contra atropelamentos (seção 13) vale integralmente.
 
+**Situação (29/12/2026):** os veículos já andam ali a 2,6 m/s em média e no máximo a 3,3 m/s, e nenhuma outra rua tem essa velocidade. A multidão na pista fica para a atividade 13.
+
 ## 5. Modelagem e construção do cenário
 
 ### 5.1 Direção de arte
@@ -495,6 +497,7 @@ Os resultados são graduais e condicionais: nem toda raspada produz capotamento,
 | Carro | 89% | 24 m/s | 99% | Não |
 | Van | 74% | 20 m/s | 100% | Não |
 | Caminhão | 36% | 8,5 m/s | 99% | Não |
+| Ônibus (atividade 12) | 35% | 8,3 m/s | 99% | Não |
 
 - **Antes desta atividade,** a mesma raspada lançava o carro a quase 3 m de altura e tirava metade da velocidade de quem raspava num caminhão.
 - **Massa do jogador:** a van perde menos velocidade do que o hatch e empurra mais. No caminhão, mantém 52%.
@@ -591,6 +594,29 @@ Não basta criar veículos que andem aleatoriamente. A direção normal dos NPCs
 
 Trânsito pode ser cinemático enquanto segue normalmente sua faixa, evitando simular suspensão de todos os carros. Perto do jogador, veículos controlados por IA mantêm colliders relevantes. Ao sofrer impacto, entram em estado físico temporário, com transição que preserva velocidade e orientação. O controlador de faixa fica desativado enquanto o veículo está capotando; ele não deve lutar contra a simulação física. Ao recuperar ou sair da área de interesse, é reciclado.
 
+**Implementado (atividade 12, 29/12/2026):**
+
+| Item | Regra |
+|---|---|
+| Faixas | Até três por sentido, conforme a largura e a pintura da via. A Avenida Paulista e a 23 de Maio têm três |
+| Túneis e viadutos | O trânsito passa nos dois sentidos pelos dois túneis e pelos cinco viadutos, na altura da própria pista. Antes, nenhum veículo entrava neles |
+| Ônibus | 1 em cada 20 veículos, com 10,4 m, em três pinturas. Preferem as vias largas |
+| Veículos compridos | Ônibus e caminhões só fazem conversões em que não encostam em quem espera no cruzamento. O mapa de ruas guarda por quais faixas eles sempre têm saída |
+| Estacionados | Até 8 dos 60 veículos, junto ao meio-fio, nas 88 vias com espaço ao lado da faixa. Nunca a menos de 15 m da esquina nem no ponto de um serviço |
+| Velocidade | Cada via tem a sua (abaixo), e cada motorista anda de 14% mais devagar a 10% mais rápido (motos, até 20%), com limite de 12,5 m/s |
+
+| Tipo de via | Velocidade |
+|---|---:|
+| Túnel | 12 m/s |
+| Viaduto | 11 m/s |
+| Avenida principal e via periférica | 10,5 m/s |
+| Avenida secundária | 9,5 m/s |
+| Transversal | 8,5 m/s |
+| Rua local | 8 m/s |
+| Residencial e atalho | 7 m/s |
+| Rua comercial | 5 m/s |
+| Rua 25 de Março | 2,8 m/s |
+
 ### 12.3 Densidade proporcional ao mapa
 
 Com a área reduzida de 4 km² para 2 km², a quantidade total de veículos do trânsito e de pedestres é 50% da configuração anterior, o que mantém a densidade média por área. A redução não pode produzir uma cidade vazia.
@@ -614,9 +640,9 @@ Usar zonas de interesse da câmera e do jogador. Priorizar tráfego nas vias vis
 | Bandos de pombos | 12 | 6 |
 | Pessoas em volta do jogador (Paulista, centro, República, Sé) | 314, 413, 369, 415 | 157, 170, 170, 139 |
 | Animais em volta do jogador (mesmos lugares) | 98, 182, 173, 186 | 71, 101, 100, 97 |
-| Lugares de objetos no mapa inteiro | 11.270 | 7.661 (eram 7.846 antes da atividade 04) |
+| Lugares de objetos no mapa inteiro | 11.270 | 7.659 (eram 7.846 antes da atividade 04) |
 
-O trânsito e as pessoas acompanham o jogador em vez de se espalhar pelo mapa inteiro. Por isso a metade global também aparece como metade em volta do carro. O ajuste fino por região (seção 12.3.1) fica para as atividades 12 e 13.
+O trânsito e as pessoas acompanham o jogador em vez de se espalhar pelo mapa inteiro. Por isso a metade global também aparece como metade em volta do carro. Os 60 veículos são o máximo por jogador e incluem os estacionados. O ajuste dos veículos por região está na seção 12.3.1, e o das pessoas fica para a atividade 13.
 
 Em hardware limitado, simplificar geometria, frequência da IA e partículas antes de deixar São Paulo deserta.
 
@@ -633,9 +659,22 @@ Em hardware limitado, simplificar geometria, frequência da IA e partículas ant
 | Ruas residenciais | Menor densidade de veículos e pessoas |
 | Praças | Concentração de pessoas, animais e atividades |
 
+**Veículos, implementado na atividade 12 (29/12/2026).** Cada tipo de via tem um peso, e a quantidade em volta do jogador depende das vias que estão a até 175 m dele: um veículo para cada 45 m de faixa de avenida, e menos nas vias calmas, até o máximo de 60.
+
+| Lugar | Veículos em volta do jogador |
+|---|---:|
+| Avenida Paulista, República, Liberdade e 25 de Março | 60 |
+| Glicério | 41 |
+| Praça da Sé | 40 |
+| Ruas residenciais do Brás | 25 |
+
+Dois terços do mapa chegam aos 60. Medido em simulação de 100 s em cada um de 15 lugares, há de 15 a 22 veículos por quilômetro de faixa nas avenidas e de 2 a 8 nas ruas calmas.
+
 ### 12.4 Congestionamento divertido
 
 Trânsito denso não significa bloquear todas as pistas indefinidamente. Garantir espaços para manobra, rotas alternativas e comportamento que gere oportunidades. Semáforos e veículos formam congestionamentos temporários distribuídos. Após batidas, liberar a circulação e impedir acúmulo de dezenas de carros capotados em um único cruzamento durante toda a partida.
+
+**Implementado (atividade 12, 29/12/2026):** até dez veículos batidos por jogador ficam onde caíram enquanto alguém puder vê-los. Do décimo primeiro em diante, saem de cena depois de 1 s fora da vista e a mais de 14 m. No teste, vinte veículos amontoados atrás do carro voltaram a dez em 3 s. Quem espera demais por uma conversão escolhe outra: a maior espera medida foi de 47 s.
 
 ## 13. Pedestres e animais
 
@@ -865,7 +904,7 @@ Servidor dedicado autoritativo sobre serviços, relógio, dinheiro, aceite de of
 | Assunto | Quem decide | Como |
 |---|---|---|
 | Relógio, estados, sorteio da largada | Servidor | Espera, preparação, contagem de 5 s, corrida de 600 s e fim de 12 s |
-| Carro do jogador | O próprio aparelho, conferido pelo servidor | O carro responde na hora. O servidor recebe a posição 20 vezes por segundo e confere velocidade, distância, nitro, altura e paredes. O que não é possível é desfeito |
+| Carro do jogador | O próprio aparelho, conferido pelo servidor | O carro responde na hora. O servidor recebe a posição 20 vezes por segundo e confere velocidade, distância, nitro, altura e paredes. O que não é possível é desfeito. Túneis e viadutos valem como pista desde a atividade 12: antes, quem passava mais de 4 m abaixo da rua era devolvido por engano |
 | Carros dos adversários | Cada aparelho, com aviso ao servidor | Vistos 110 ms no passado, entre duas posições recebidas |
 | Trânsito e semáforos | Servidor | Ele diz a faixa, a distância e a próxima conversão. O aparelho move o veículo pela mesma faixa até a notícia seguinte |
 | Veículos batidos | Servidor | Quem bate vê o efeito na hora. O servidor confere, aplica a batida e envia a posição do destroço |
@@ -894,10 +933,22 @@ Servidor dedicado autoritativo sobre serviços, relógio, dinheiro, aceite de of
 
 **Com o Galaxy S10 entre os dez,** pelo Wi-Fi, contra nove jogos no computador: 29,7 a 29,9 quadros por segundo no Médio, que é o limite de 30 desse perfil, 4 a 12 ms de atraso e nenhuma correção na versão final.
 
+**Partida inteira de dez minutos (29/12/2026),** com o S10 no Médio contra nove robôs, quatro deles perseguindo os outros o tempo todo. Foram duas: a primeira ao fim da atividade 11 e a segunda com o trânsito da atividade 12:
+
+| Medida | Resultado |
+|---|---|
+| Quadros por segundo no S10 | 28,9 em média na primeira e 29,8 na segunda. Na primeira, 29 ou mais em quatro de cada cinco medições de 5 s, e a pior ficou em 15 |
+| Memória do jogo no S10 | 164 MB no começo, 184 MB no máximo, sem crescimento contínuo (medida só na primeira) |
+| Bateria no fim | 39,1 °C (medida só na primeira) |
+| Batidas entre jogadores | 1.611 e 1.101, sentidas pelos dois lados |
+| Serviços | 102 e 106 pagos, nenhum com dois donos, mesmo saldo e mesmo vencedor nos dez aparelhos |
+| Posições corrigidas em jogador honesto | Nenhuma no S10. Duas recusas isoladas em robôs do computador |
+| Dados recebidos por aparelho | 8,5 a 9,4 KB por segundo, perto de 5,5 MB por partida, dentro do limite de 16 KB por segundo do teste. Na primeira eram 14,5 a 18,4: o servidor mandava os veículos batidos e já parados com a mesma frequência dos que ainda rolavam. Agora quem está parado é mandado mais devagar |
+
 **Limites conhecidos:**
 
 - Os pedestres são de cada aparelho. O trânsito do servidor não para por causa deles.
-- Só jogadores numa mesma rede foram testados. Falta internet móvel, iOS e uma partida inteira de dez minutos com aparelhos.
+- Só jogadores numa mesma rede foram testados. Falta internet móvel, iOS e uma partida inteira com mais de um aparelho de verdade.
 - O endereço do servidor é digitado, e só nas versões de desenvolvimento. Falta decidir onde ele será hospedado (seção 24).
 
 ## 18. Interface e feedback
@@ -909,6 +960,7 @@ Servidor dedicado autoritativo sobre serviços, relógio, dinheiro, aceite de of
 - Modo imersivo: o jogo ocupa toda a tela, inclusive as áreas da barra de status e da barra de navegação. O cenário preenche toda a superfície disponível.
 - Margem padrão de 20 pixels de referência, medida a partir das bordas da tela completa e adaptada à resolução.
 - Elementos interativos respeitam os recortes físicos da tela e as áreas de gestos do sistema.
+- **Implementado (29/12/2026):** os textos também desviam da câmera e do entalhe. O minimapa só desvia se o recorte cobrir o seu miolo. No Android, os botões dos polegares ficam fora da faixa lateral de 24 dp, onde o sistema espera o gesto de voltar. No Galaxy S10 isso dá 42 pixels de referência em cada lado. No iOS, as medidas vêm da área segura e ainda não foram vistas num aparelho.
 - Prioridade visual: a estrada, o próximo cruzamento e os riscos próximos.
 
 | Posição | Elemento |
@@ -932,11 +984,17 @@ Não mostra veículos do trânsito, pedestres, animais nem objetos decorativos.
 
 Abaixo do minimapa, do lado de fora, aparece o nome do lugar atual, como Avenida Paulista, Praça da Sé, Rua 25 de Março, Praça da República ou Vale do Anhangabaú. A troca de nome usa um fade curto, sem deslocamento nem efeito exagerado.
 
-**Implementado (28/12/2026):** minimapa circular com ruas, rotação, jogador e ponto do serviço ativo.
+**Implementado (28 e 29/12/2026):**
+
+- **Adversários:** seta na cor do jogador, a mesma do ranking. A até 130 m, mostra a posição e a direção do carro. Mais longe, fica menor, na borda, e aponta para o lado em que ele está.
+- **Serviços:** círculo para a coleta e losango para a entrega, na cor do aplicativo. As ofertas ainda não aceitas aparecem como anéis no lugar da coleta.
+- **Nome do lugar:** a rua em que o carro está, ou a praça, quando ele está dentro dela. Distingue viaduto, rua e túnel no mesmo ponto. Só troca depois de 0,55 s no lugar novo, para não piscar nos cruzamentos. Ruas conhecidas por número aparecem assim: Rua 25 de Março, Avenida 23 de Maio, Rua 24 de Maio.
 
 ### 18.3 Ranking
 
 Lista compacta com os dez jogadores, ordenada pelo saldo. Cada linha mostra somente posição, avatar, nome e dinheiro. Não usar painéis grandes que comprometam a visão da cidade. Os avatares vêm inicialmente da conta Google ou Apple, quando disponíveis, e depois podem ser personalizados (seção 25.6).
+
+**Implementado (29/12/2026):** dez linhas no canto superior direito, com 3% da tela. A ordem é a do servidor, com o desempate da seção 17.1. A linha do próprio jogador é dourada e pisca quando entra dinheiro. Quem perdeu a conexão fica apagado. **Falta:** nome e avatar reais, que dependem das contas. Por enquanto, “Jogador 1” a “Jogador 10” e um círculo com a cor e o número de cada um.
 
 ### 18.4 Cronômetro e pausa
 
@@ -944,12 +1002,16 @@ O cronômetro conta de 10:00 até 00:00, sincronizado pelo servidor. O botão de
 
 Nas versões de desenvolvimento, o menu tem também ferramentas de diagnóstico: mapa, rotas, áreas, setores, limites e contador de FPS. Elas não aparecem na versão pública.
 
+**Implementado (29/12/2026):** cronômetro sincronizado, vermelho nos últimos 30 segundos. O botão de pausa aceita qualquer dedo, mesmo com outro no volante. O botão Voltar do Android abre e fecha o menu, em vez de fechar o jogo. As configurações abrem dentro da partida e valem na hora. No jogo sozinho não há cronômetro, porque essa partida não tem fim.
+
 ### 18.5 Velocímetro e nitro
 
 Dois grupos lado a lado, no centro inferior: a velocidade em número e duas barras horizontais segmentadas. O número fica centralizado verticalmente em relação às barras.
 
 - **Barra superior, velocidade:** segmentos individuais de estética retrô, na progressão verde, amarelo e vermelho.
 - **Barra inferior, nitro:** azul. Enche em 30 segundos e esvazia em 5 segundos de uso, sempre progressivamente.
+
+**Implementado (29/12/2026):** 24 segmentos em cada barra, e o último aceso se enche aos poucos. A barra de velocidade cheia é a máxima do veículo com nitro. Sem nitro ela para no fim do amarelo, então o vermelho só aparece com nitro.
 
 ### 18.6 Ofertas e feedback
 
@@ -990,6 +1052,8 @@ O som é importante para a sensação de velocidade e caos. Ambientação rica, 
 Priorizar sons próximos e usar atenuação e mixagem por importância, com limite de fontes simultâneas. Criar identidade sonora original para o jogo, com trilha própria ou material licenciado; não reproduzir músicas ou áudio das referências. O motor da van pode soar mais pesado que o hatch sem implicar mudanças na regra de direção. Disponibilizar volume independente e opção de desligar vibração. Não existe som de atropelamento, ferimento ou morte.
 
 **Implementado (28/12/2026):** biblioteca original sintetizada, motores, pneus, batidas, quebra, regiões da cidade, clima e animais. Ver o README, em "Áudio". A atividade 17 completa o que falta, com dublagem.
+
+**Alterado em 29/12/2026:** os 590 sons do banco passaram a ser gravações do Freesound com licença CC0. A lista, com autor e link de cada uma, está em audio/CREDITOS_FREESOUND.md.
 
 ### 19.1 Dublagem
 
@@ -1094,6 +1158,13 @@ Orçamento final de RAM/VRAM, polígonos, draw calls e NPCs depende dos aparelho
 | Falta de memória | Quando o sistema avisa, o jogo solta na hora os setores que não são necessários e, até o fim da partida, mostra setores completos só até 260 m. O chão sólido não muda | O sistema fecha o jogo que não devolve memória. A engine só entrega esse aviso no iOS |
 | Corpos em espera | Cada veículo ou objeto guardado tem um lugar próprio sob a cidade | Todos no mesmo ponto criavam 9.453 pares de colisão ao abrir a partida |
 
+**Acrescentado com as partidas em rede (29/12/2026):**
+
+| Tema | Decisão | Motivo |
+|---|---|---|
+| Uma vez por quadro, e não por passo | Pedestres, som, veículos do trânsito a mais de 30 m e a suspensão, as rodas e as luzes dos adversários | Um aparelho lento dá vários passos por quadro. O trabalho repetido o deixava mais lento ainda, e partidas seguidas de dez jogadores caíam para 5 a 19 quadros por segundo no S10. Depois da mudança, cinco partidas seguidas ficaram entre 27,4 e 29,9 |
+| Destroços parados | Examinados a cada 8 passos | Não se movem até alguém bater neles |
+
 #### Parâmetros configuráveis
 
 | Onde | O que controla |
@@ -1138,7 +1209,8 @@ Alcance de veículos (215 m), pessoas (115 m) e obstáculos com corpo (100 m) é
 - **Oclusão na cidade nova:** em 64 vistas no Alto, tira 19% dos triângulos, sem apagar nada visível.
 - **Setores com nitro:** nenhuma espera por chão. O encaixe mais lento levou 0,5 ms.
 - **Partidas seguidas:** da segunda à quarta, a memória e o número de objetos não crescem.
-- **Pendente:** sessão longa sob calor, aviso de falta de memória e qualquer medição no iOS.
+- **Sessão longa:** partida de dez minutos em rede no S10, com 28,9 quadros por segundo em média e, com o trânsito da atividade 12, 29,8 (seção 17.3).
+- **Pendente:** aviso de falta de memória e qualquer medição no iOS.
 
 No Galaxy S10, com `tests/phone.sh bench`, começando com o aparelho a 33 °C e sem limite de quadros. O carro faz o mesmo percurso em nove lugares, com trânsito e pedestres:
 
@@ -1300,14 +1372,14 @@ Substitui as fases da versão 2.1. Cada atividade só começa com aprovação ex
 | 02 | Redimensionamento do mapa | 4, 12.3, 20.2 | Executada em 29/12/2026, em validação |
 | 03 | Malha viária e topografia | 4.2, 4.4, 5.4, 14 | Executada em 29/12/2026 e validada no computador e no Galaxy S10. Aguarda a aprovação do idealizador |
 | 04 | Estrutura dos quarteirões e colisões | 5.5 | Executada em 29/12/2026 e validada no computador e no Galaxy S10. Não concluída: falta a aprovação do idealizador |
-| 05 | Desempenho e arquitetura de renderização | 20 | Executada em 29/12/2026 e medida no Galaxy S10, com 30 FPS no Médio. Não concluída: faltam uma sessão longa sob calor e o iOS |
+| 05 | Desempenho e arquitetura de renderização | 20 | Executada em 29/12/2026 e medida no Galaxy S10, com 30 FPS no Médio. Não concluída: a partida de dez minutos no S10 já foi medida, e falta o iOS |
 | 06 | Física dos veículos e nitro | 8, 9, 10, 11 | Executada em 29/12/2026 e validada no computador e no Galaxy S10. Não concluída: falta o idealizador dirigir e aprovar as sensações |
 | 07 | Layouts de controle | 9.2, 18.1 | Executada em 29/12/2026 e validada no computador e no Galaxy S10, com toques simulados. Não concluída: falta uma pessoa confirmar o conforto dos polegares e a vibração |
-| 08 | Multiplayer e largada circular | 4.5, 10.4, 17 | Executada em 29/12/2026. Validada com dez jogadores, um deles no Galaxy S10. Não concluída: faltam mais aparelhos, internet móvel e a hospedagem do servidor |
+| 08 | Multiplayer e largada circular | 4.5, 10.4, 17 | Executada em 29/12/2026. Validada com dez jogadores, um deles no Galaxy S10. Batida entre jogadores igual à dos veículos do trânsito desde o mesmo dia (seção 10.4). Partida de dez minutos validada. Não concluída: faltam mais aparelhos, internet móvel e a hospedagem do servidor |
 | 09 | Sistema competitivo de serviços | 16.1 a 16.4 | Executada em 29/12/2026. Disputa validada com dez jogadores automáticos, um deles no Galaxy S10. Não concluída: falta uma partida com pessoas para aprovar a quantidade e o ritmo das ofertas |
-| 10 | Economia, pontuação e regras da partida | 16.5, 17.1 | Aguarda aprovação |
-| 11 | Interface e HUD | 18 | Minimapa básico já funciona |
-| 12 | Trânsito e semáforos | 12, 4.6 | Trânsito e semáforos já funcionam |
+| 10 | Economia, pontuação e regras da partida | 16.5, 17.1 | Executada em 29/12/2026 e validada numa partida inteira de dez minutos com dez jogadores automáticos, um deles no Galaxy S10. Não concluída: falta o idealizador aprovar a gorjeta (metade do prazo) e o desconto proporcional, que são interpretações do que ele pediu |
+| 11 | Interface e HUD | 18 | Executada em 29/12/2026 e validada no computador, em quatro formatos de tela, três idiomas e três tipos de recorte, e aberta no Galaxy S10. Não concluída: ranking com dez jogadores já visto no aparelho. Faltam nome e avatar das contas e a aprovação do idealizador |
+| 12 | Trânsito e semáforos | 12, 4.6 | Executada em 29/12/2026 e validada no computador e no Galaxy S10, inclusive numa partida de dez minutos. Não concluída: falta a aprovação do idealizador |
 | 13 | NPCs, navegação e animações | 13, 4.6 | Multidão já funciona, com a regra de proteção antiga |
 | 14 | Identidade visual, texturas e materiais | 5, 6 | Biblioteca de materiais iniciada |
 | 15 | Ambientação, vegetação, animais e torcedores | 5.6, 13.5 | Aguarda aprovação |

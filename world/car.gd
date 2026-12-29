@@ -8,6 +8,8 @@ signal bumped(at: Vector3,force: float)
 const Relief = preload("city_relief.gd")
 const Mesher = preload("mesher.gd")
 const Vehicle = preload("vehicle.gd")
+const VehicleMaterials = preload("materials/vehicle_materials.gd")
+const FleetCatalog = preload("fleet_catalog.gd")
 # The same for all of them.
 const NITRO := 1.3
 const NITRO_PULL := 1.8
@@ -89,6 +91,7 @@ var model := Node3D.new()
 var hull := CollisionShape3D.new()
 var wheels: Array[MeshInstance3D] = []
 var lights: Array[MeshInstance3D] = []
+var body_visual: MeshInstance3D
 var brake_material := StandardMaterial3D.new()
 
 func _ready() -> void:
@@ -134,12 +137,34 @@ func build() -> void:
 		part_of.free()
 	wheels.clear()
 	lights.clear()
+	body_visual = null
 	var paint := data.paint
-	var glass := Color("17263b")
-	var body := Mesher.new()
 	var w := size.x
 	var h := size.y
 	var tail := size.z/2
+	var flame := Mesher.new()
+	flame.box(Vector3.ZERO,Vector3(0.26,0.1,0.45),Color.CYAN)
+	var flame_mesh := flame.commit()
+	for side in [-1,1]:
+		lights.append(part(flame_mesh,Vector3(side*0.52,0.28,tail+0.05)))
+	var fleet_mesh := FleetCatalog.load_mesh_sync(data.model_id) if not data.model_id.is_empty() else null
+	if fleet_mesh:
+		# Use the exact same standardized mesh, shader and proportions as the NPC fleet.
+		var bb := fleet_mesh.get_aabb()
+		body_visual = part(fleet_mesh, Vector3(0.0, -bb.position.y, 0.0))
+		VehicleMaterials.paint_instance(body_visual, paint, Color("f4f6f8"), 0, false)
+		# Keep lightweight invisible wheel anchors so suspension, dust and drift smoke work identically.
+		for z: float in [-data.axle,data.axle]:
+			for side in [-1,1]:
+				var anchor := MeshInstance3D.new()
+				anchor.position = Vector3(side*(w/2-0.07),data.wheel,z)
+				model.add_child(anchor)
+				wheels.append(anchor)
+		effects(false)
+		return
+	# Procedural fallback if --sem-frota is passed or mesh is unavailable.
+	var glass := Color("17263b")
+	var body := Mesher.new(true, size.y)
 	var front := data.cabin.x
 	var back := data.cabin.y
 	var middle := (front+back)/2
@@ -158,12 +183,9 @@ func build() -> void:
 	body.box(Vector3(0,0.38,tail-0.01),Vector3(w-0.09,0.19,0.12),glass)
 	body.box(Vector3(0,0.68,tail+0.01),Vector3(0.57,0.21,0.04),Color.WHITE)
 	brake_material.emission_enabled = true
-	var tire := Mesher.new()
+	var tire := Mesher.new(true, data.wheel*2)
 	tire.drum(Vector3.ZERO,data.wheel,0.24,Color("171a24"),16)
 	var wheel_mesh := tire.commit()
-	var flame := Mesher.new()
-	flame.box(Vector3.ZERO,Vector3(0.26,0.1,0.45),Color.CYAN)
-	var flame_mesh := flame.commit()
 	for side in [-1,1]:
 		for z: float in [front+0.05,data.closed if van else back-0.05]:
 			body.box(Vector3(side*(w/2-0.12),(h+0.88)/2,z),Vector3(0.12,h-0.95,0.12),paint)
@@ -173,12 +195,14 @@ func build() -> void:
 		lamp.size = Vector3(0.46,0.19,0.06)
 		lamp.material = brake_material
 		part(lamp,Vector3(side*(w/2-0.26),0.84,tail+0.01))
-		lights.append(part(flame_mesh,Vector3(side*0.52,0.28,tail+0.05)))
 	# Front left, front right, rear left and rear right.
 	for z: float in [-data.axle,data.axle]:
 		for side in [-1,1]:
-			wheels.append(part(wheel_mesh,Vector3(side*(w/2-0.07),data.wheel,z)))
-	part(body.commit(),Vector3.ZERO)
+			var wh := part(wheel_mesh,Vector3(side*(w/2-0.07),data.wheel,z))
+			VehicleMaterials.paint_instance(wh, Color("171a24"))
+			wheels.append(wh)
+	body_visual = part(body.commit(),Vector3.ZERO)
+	VehicleMaterials.paint_instance(body_visual, paint)
 	effects(false)
 
 func part(mesh: Mesh,pos: Vector3) -> MeshInstance3D:
@@ -191,6 +215,8 @@ func part(mesh: Mesh,pos: Vector3) -> MeshInstance3D:
 func effects(brake: bool) -> void:
 	brake_material.albedo_color = Color.WHITE if reversing else (Color("ff2626") if brake else Color("991622"))
 	brake_material.emission = (Color.WHITE if reversing else Color("ff2020")) if brake else Color.BLACK
+	if body_visual:
+		VehicleMaterials.set_lights(body_visual, 0.0, 1.0 if brake else 0.0, 1.0 if reversing else 0.0)
 	for light in lights:
 		light.visible = boost>0
 

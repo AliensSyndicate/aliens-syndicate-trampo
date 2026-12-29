@@ -1,6 +1,8 @@
 extends Node3D
-# People and animals of the neighbourhood: who they are, where they go, and the
-# rule above all others - nobody is ever touched by a vehicle or by debris.
+# People and animals of the neighbourhood: who they are, where they go, and the rule above
+# all others - nobody is ever hurt. They get out of the way when a vehicle is some two
+# metres from them; without room or time for that it goes through them. There is no solid
+# body here: nothing slows a vehicle down, and nothing pushes a person.
 const Agent = preload("agent.gd")
 const Kind = Agent.Kind
 const Mode = Agent.Mode
@@ -16,9 +18,14 @@ const Company = preload("../surveyor.gd").Scene
 const SEED := 2126
 const ELDERS := ["grandpa","grandma"]
 const KIDS := ["boy","girl"]
-const LAYER := 32
-const SHIELDS := 32
 const CELL := 8.0
+# Metres that a vehicle has yet to cover when somebody starts to get out of its way.
+const REACT := 2.0
+# Ordinary traffic is looked at every so many looks, as far as this from the player, and
+# the vehicles that people have to walk around are listed again every so many.
+const TURNS := 3
+const SIGHT := 80.0
+const HALT := 6
 # How many there are around the player: people who walk, dogs on their own, and scenes
 # of each kind. Scenes need a place of the map that suits them, so some always wait.
 const WALKERS := 135
@@ -42,8 +49,16 @@ const SLICE := 20
 const SWIFT := [Mode.DODGE,Mode.RUN,Mode.FLY,Mode.LAND,Mode.COME,Mode.IN,Mode.OUT]
 # Getting in or out: part of the car for a moment.
 const ABOARD := [Mode.IN,Mode.OUT]
-const BOARDING := 0.3
+const BOARDING := 0.5
 # Those who take rides or hand over orders, see work/shift.gd.
+# How often somebody who passes by goes into a square, onto the shared roadway or into a
+# shop, and how many of those who arrive come out of one.
+const DROP_IN := {square=0.2,shared=0.4,shop=0.05}
+const FROM_SHOPS := 0.3
+# What they do now and then for no reason at all, away from any vehicle: how often, in
+# seconds of each person, and how far it takes them, in metres for somebody 1.78 m tall
+# (the same as in art/gente/src/motion.py).
+const ANTICS := {trip=[700.0,0.75],tumble=[420.0,1.9],hop=[150.0,0.0]}
 const FARES := ["director","clerk","cook","uncle","tourist","student","cook","musician","grandma","skater","uncle","runner","grandpa","wheels"]
 # Room that the car of the player takes besides its own size, mirrors included.
 const MARGIN := Vector2(0.205,0.08)
@@ -62,27 +77,17 @@ class Mover:
 	var axis_x: Vector2
 	var axis_z: Vector2
 	var half: Vector2
+	# Bottom and top above the ground, and how fast it goes up.
 	var low: float
 	var high: float
+	var climb := 0.0
 	var player := false
-	# The physics body when it can be pushed back; traffic on its rails cannot.
-	var body: RigidBody3D
-	# The vehicle, when it is ordinary traffic: it can only brake.
-	var rail: Body
-	var close: Array[Agent] = []
 	# Wreckage at rest: where it lies and the cells of the map it touches.
 	var still := false
 	var calm := 0
 	var pinned: Vector3
 	var cells: Array[Vector2i] = []
 	var checked := 0
-	var drift := 0.0
-	var rise := 0.0
-	var sweeps := false
-	var nudged := false
-	# Of a vehicle on its rails: the movement that has already been worked out.
-	var moved := Vector3.INF
-	var looked := -9
 
 # People and animals with something to do in one place.
 class Scene:
@@ -102,7 +107,6 @@ var blasts: Array = []
 var pace := 0.0
 var queued := 0
 var honked := 0
-var shields: Array[StaticBody3D] = []
 var scenes: Array[Scene] = []
 # Whoever walks the streets: people and stray dogs, not their pets.
 var roamers: Array[Agent] = []
@@ -120,8 +124,6 @@ var tick := 0
 var stride := 1
 # How many looks there have been: for whatever takes turns.
 var look := 0
-# Vehicles in the distance that have moved since the last look.
-var passed: Array = []
 var fresh := true
 var turning := 0.0
 var last_yaw := 0.0
@@ -130,35 +132,24 @@ var girth := Vector2(1.13,2.13)
 var height := 1.6
 # Index 0 is always the player.
 var movers: Array[Mover] = []
-# How many come before those of ordinary traffic: the driver and what is loose.
-var solid := 1
+# The one that stands for each vehicle of ordinary traffic in turn.
+var guide := Mover.new()
+# Vehicles at rest or nearly so, in each square of CELL metres.
+var halts := {}
 # Who is in each square of CELL metres. Everybody is moved to another as they walk.
 var grid := {}
 # Beyond this from the player, strolls take steps twice as long.
 const REMOTE := 55.0
+# How far behind the wall of a shop people disappear.
+const DEPTH := 0.8
 # People strolling along each stretch of sidewalk, and the same list being put
 # together again.
 var strollers := {}
 var roll := {}
 # The few in or near danger. Only these are simulated at every step.
 var alert: Array[Agent] = []
-var fliers: Array[Agent] = []
-# Moved by the last barrier in this step.
-var shoved: Array[Agent] = []
-# Near debris at rest.
-var guarded: Array[Agent] = []
 # Where people have just jumped to, so that the next one picks another spot.
 var landings: Array[Vector2] = []
-var walkers: Array[Agent] = []
-# Is one of them there since this very step?
-var stepped_off := false
-# Do the vehicles know who is about on the roadway?
-var watching := false
-# Shields in use.
-var lent := 0
-# Vehicles that turn close to the kerb.
-var turners: Array[Body] = []
-var around: Array[Body] = []
 # Every loose wreck and fragment; those at rest are also in the map of rubble,
 # where only somebody who walks by looks for them.
 var known := {}
@@ -168,11 +159,15 @@ var ball := PhysicsShapeQueryParameters3D.new()
 # Microseconds spent, read and cleared by metrics.gd.
 var cost := 0
 var paint_cost := 0
+# People and animals that got out of the way of the player.
 var dodges := 0
-var rescues := 0
-var holds := 0
-# Largest correction the last barrier made for the player's car, in metres.
-var shift := 0.0
+# Where more people are than elsewhere, around the player: how many until each square
+# and its places. And the part of those who arrive that go there. See grounds.gd.
+var draws := []
+var pull := 0.0
+# Doors of shops within sight.
+var shops: Array[Vector2i] = []
+var doorways := preload("doorways.gd").new()
 
 func _ready() -> void:
 	types = Cast.library()
@@ -185,32 +180,12 @@ func _ready() -> void:
 	random.seed = SEED
 	populate()
 	add_child(cast)
+	add_child(doorways)
 	for a in agents:
 		a.tag = a.look+a.height*0.1+(0.25 if a.kind==Kind.SEAT else 0.0)
 	cast.setup(agents)
-	for i in SHIELDS:
-		shields.append(shield())
 	if Walks.streets:
 		reset()
-
-# Wrecks and debris bump into this instead of into a person. It must be static:
-# an animatable body changing owners is read as enormous speed and hurls vehicles.
-func shield() -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.collision_layer = 0
-	body.collision_mask = 0
-	var shape := CylinderShape3D.new()
-	shape.radius = 0.5
-	shape.height = 2.2
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	collider.position.y = 1.1
-	body.add_child(collider)
-	body.position = Vector3(0,-60,0)
-	add_child(body)
-	return body
-
-# --- who lives here --------------------------------------------------------
 
 func create(title: String) -> Agent:
 	var a := Agent.new()
@@ -224,6 +199,7 @@ func create(title: String) -> Agent:
 	a.pace = a.clips.walk[4]/(a.clips.walk[1]/a.clips.walk[2])*random.randf_range(0.94,1.1)
 	a.haste = a.clips.run[4]/(a.clips.run[1]/a.clips.run[2])
 	a.warning = random.randf_range(1.0,1.45)
+	a.sway = Vector2.from_angle(random.randf()*TAU)*random.randf()
 	match title:
 		"wheels":
 			a.kind = Kind.SEAT
@@ -293,7 +269,8 @@ func populate() -> void:
 			if i==1 and n%5==1:
 				who = "wheels"
 			var away := 0.62 if who!="wheels" else 0.85
-			act(talk,who,cos(angle)*away,sin(angle)*away,atan2(-cos(angle),-sin(angle)),"talk" if i<2 else "idle")
+			var third := "phone" if n%4==0 and types[names[who]].clips.has("phone") else "idle"
+			act(talk,who,cos(angle)*away,sin(angle)*away,atan2(-cos(angle),-sin(angle)),"talk" if i<2 else third)
 	for n in SWEEPERS:
 		act(stage(Company.SWEEP),"sweeper",0,0,PI/2 if n%2 else -PI/2,"wait")
 	# Cats rest by the walls.
@@ -327,51 +304,140 @@ func populate() -> void:
 func leave(a: Agent) -> void:
 	free_corner(a)
 	a.settle(Vector2(90000+a.id*20,90000),0,Mode.AWAY)
+	file(a)
 
 func unnoticed(at: Vector2) -> bool:
 	return at.distance_to(focus)>EDGE or not town or not town.watched(Walks.ground(at))
 
-# Puts somebody on a sidewalk nearby. False when that place will not do.
+# Puts somebody nearby, on a sidewalk or in a square. False when that place will not do.
 func deal(a: Agent) -> bool:
-	var away := sqrt(random.randf_range(0.01,1))*(GONE-4)
-	var angle := random.randf()*TAU
-	if movers and movers[0].speed>6 and random.randf()<0.6:
-		# On the move, those just ahead of the view are the ones who will be met.
-		away = random.randf_range(EDGE,GONE-4)
-		angle = movers[0].dir.angle()+random.randf_range(-1.2,1.2)
-	var at := focus+Vector2.from_angle(angle)*away
-	var found := Walks.streets.walk_near(at,12)
-	if found.x<0 or walks.shut(found.x,found.y) or walks.shut(found.x,found.y+a.way*3):
+	var found := Vector2i(-1,0)
+	var ground := -1
+	if a.kind!=Kind.DOG and random.randf()<pull:
+		var place := drawn_place()
+		if place.z==0:
+			ground = place.x
+			if not fits(a,ground):
+				return false
+		found = Vector2i(place.x,place.y)
+	else:
+		var away := sqrt(random.randf_range(0.01,1))*(GONE-4)
+		var angle := random.randf()*TAU
+		if movers and movers[0].speed>6 and random.randf()<0.6:
+			# On the move, those just ahead of the view are the ones who will be met.
+			away = random.randf_range(EDGE,GONE-4)
+			angle = movers[0].dir.angle()+random.randf_range(-1.2,1.2)
+		found = Walks.streets.walk_near(focus+Vector2.from_angle(angle)*away,12)
+	if ground<0 and (found.x<0 or walks.shut(found.x,found.y) or walks.shut(found.x,found.y+a.way*3)):
 		return false
 	var lane: float = ([1,3] if a.way>0 else [0,2])[random.randi()%2]
-	var spot := walks.spot(found.x,found.y,lane)
-	away = spot.distance_to(focus)
-	if away<9 or away>GONE or Walks.on_road(spot) or not unnoticed(spot):
-		return false
-	for other: Agent in strollers.get(Vector2i(found.x,found.y/STRETCH),NOTHING):
-		if other.place.distance_squared_to(spot)<4:
-			return false
-	for m in movers:
-		if m.at.distance_squared_to(spot)<64:
-			return false
-	if not debris(spot).is_empty():
+	var spot := walks.spot(found.x,found.y,lane) if ground<0 else beside_node(a,ground,found.y)
+	if not opportune(spot,ground<0) or not unnoticed(spot):
 		return false
 	free_corner(a)
-	var ahead := walks.spot(found.x,found.y+a.way*0.5,lane)-spot
+	var ahead := walks.spot(found.x,found.y+a.way*0.5,lane)-spot if ground<0 else Vector2.from_angle(random.randf()*TAU)
 	a.settle(spot,atan2(ahead.x,ahead.y),Mode.WALK)
-	a.loop = found.x
-	a.along = found.y
-	a.lane = lane
-	a.want_lane = lane
+	equip(a,0.22,0.12+pull*0.3)
 	a.frame = random.randf()*a.frames
-	if a.kind==Kind.DOG:
-		a.wander = random.randf_range(6,20)
-	strollers.get_or_add(Vector2i(a.loop,int(a.along)/STRETCH),[]).append(a)
+	if ground<0:
+		a.loop = found.x
+		a.along = found.y
+		a.lane = lane
+		a.want_lane = lane
+		if a.kind==Kind.DOG:
+			a.wander = random.randf_range(6,20)
+		strollers.get_or_add(Vector2i(a.loop,int(a.along)/STRETCH),[]).append(a)
+	else:
+		enter(a,ground,found.y)
+	file(a)
 	if pets.has(a):
 		var pet: Agent = pets[a]
 		pet.settle(spot-ahead.normalized()*0.6,a.yaw,Mode.WALK)
 		pet.loop = a.loop
+		file(pet)
 	return true
+
+# Is it neither too close nor too far, and is there nobody and nothing there?
+func opportune(spot: Vector2,sidewalk: bool) -> bool:
+	var away := spot.distance_to(focus)
+	if away<9 or away>GONE or sidewalk and Walks.on_road(spot):
+		return false
+	var cell := Vector2i((spot/CELL).floor())
+	for x in range(cell.x-1,cell.x+2):
+		for y in range(cell.y-1,cell.y+2):
+			for other: Agent in grid.get(Vector2i(x,y),NOTHING):
+				if other.place.distance_squared_to(spot)<2.6:
+					return false
+	for m in movers:
+		if m.at.distance_squared_to(spot)<64:
+			return false
+	return debris(spot).is_empty()
+
+# What there is around the player: the places that draw people and the shops.
+func sight() -> void:
+	draws.clear()
+	shops.clear()
+	var total := 0.0
+	var map := Walks.streets
+	var reach := GONE-4
+	for x in range(floori((focus.x-reach)/map.CELL),floori((focus.x+reach)/map.CELL)+1):
+		for y in range(floori((focus.y-reach)/map.CELL),floori((focus.y+reach)/map.CELL)+1):
+			var cell := Vector2i(x,y)
+			if ((Vector2(cell)+Vector2.ONE/2)*map.CELL).distance_to(focus)>reach:
+				continue
+			if map.draws.has(cell):
+				total += map.draws[cell][0]
+				draws.append([total,map.draws[cell][1]])
+			shops.append_array(map.shop_cells.get(cell,NOTHING))
+	pull = minf(0.75,total/WALKERS)
+	doorways.show_shops(map,shops)
+
+func drawn_place() -> Vector3i:
+	var much: float = random.randf()*draws[-1][0]
+	for d: Array in draws:
+		if much<=d[0]:
+			return d[1][random.randi()%d[1].size()]
+	return draws[-1][1][0]
+
+# Out of a shop, in sight of everybody.
+func come_out(a: Agent) -> bool:
+	if shops.is_empty() or a.kind!=Kind.PERSON or pets.has(a):
+		return false
+	var at := shops[random.randi()%shops.size()]
+	var inward := walks.inward(at.x,at.y)
+	var wall: Vector2 = Walks.streets.loops[at.x].shops[at.y]
+	var lane := random.randi_range(1,3)
+	var to := walks.spot(at.x,at.y,lane)
+	if not opportune(wall-inward*0.5,true) or to.distance_to(focus)>EDGE-10:
+		return false
+	free_corner(a)
+	a.settle(wall+inward*DEPTH,atan2(-inward.x,-inward.y),Mode.GO)
+	a.loop = at.x
+	a.along = at.y
+	a.lane = lane
+	a.want_lane = lane
+	a.goal = to
+	a.after = Mode.WALK
+	equip(a,0.1,0.7)
+	a.play("walk")
+	file(a)
+	return true
+
+# Some look at their phones as they walk and others carry a bag.
+func equip(a: Agent,phones: float,bags: float) -> void:
+	var luck := random.randf()
+	if luck<phones and a.clips.has("text"):
+		a.gait = "text"
+	elif luck>=phones and luck<phones+bags and a.clips.has("carry"):
+		a.gait = "carry"
+	if a.mode==Mode.WALK:
+		a.start(a.gait)
+
+# How somebody stands while they wait.
+func stance(a: Agent) -> String:
+	if a.clips.has("phone") and (a.gait=="text" or a.gait=="walk" and random.randf()<0.25):
+		return "phone"
+	return "wait" if random.randf()<0.5 else "idle"
 
 # People too far away start again somewhere closer, a couple at a time.
 func renew() -> void:
@@ -387,11 +453,16 @@ func renew() -> void:
 				leave(pets[a])
 		if a.mode==Mode.AWAY and not tried:
 			tried = true
+			if random.randf()<FROM_SHOPS and come_out(a):
+				continue
 			for attempt in 4:
 				if deal(a):
 					break
 	if look%20==0:
 		arrange()
+		sight()
+	if look%90==0:
+		trade()
 
 # The scenes go to the closest places that suit them.
 func arrange() -> void:
@@ -441,6 +512,7 @@ func set_scene(scene: Scene,s: Streets.Spot) -> void:
 				if free*way.length()>best+(2.0 if best>=0 else 0.0):
 					best = free*way.length()
 					a.perch = a.place+way*maxf(0,free-0.06)
+		file(a)
 
 func reset() -> void:
 	random.seed = SEED
@@ -448,35 +520,19 @@ func reset() -> void:
 	turning = 0
 	fresh = true
 	dodges = 0
-	rescues = 0
-	holds = 0
-	shift = 0
 	movers.clear()
-	walkers.clear()
-	# Otherwise they would go on counting on people of the match before.
-	for npc in around:
-		npc.folks.clear()
-	around.clear()
 	known.clear()
 	rubble.clear()
+	halts.clear()
 	grid.clear()
-	watching = false
-	lent = SHIELDS
 	landings.clear()
 	alert.clear()
-	fliers.clear()
-	shoved.clear()
-	guarded.clear()
 	strollers.clear()
 	roll.clear()
 	for scene in scenes:
 		if scene.spot:
 			scene.spot.host = null
 		scene.spot = null
-	for npc: Body in turners:
-		npc.sweeps = false
-		npc.glanced = Vector3.INF
-	turners.clear()
 	blasts.clear()
 	pace = 0
 	queued = 0
@@ -485,16 +541,14 @@ func reset() -> void:
 		a.listed = false
 		a.nook = Vector2i.MAX
 		leave(a)
-		file(a)
 	if not Walks.streets:
 		return
 	arrange()
+	sight()
 	for a in roamers:
 		for attempt in 40:
 			if deal(a):
 				break
-	for body in shields:
-		drop(body)
 
 func _process(_dt: float) -> void:
 	if not visible:
@@ -526,7 +580,7 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node,steps
 	renew()
 	listen(car)
 	var driver := movers[0]
-	var far := driver.speed*2.3+driver.long+4
+	var far := driver.speed*0.9+driver.long+4
 	for k in mini(stride,8):
 		for i in range((tick-k)%8,agents.size(),8):
 			var a := agents[i]
@@ -542,13 +596,10 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node,steps
 		fresh = false
 		for a in agents:
 			rouse(a)
-	survey()
+	survey(dt)
 	# Those who calmed down leave the list.
 	var kept := 0
-	fliers.clear()
 	for a in alert:
-		if a.lift>2:
-			fliers.append(a)
 		if a.awake>tick or a.road or a.mode in SWIFT:
 			alert[kept] = a
 			kept += 1
@@ -558,16 +609,11 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node,steps
 	for i in kept:
 		var a := alert[i]
 		a.last = a.place
-		var d := a.place-driver.at
-		var ahead := d.dot(driver.dir)
-		# Most are not in anyone's way: leave them out with one comparison.
-		if ahead>-6 and ahead<far and ((look+i)%2==0 or ahead<7) and absf(d.dot(driver.side))<9:
-			beware(a)
 		if a.mode==Mode.STAND and a.kind!=Kind.DOG and a.yaw==a.home_yaw:
 			a.done = tick
 			continue
-		var away := d.length_squared()
-		if a.mode==Mode.WALK or a.mode==Mode.GO or a.mode==Mode.CROSS or a.lift>2.5 or away>2500:
+		var away := a.place.distance_squared_to(driver.at)
+		if a.mode==Mode.WALK or a.mode==Mode.GO or a.mode==Mode.CROSS or a.mode==Mode.ROAM or a.lift>2.5 or away>2500:
 			# A stroll looks the same at a third of the rate, and at less in the distance.
 			var pause := 3 if away<500 else (5 if away<2500 else 8)
 			if tick-a.done<pause:
@@ -578,17 +624,12 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node,steps
 			advance(a,unit*pause,traffic)
 		else:
 			advance(a,dt,traffic)
-		if a.place!=a.last and not rubble.is_empty():
-			tread(a)
 		if a.place!=a.filed:
 			file(a)
 		a.done = tick
 	# Everybody else takes turns: one long step each, drawn as a glide.
 	for k in range(mini(stride,SLICE)-1,-1,-1):
 		stroll_on(tick-k,unit,traffic)
-	protect(car,before)
-	cover()
-	passed.clear()
 	cost += Time.get_ticks_usec()-began
 
 func stroll_on(now: int,unit: float,traffic: Node) -> void:
@@ -612,10 +653,6 @@ func stroll_on(now: int,unit: float,traffic: Node) -> void:
 			a.last = a.place
 			a.leap_ahead(unit*long)
 			advance(a,unit*clampi(now-a.done,1,long),traffic)
-			if not rubble.is_empty():
-				tread(a)
-			if a.place!=a.last:
-				meet_tips(a)
 			a.done = now
 			if a.road:
 				rouse(a)
@@ -638,8 +675,6 @@ func watch(car: CharacterBody3D,traffic: Node) -> void:
 	movers.clear()
 	var driver := Mover.new()
 	driver.player = true
-	# The street slopes: the ground under the two may differ.
-	driver.rise = 0.25+absf(car.velocity.y)*stride/60
 	outline(driver,car.transform,Vector3(girth.x*2,height,girth.y*2),car.position.y+height/2)
 	aim(driver,car.velocity)
 	if driver.speed>2 and not car.reversing:
@@ -656,7 +691,6 @@ func watch(car: CharacterBody3D,traffic: Node) -> void:
 	# The cars of the other players: everybody gets out of their way too.
 	for other in others:
 		var m := Mover.new()
-		m.rise = 0.25
 		outline(m,other.transform,other.size,other.position.y+other.size.y/2)
 		aim(m,other.velocity)
 		movers.append(m)
@@ -666,161 +700,53 @@ func watch(car: CharacterBody3D,traffic: Node) -> void:
 			if known[id].checked<look-1:
 				unpin(known[id])
 				known.erase(id)
-	solid = movers.size()
-	# Ordinary traffic matters only to those on the roadway. Which vehicles are
-	# around them is looked up now and then; between looks nobody covers 9 metres.
-	if walkers.is_empty():
-		if watching:
-			watching = false
-			for npc in around:
-				npc.folks.clear()
-			around.clear()
-	elif tick%8<stride or not watching or stepped_off:
-		watching = true
-		look_around(traffic.flow.cars)
-	# Vehicles that turn cut the corners: their tips sweep over the kerb.
-	# An eighth of them is looked at in every step, and those in the distance, which go
-	# a metre at a time, whenever they move.
-	for k in mini(stride,8):
-		for i in range((tick-k)%8,traffic.vehicles.size(),8):
-			var npc: Body = traffic.vehicles[i]
-			if not npc.way or npc.tier<Tiers.SLOW:
-				look_at_kerb(npc)
-	for npc: Body in flow.due if stride==1 else passed:
-		if npc.tier==Tiers.SLOW:
-			look_at_kerb(npc)
-	for npc in turners:
-		if npc.folks.is_empty():
-			rail(npc)
-	for npc in around:
-		rail(npc)
+	# Vehicles that whoever is on the roadway has to walk around.
+	if look%HALT==0:
+		halts.clear()
+		for npc in flow.cars:
+			if npc.cruise<4 and not npc.aloft:
+				halt(npc)
+		for way in Walks.streets.ways_near(focus,60):
+			for npc: Body in way.parked:
+				halt(npc)
 
-func look_at_kerb(npc: Body) -> void:
-	var sweeps := false
-	var at := Vector2(npc.position.x,npc.position.z)
-	if npc.way and not npc.loose and at.distance_squared_to(focus)<(GONE+45)*(GONE+45):
-		# Stopped, as so many are: the answer is the same.
-		if npc.position==npc.glanced:
-			return
-		npc.glanced = npc.position
-		# The tail of a truck is still over the corner a few metres into the next street.
-		var bends: bool = npc.turn or npc.pass_through or npc.committed or npc.distance<npc.size.z+4
-		var long: bool = npc.size.z>5
-		var room: float = -npc.size.x/2-(1.8 if bends else 0.6)
-		var edge := Walks.streets.kerb(at)
-		sweeps = bends and long or edge>room
-		if not sweeps and edge+npc.size.z*0.47>room:
-			# In a bend it is the ends that go over the kerb, even while it waits there.
-			var end: Vector2 = Vector2(npc.basis.z.x,npc.basis.z.z)*npc.size.z*0.47
-			sweeps = Walks.streets.kerb(at+end)>room or Walks.streets.kerb(at-end)>room
-	else:
-		npc.glanced = Vector3.INF
-	if sweeps!=npc.sweeps:
-		npc.sweeps = sweeps
-		npc.edge.clear()
-		if sweeps:
-			turners.append(npc)
-		else:
-			turners.erase(npc)
+func halt(npc: Body) -> void:
+	var away := npc.size.z/2+1.5
+	for x in range(floori((npc.position.x-away)/CELL),floori((npc.position.x+away)/CELL)+1):
+		for y in range(floori((npc.position.z-away)/CELL),floori((npc.position.z+away)/CELL)+1):
+			halts.get_or_add(Vector2i(x,y),[]).append(npc)
 
-# One more vehicle for the present step.
-func rail(npc: Body) -> void:
-	if npc.loose or not npc.way:
-		return
-	if not npc.guide:
-		npc.guide = Mover.new()
-		npc.guide.rail = npc
-	var m: Mover = npc.guide
-	m.close.clear()
-	m.sweeps = npc.sweeps
-	if m.pinned!=npc.position or m.moved!=npc.motion:
-		m.pinned = npc.position
-		m.moved = npc.motion
-		beside(m,npc)
-	movers.append(m)
+# Who is about to be reached by each thing that moves, and who was left under one that
+# has stopped. Nobody else reacts, and nothing that moves is ever slowed down or pushed.
+func survey(dt: float) -> void:
+	for m in movers:
+		heed(m,dt)
+	# Ordinary traffic takes turns.
+	for i in range(look%TURNS,flow.cars.size(),TURNS):
+		var npc := flow.cars[i]
+		if npc.cruise>0.5 and not npc.aloft and Vector2(npc.position.x,npc.position.z).distance_squared_to(focus)<SIGHT*SIGHT:
+			beside(guide,npc)
+			heed(guide,dt*TURNS)
 
-# Each vehicle learns who is on the roadway within 26 metres. The squares of 32 metres
-# leave out nearly all of them at once.
-func look_around(cars: Array[Body]) -> void:
-	for npc in around:
-		npc.folks.clear()
-	around.clear()
-	var squares := {}
-	for a in walkers:
-		var x := floori((a.place.x-26)/32)
-		var y := floori((a.place.y-26)/32)
-		for square: Vector2i in [Vector2i(x,y),Vector2i(x+1,y),Vector2i(x,y+1),Vector2i(x+1,y+1)]:
-			squares[square] = true
-	for npc in cars:
-		var x := npc.position.x
-		var y := npc.position.z
-		if not squares.has(Vector2i(floori(x/32),floori(y/32))):
-			continue
-		for a in walkers:
-			if absf(a.place.x-x)<26 and absf(a.place.y-y)<26:
-				npc.folks.append(a)
-		if not npc.folks.is_empty():
-			around.append(npc)
-
-# Who is around each moving thing other than the player.
-func survey() -> void:
-	for i in range(1,movers.size()):
-		var m := movers[i]
-		if m.rail:
-			# Stopped at the lights, it matters only to who walks right beside it.
-			var touching := m.half.y+2.4+m.speed*0.12
-			var near := touching+(m.speed*1.3 if m.speed>1.5 and (look+i)%3==0 else 0.0)
-			for a: Agent in m.rail.folks:
-				var gap := a.place.distance_squared_to(m.at)
-				if gap<near*near:
-					if gap<touching*touching:
-						m.close.append(a)
-					if m.speed>1.5 and (look+i)%3==0:
-						var time := menace(a,m,0.3)
-						if time<a.warning*0.8:
-							react(a,m,time)
-			if m.sweeps:
-				var npc := m.rail
-				if (npc.done>flow.tick-stride if npc.tier==Tiers.SLOW else (look+npc.id)%(3 if m.speed>0.3 else 9)==0):
-					kerb(m)
-				m.close.append_array(m.rail.edge)
-			continue
-		# Whoever was close a moment ago still is: looking around every other step
-		# is enough, since what matters is checked again against the list.
-		if m.looked==look-1:
-			continue
-		m.looked = look
-		m.close.clear()
-		var away := minf(14,m.half.length()+1.9+m.speed*1.4)
-		for x in range(floori((m.at.x-away)/CELL),floori((m.at.x+away)/CELL)+1):
-			for y in range(floori((m.at.y-away)/CELL),floori((m.at.y+away)/CELL)+1):
-				for a: Agent in grid.get(Vector2i(x,y),NOTHING):
-					notice(a,m)
-
-# People on the pavement within reach of a vehicle that is turning.
-func kerb(m: Mover) -> void:
-	var edge: Array = m.rail.edge
-	edge.clear()
-	var away := m.half.y+1.8
+func heed(m: Mover,dt: float) -> void:
+	var moving := m.speed>0.5
+	# Whatever it covers until the next look counts too.
+	var ahead := REACT+m.speed*dt*0.5 if moving else 0.0
+	var away := m.half.length()+ahead+0.7
 	for x in range(floori((m.at.x-away)/CELL),floori((m.at.x+away)/CELL)+1):
 		for y in range(floori((m.at.y-away)/CELL),floori((m.at.y+away)/CELL)+1):
 			for a: Agent in grid.get(Vector2i(x,y),NOTHING):
-				if not a.road and a.lift<m.high and inside(a,m,a.place,a.radius+0.9+m.speed*0.04):
-					rouse(a)
-					edge.append(a)
-
-# A long step may end under the tip of a vehicle that looked around a moment ago.
-func meet_tips(a: Agent) -> void:
-	var x := a.place.x
-	var y := a.place.y
-	for npc: Body in turners:
-		var at := npc.position
-		if absf(at.x-x)<5.5 and absf(at.z-y)<5.5 and npc.guide:
-			var m: Mover = npc.guide
-			if not a in m.close and not a.road and a.lift<m.high and inside(a,m,a.place,a.radius+0.9):
-				rouse(a)
-				npc.edge.append(a)
-				m.close.append(a)
+				if a.mode in ABOARD or a.place.distance_squared_to(m.at)>away*away:
+					continue
+				if a.kind==Kind.BIRD:
+					if moving and a.lift<3 and gap(a,m)<ahead:
+						flutter(a,m)
+				elif moving:
+					var left := swept(a,m,ahead)
+					if left<INF:
+						react(a,m,left)
+				elif not a.mode in SWIFT and inside(a,m,a.place,0):
+					step_out(a,m)
 
 # Puts somebody in the square where they are now.
 func file(a: Agent) -> void:
@@ -842,39 +768,19 @@ func file(a: Agent) -> void:
 	else:
 		list.append(a)
 
-func notice(a: Agent,m: Mover) -> void:
-	var gap := a.place.distance_squared_to(m.at)
-	if gap>200:
-		return
-	if m.speed>0.5:
-		if a.awake<tick+6:
-			rouse(a)
-		if m.speed>1.5:
-			var time := menace(a,m,0.3)
-			if time<a.warning*0.8:
-				react(a,m,time)
-	var reach := m.half.length()+2.1+m.speed*0.12
-	if gap<reach*reach:
-		m.close.append(a)
-
 func track(body: RigidBody3D,size: Vector3) -> void:
 	var id := body.get_instance_id()
 	var m: Mover = known.get(id)
 	if not m:
 		m = Mover.new()
-		m.body = body
 		known[id] = m
 	m.checked = look
 	if m.still:
-		if not m.nudged and body.sleeping or not m.nudged and body.position.distance_squared_to(m.pinned)<0.0004 and body.linear_velocity.length_squared()<0.09:
+		if body.sleeping or body.position.distance_squared_to(m.pinned)<0.0004 and body.linear_velocity.length_squared()<0.09:
 			return
 		unpin(m)
 	outline(m,body.global_transform,size,body.global_position.y)
 	aim(m,body.linear_velocity)
-	# How far any point of it may go in one step: the tips of a spinning plank
-	# are much faster than its middle.
-	m.drift = minf((m.speed+body.angular_velocity.length()*m.half.length())*stride/60,0.5)
-	m.rise = 0.15+absf(body.linear_velocity.y)*stride/60
 	# At rest: a sixth of a second without leaving the spot, even if it trembles.
 	if body.position.distance_squared_to(m.pinned)>0.0009:
 		m.pinned = body.position
@@ -883,24 +789,16 @@ func track(body: RigidBody3D,size: Vector3) -> void:
 	if m.calm>10 or body.sleeping:
 		m.still = true
 		body.sleeping = true
-		var away := m.half.length()+0.7
+		m.speed = 0
+		var away := m.half.length()+1.5
 		for x in range(floori((m.at.x-away)/CELL),floori((m.at.x+away)/CELL)+1):
 			for y in range(floori((m.at.y-away)/CELL),floori((m.at.y+away)/CELL)+1):
 				var cell := Vector2i(x,y)
 				m.cells.append(cell)
-				if rubble.has(cell):
-					rubble[cell].append(m)
-				else:
-					rubble[cell] = [m]
-	elif m.high>-0.5 and (m.low<5 or in_flight(m)):
-		# Under the street, or high up with no bird around, it is nobody's concern.
+				rubble.get_or_add(cell,[]).append(m)
+	if m.high>-0.5 and m.low<5:
+		# Under the street, or high up, it is nobody's concern.
 		movers.append(m)
-
-func in_flight(m: Mover) -> bool:
-	for a in fliers:
-		if a.place.distance_squared_to(m.at)<150:
-			return true
-	return false
 
 func unpin(m: Mover) -> void:
 	for cell in m.cells:
@@ -909,27 +807,10 @@ func unpin(m: Mover) -> void:
 			rubble.erase(cell)
 	m.cells.clear()
 	m.still = false
-	m.nudged = false
 	m.calm = 0
 
 func debris(at: Vector2) -> Array:
 	return rubble.get(Vector2i(floori(at.x/CELL),floori(at.y/CELL)),NOTHING)
-
-# Walking into wreckage at rest: step back or, when squeezed, push it aside.
-func tread(a: Agent) -> void:
-	for m: Mover in debris(a.place):
-		if inside(a,m,a.place,a.radius+0.12):
-			if vacant(a,clear_spot(a,m),m):
-				step_back(a,m)
-			elif inside(a,m,a.place,a.radius):
-				if inside(a,m,a.last,a.radius) or not vacant(a,a.last,m):
-					push_off(a,m)
-				else:
-					# No room beyond it: stay on this side and walk the other way.
-					a.place = a.last
-					if a.mode==Mode.WALK and not a.owner:
-						a.way = -a.way
-						join(a,1.5)
 
 # Footprint of a box in any position, even upside down.
 func outline(m: Mover,frame: Transform3D,size: Vector3,middle: float) -> void:
@@ -955,25 +836,23 @@ func outline(m: Mover,frame: Transform3D,size: Vector3,middle: float) -> void:
 # The same for a vehicle in its lane, always upright: far less to work out.
 func beside(m: Mover,npc: Body) -> void:
 	var frame := npc.transform
-	var size := npc.size
-	var motion := npc.motion
 	var axis := Vector2(frame.basis.z.x,frame.basis.z.z).normalized()
-	var across := axis.orthogonal()
 	m.at = Vector2(frame.origin.x,frame.origin.z)
 	m.axis_z = axis
-	m.axis_x = across
-	m.half = Vector2(size.x,size.z)/2
+	m.axis_x = axis.orthogonal()
+	m.half = Vector2(npc.size.x,npc.size.z)/2
 	m.low = 0
-	m.high = size.y+0.3
-	m.speed = Vector2(motion.x,motion.z).length()
+	m.high = npc.size.y+0.3
+	m.speed = npc.cruise
 	m.dir = -axis
-	m.side = across
-	m.wide = size.x/2
-	m.long = size.z/2
+	m.side = m.axis_x
+	m.wide = m.half.x
+	m.long = m.half.y
 
 func aim(m: Mover,velocity: Vector3) -> void:
 	var flat := Vector2(velocity.x,velocity.z)
 	m.speed = flat.length()
+	m.climb = velocity.y
 	if m.speed>0.3:
 		m.dir = flat/m.speed
 		m.side = Vector2(-m.dir.y,m.dir.x)
@@ -982,93 +861,86 @@ func aim(m: Mover,velocity: Vector3) -> void:
 
 # --- seeing danger ---------------------------------------------------------
 
-# Seconds until the mover reaches the agent, or INF when it will pass by.
-func menace(a: Agent,m: Mover,extra: float) -> float:
-	if m.speed<0.8:
-		return INF
+# Metres that the mover still has to cover before it reaches somebody, or INF when it
+# passes by. It is followed along its curve, turning with it, as far as `reach`: forwards,
+# in reverse, sideways in a skid, and over the heads of people in a jump.
+func swept(a: Agent,m: Mover,reach: float) -> float:
+	var room := m.half+Vector2.ONE*(a.radius+0.2)
+	var gone := 0.0
+	while true:
+		var turn := m.bend*gone
+		var d := (a.place-m.at-m.dir*gone-m.side*turn*gone/2).rotated(-turn)
+		if absf(d.dot(m.axis_x))<room.x and absf(d.dot(m.axis_z))<room.y and level_with(a,m,gone):
+			return gone
+		if gone>=reach:
+			break
+		gone = minf(gone+0.4,reach)
+	return INF
+
+# Is it as high as they are, once it gets there?
+func level_with(a: Agent,m: Mover,gone: float) -> bool:
+	var rise := 0.0
+	if m.low>0.3:
+		var time := gone/maxf(m.speed,0.5)
+		rise = maxf(-m.low,m.climb*time-4.9*time*time)
+	return a.lift<m.high+rise and a.lift+a.height>m.low+rise
+
+# Metres between somebody and the footprint of a mover.
+func gap(a: Agent,m: Mover) -> float:
 	var d := a.place-m.at
-	var ahead := d.dot(m.dir)
-	if ahead<-m.long-a.radius or ahead>m.speed*3+m.long+2:
-		return INF
-	var side := d.dot(m.side)
-	var room := m.wide+a.radius+extra
-	if absf(side)>room and absf(side-m.bend*ahead*ahead/2)>room and side*(side-m.bend*ahead*ahead/2)>0:
-		return INF
-	return maxf(0,ahead-m.long-a.radius)/m.speed
+	return Vector2(maxf(0,absf(d.dot(m.axis_x))-m.half.x),maxf(0,absf(d.dot(m.axis_z))-m.half.y)).length()
 
-func beware(a: Agent) -> void:
-	a.calm = maxf(0,a.calm-stride/60.0)
-	a.cornered = false
-	if a.kind==Kind.BIRD:
-		if a.mode==Mode.STAND or a.mode==Mode.RUN or a.mode==Mode.LAND:
-			flutter(a)
-		return
-	var time := menace(a,movers[0],0.3)
-	if time<a.warning:
-		react(a,movers[0],time)
-		return
-	var driver := movers[0]
-	if driver.speed<5:
-		return
-	var distance := driver.at.distance_to(a.place)
-	if a.kind==Kind.CAT:
-		if a.mode==Mode.STAND and distance<5+driver.speed*0.45 and (a.place-driver.at).dot(driver.dir)>-3:
-			hide_cat(a)
-	elif a.calm<=0 and not a.eager and driver.speed>9 and distance<4.6 and (a.mode==Mode.WALK or a.mode==Mode.STAND):
-		# A close shave: some jump, some only mind their own business.
-		a.calm = 5
-		if a.id%3!=0:
-			a.mode = Mode.SHOCK
-			a.clock = 0
-			a.play("startle")
-
-func react(a: Agent,m: Mover,time: float) -> void:
-	if a.mode in ABOARD:
-		return
-	if a.kind==Kind.BIRD:
-		if a.mode==Mode.STAND or a.mode==Mode.RUN:
-			a.mode = Mode.RUN
-			a.clock = 0
-			a.span = 1
-			a.from = (a.place-m.at).normalized()
-		return
-	if a.mode==Mode.DODGE or a.mode==Mode.RUN:
-		# Already leaving: change plans only if the landing spot became unsafe,
-		# and never more than some six times a second.
+func react(a: Agent,m: Mover,left: float) -> void:
+	rouse(a)
+	if a.mode==Mode.DODGE or a.mode==Mode.RUN or a.mode==Mode.SHOCK:
+		# Already on it: change plans only if the landing spot is no good either, and never
+		# more than some six times a second.
 		if a.planned>tick-9:
 			return
-		var here := a.place
-		a.place = a.goal
-		var still := menace(a,m,0.1)
-		a.place = here
-		if still==INF or a.clock<0.06:
-			return
-	escape(a,m,time)
+		if a.mode!=Mode.SHOCK:
+			var here := a.place
+			a.place = a.goal
+			var safe := swept(a,m,REACT)==INF
+			a.place = here
+			if safe:
+				return
+	if a.kind==Kind.CAT and a.wander<=0:
+		hide_cat(a)
+	else:
+		escape(a,m,left/maxf(m.speed,0.5))
+
+# How fast somebody gets out of the way, in metres per second: each at their own pace,
+# and the faster the vehicle the bigger the leap.
+func spring(a: Agent,m: Mover) -> float:
+	return 3.0 if a.kind==Kind.SEAT or a.name in ELDERS else 4.2+clampf(m.speed-6,0,16)*0.3
 
 func escape(a: Agent,m: Mover,time: float) -> void:
 	a.planned = tick
+	if Agent.now-a.stamp<a.gap:
+		# From where they are seen, in the middle of a long step.
+		a.place = a.drawn()
+		a.stamp = -1
 	var others: Array[Mover] = []
 	for other in movers:
 		if other!=m and other.at.distance_squared_to(a.place)<256:
 			others.append(other)
 	# Company nearby: nobody should land on top of them.
 	var company: Array[Agent] = []
-	if a.kind!=Kind.BIRD:
-		for other in alert:
-			if other!=a and other.lift<1 and other.place.distance_squared_to(a.place)<16:
-				company.append(other)
+	for other in alert:
+		if other!=a and other.lift<1 and other.place.distance_squared_to(a.place)<16:
+			company.append(other)
 	var d := a.place-m.at
 	var ahead := d.dot(m.dir)
 	var drift := m.bend*ahead*ahead/2
 	var side := d.dot(m.side)-drift
-	var need := m.wide+a.radius+(0.75 if a.warning>1.5 else 0.5)
+	var need := m.wide+a.radius+0.5
 	var best := INF
 	var goal := a.place
 	for way: float in [1.0,-1.0]:
 		var shift := way*need-side
 		if shift*way<0:
 			shift = way*0.3
-		for slide: float in [0.0,0.6,-0.6,1.2,-1.2,2.1]:
+		for slide: float in [0.0,0.6,-0.6,1.2]:
 			var to := a.place+m.side*shift+m.dir*slide
 			var price := absf(shift)+absf(slide)*0.6
 			if Walks.on_road(to):
@@ -1092,7 +964,7 @@ func escape(a: Agent,m: Mover,time: float) -> void:
 				var here := a.place
 				a.place = to
 				for other in others:
-					if inside(a,other,to,a.radius+0.2) or menace(a,other,0.3)<1.4:
+					if inside(a,other,to,a.radius+0.2) or swept(a,other,4)<INF:
 						price += 5
 						break
 				a.place = here
@@ -1102,42 +974,71 @@ func escape(a: Agent,m: Mover,time: float) -> void:
 			if price<best:
 				best = price
 				goal = to
-	var reach := (goal-m.at).dot(m.side)-drift
-	a.cornered = m.player and absf(reach)<m.wide+a.radius+0.12
-	if goal.distance_to(a.place)<0.05:
-		return
+	free_corner(a)
 	if a.mode!=Mode.DODGE and a.mode!=Mode.RUN:
 		dodges += int(m.player)
-	free_corner(a)
+	a.patience = 1.0 if m.player else 0.0
 	a.from = a.place
 	a.goal = goal
-	a.patience = 1.0 if m.player else 0.0
+	var distance := goal.distance_to(a.place)
+	if distance<0.1:
+		# Nowhere to go: a fright, and it passes through without touching them.
+		a.mode = Mode.SHOCK
+		a.clock = 0
+		a.play("startle")
+		return
 	landings.append(goal)
 	if landings.size()>10:
 		landings.pop_front()
-	var distance := goal.distance_to(a.place)
-	if a.kind==Kind.DOG or a.kind==Kind.CAT or (time>1.1 and a.kind==Kind.PERSON and distance>1.6 and not a.name in ELDERS):
+	if a.kind==Kind.DOG or a.kind==Kind.CAT or time>0.9:
+		# There is time to simply walk or run aside.
 		a.mode = Mode.RUN
 		a.clock = 0
-		a.play("run")
+		a.speed = a.haste if a.kind==Kind.DOG or a.kind==Kind.CAT else clampf(distance/time*1.5,a.pace,a.haste)
+		a.play("run" if a.speed>a.pace*1.6 else "walk")
 		return
 	var again := a.mode==Mode.DODGE
 	a.mode = Mode.DODGE
-	# The jump starts with a crouch; when time is short everything speeds up.
-	a.span = clampf(time*0.62,0.26,0.85 if a.kind==Kind.SEAT else 0.58)
-	# Quick, but still a leap: beyond this the last barrier takes over.
-	a.span = maxf(a.span,distance/4.2)
+	# The leap starts with a crouch; when time is short everything speeds up.
+	a.span = maxf(clampf(time*0.8,0.15,0.58),distance/spring(a,m))
 	a.clock = a.span*0.18 if again else 0.0
 	if not again:
 		a.play("leap",0.58/a.span)
 	elif a.clip=="leap":
 		a.rhythm = 0.58/a.span
 
+# Left under something that has stopped: out by the nearest side, walking.
+func step_out(a: Agent,m: Mover) -> void:
+	rouse(a)
+	free_corner(a)
+	var d := a.place-m.at
+	var best := INF
+	a.goal = a.place
+	ball.collision_mask = 1
+	for way: Vector2 in [m.axis_x,-m.axis_x,m.axis_z,-m.axis_z]:
+		var most := m.half.x if absf(way.dot(m.axis_x))>0.5 else m.half.y
+		var to := a.place+way*(most+a.radius+0.15-d.dot(way))
+		var price := a.place.distance_to(to)+(1-way_out(a.place,to))*20
+		if Walks.on_road(to):
+			price += 1.5
+		if not vacant(a,to,m):
+			price += 4
+		if price<best:
+			best = price
+			a.goal = to
+	ball.collision_mask = 19
+	a.patience = 1.0 if m.player else 0.0
+	a.from = a.place
+	a.mode = Mode.RUN
+	a.clock = 0
+	a.speed = a.pace*1.5
+	a.play("walk")
+
 # Is no vehicle of the traffic about to go through there?
 func clear_lane(at: Vector2) -> bool:
 	for npc: Body in flow.cars:
 		var d := at-Vector2(npc.position.x,npc.position.z)
-		if d.length_squared()<400:
+		if d.length_squared()<400 and not npc.aloft:
 			var dir := -Vector2(npc.basis.z.x,npc.basis.z.z)
 			var ahead := d.dot(dir)
 			if ahead> -npc.size.z/2-0.6 and ahead<npc.size.z/2+0.8+npc.cruise*1.4 and absf(d.cross(dir))<npc.size.x/2+0.7:
@@ -1176,8 +1077,15 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 			# Nobody lingers on the roadway.
 			var hurry := a.haste>2 and Walks.on_road(a.place)
 			a.play("run" if hurry else "walk")
+			a.clock += dt
 			if travel(a,a.goal,a.haste if hurry else a.pace,dt):
 				arrive(a)
+			elif a.clock>20 and (a.after==Mode.WALK or a.after==Mode.AWAY):
+				# Shut in: another way.
+				a.way = -a.way
+				join(a)
+		Mode.ROAM:
+			roam(a,dt)
 		Mode.WAIT:
 			wait(a,dt,traffic.lights,traffic)
 		Mode.CROSS:
@@ -1196,18 +1104,21 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 			a.clock += dt
 			if a.kind==Kind.BIRD:
 				scurry(a,dt)
-			elif travel(a,a.goal,a.haste,dt):
+			elif travel(a,a.goal,a.speed,dt) or a.clock>4:
 				settle(a)
 		Mode.SHOCK:
 			a.clock += dt
 			if a.clock>0.75:
-				if a.id%2==0 or a.kind==Kind.DOG:
-					complain(a)
-				else:
-					resume(a)
+				settle(a)
 		Mode.PAUSE:
 			a.clock += dt
 			if a.clock>4:
+				resume(a)
+		Mode.ACT:
+			a.clock += dt
+			var u := clampf(a.clock/a.span,0,1)
+			a.place = a.from.lerp(a.goal,1-(1-u)*(1-u))
+			if u>=1:
 				resume(a)
 		Mode.PLAINT:
 			a.clock += dt
@@ -1222,7 +1133,7 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 			a.clock += dt
 			var u := clampf(a.clock/BOARDING,0,1)
 			a.place = a.from.lerp(a.goal,u)
-			a.size = lerpf(1,0.25,u) if a.mode==Mode.IN else lerpf(0.25,1,u)
+			a.size = lerpf(1,0.4,u*u) if a.mode==Mode.IN else lerpf(0.4,1,1-(1-u)*(1-u))
 			if u>=1:
 				if a.mode==Mode.IN:
 					leave(a)
@@ -1232,22 +1143,115 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 		a.size = move_toward(a.size,1,dt*3)
 	if a.stride>0:
 		a.frame += old.distance_to(a.place)/a.stride*a.frames
-	a.road = a.mode!=Mode.STAND and a.mode!=Mode.AWAY and not a.mode in ABOARD and (a.mode!=Mode.WALK or a.owner) and a.lift<4.5 and Walks.on_road(a.place)
+	a.road = a.mode!=Mode.STAND and a.mode!=Mode.AWAY and a.mode!=Mode.ROAM and not a.mode in ABOARD and (a.mode!=Mode.WALK or a.owner) and a.lift<4.5 and Walks.on_road(a.place)
 
-# Straight to a point; true on arrival.
+# To a point, around whatever stands in between; true on arrival.
 func travel(a: Agent,to: Vector2,pace: float,dt: float) -> bool:
-	var gap := to-a.place
-	var length := gap.length()
+	var next := around(a,to)
+	var way := next-a.place
+	var length := way.length()
 	var reach := pace*dt
 	if length<=reach:
-		a.place = to
-		return true
-	a.face(gap,dt*9)
-	a.place += gap/length*reach
+		a.place = next
+		return next==to
+	a.face(way,dt*9)
+	a.place += way/length*reach
+	return false
+
+# What stands still, or nearly so, close to somebody: vehicles and wreckage.
+func obstacles(a: Agent) -> Array[Mover]:
+	var list: Array[Mover] = []
+	list.append_array(debris(a.place))
+	for i in mini(movers.size(),1+others.size()):
+		var m := movers[i] if i==0 else movers[movers.size()-i]
+		if m.speed<0.8 and m.at.distance_squared_to(a.place)<100:
+			list.append(m)
+	for npc: Body in halts.get(Vector2i((a.place/CELL).floor()),NOTHING):
+		var m := Mover.new()
+		beside(m,npc)
+		list.append(m)
+	return list
+
+# Where to go now in order to get to a point: the point itself or, with something in
+# between, the corner that makes the way shortest.
+func around(a: Agent,to: Vector2) -> Vector2:
+	var margin := a.radius+0.05
+	for m in obstacles(a):
+		if inside(a,m,a.place,margin):
+			# On top of it, after a leap: off by the nearest side first.
+			var off := clear_spot(a,m)
+			if inside(a,m,a.place,0) and way_out(a.place,off)>0.97:
+				return off
+			continue
+		if not between(a.place,to,m,margin):
+			continue
+		var best := INF
+		var next := a.place
+		for x: float in [-1.0,1.0]:
+			for z: float in [-1.0,1.0]:
+				var corner := m.at+m.axis_x*x*(m.half.x+margin+0.1)+m.axis_z*z*(m.half.y+margin+0.1)
+				if between(a.place,corner,m,margin):
+					continue
+				var price := a.place.distance_to(corner)+corner.distance_to(to)+(4.0 if between(corner,to,m,margin) else 0.0)
+				if price<best and way_out(a.place,corner)>0.97:
+					best = price
+					next = corner
+		return next
+	return to
+
+# Does a straight line cross the footprint of something?
+func between(from: Vector2,to: Vector2,m: Mover,margin: float) -> bool:
+	var first := 0.0
+	var last := 1.0
+	for k in 2:
+		var axis := m.axis_x if k==0 else m.axis_z
+		var most: float = m.half[k]+margin
+		var p := (from-m.at).dot(axis)
+		var step := (to-from).dot(axis)
+		if absf(step)<0.0001:
+			if absf(p)>=most:
+				return false
+			continue
+		var enter := (-most-p)/step
+		var leave_at := (most-p)/step
+		first = maxf(first,minf(enter,leave_at))
+		last = minf(last,maxf(enter,leave_at))
+	return first<last
+
+# Something has been left across the sidewalk: past it by the side or, with no room for
+# that, back the same way.
+func bypass(a: Agent) -> bool:
+	var things := obstacles(a)
+	if things.is_empty():
+		return false
+	var blocked := func(at: Vector2) -> bool: return things.any(func(m): return inside(a,m,at,a.radius+0.1))
+	var shut := false
+	for ahead: float in [0.7,1.4]:
+		shut = shut or blocked.call(walks.spot(a.loop,a.along+a.way*ahead,a.lane))
+	if not shut:
+		return false
+	for ahead in range(2,13):
+		if walks.shut(a.loop,a.along+a.way*ahead):
+			break
+		for lane in [roundi(a.lane),1,2,0,3]:
+			var to := walks.spot(a.loop,a.along+a.way*ahead,lane)
+			if blocked.call(to):
+				continue
+			a.along = fposmod(a.along+a.way*ahead,walks.length(a.loop))
+			a.lane = lane
+			a.want_lane = lane
+			a.goal = to
+			a.after = Mode.WALK
+			a.mode = Mode.GO
+			a.clock = 0
+			return true
+	a.way = -a.way
 	return false
 
 func stroll(a: Agent,dt: float) -> void:
 	if a.beat%(9 if a.awake>tick else 2)==0:
+		if bypass(a):
+			return
 		give_way(a)
 	a.lane = move_toward(a.lane,a.want_lane,dt*0.9)
 	var length := walks.length(a.loop)
@@ -1256,6 +1260,9 @@ func stroll(a: Agent,dt: float) -> void:
 	var gate := walks.gate(a.loop,before,a.along)
 	if gate and a.kind==Kind.PERSON and tick-a.crossed>600 and random.randf()<(0.12 if a.name in ELDERS else 0.4) and queue_up(a,gate):
 		return
+	if a.kind==Kind.PERSON or a.kind==Kind.SEAT:
+		if drop_in(a,before):
+			return
 	if walks.barred(a.loop,before,a.along+a.way):
 		# The sidewalk ends at a wall: back the same way.
 		a.along = before
@@ -1268,6 +1275,8 @@ func stroll(a: Agent,dt: float) -> void:
 		a.play("walk")
 		a.face(to-a.place,dt*6)
 	a.place = to
+	if a.kind==Kind.PERSON and antic(a,dt):
+		return
 	if a.kind==Kind.DOG:
 		a.wander -= dt
 		if a.wander<0:
@@ -1275,6 +1284,124 @@ func stroll(a: Agent,dt: float) -> void:
 			a.mode = Mode.STAND
 			a.home_yaw = a.yaw
 			a.home_clip = "wait" if random.randf()<0.6 else "idle"
+
+# Past the way into a square or the door of a shop: some go in.
+func drop_in(a: Agent,before: float) -> bool:
+	var l := Walks.streets.loops[a.loop]
+	var k := Walks.passed(l.openings,l.points.size(),before,a.along)
+	if k>=0:
+		var to: Vector2i = l.openings[k]
+		var shared := Walks.streets.grounds[to.x].shared
+		if fits(a,to.x) and random.randf()<(DROP_IN.shared if shared else DROP_IN.square):
+			enter(a,to.x,to.y)
+			return true
+	k = Walks.passed(l.shops,l.points.size(),before,a.along)
+	if k<0 or a.kind==Kind.SEAT or pets.has(a) or random.randf()>=DROP_IN.shop:
+		return false
+	a.goal = l.shops[k]+l.inward(k)*DEPTH
+	a.after = Mode.AWAY
+	a.mode = Mode.GO
+	a.clock = 0
+	a.play("walk")
+	return true
+
+# --- squares and the shared roadway ----------------------------------------
+
+# Among the vehicles go only those who can step aside in time.
+func fits(a: Agent,ground: int) -> bool:
+	return not Walks.streets.grounds[ground].shared or a.kind==Kind.PERSON and not pets.has(a) and not a.name in ELDERS and not a.name in KIDS
+
+func beside_node(a: Agent,ground: int,node: int) -> Vector2:
+	var g := Walks.streets.grounds[ground]
+	return g.nodes[node]+a.sway*(0.25 if g.shared else 0.6)
+
+func enter(a: Agent,ground: int,node: int) -> void:
+	free_corner(a)
+	a.crossing = null
+	a.ground = ground
+	a.path = PackedInt64Array([node])
+	a.leg = 0
+	a.leaving = false
+	a.wary = false
+	a.patience = 0
+	a.goal = beside_node(a,ground,node)
+	a.clock = 0
+	a.mode = Mode.ROAM
+	a.play("walk")
+
+func roam(a: Agent,dt: float) -> void:
+	if a.clock<0:
+		# Standing somewhere, or waiting for a gap between the vehicles.
+		a.clock += dt
+		if a.clock>=0:
+			set_off(a)
+		return
+	a.clock += dt
+	if a.wary and cut_off(a):
+		a.play("idle")
+		return
+	a.play("walk")
+	if not a.wary and antic(a,dt):
+		return
+	if travel(a,a.goal,a.pace*(1.35 if a.wary else 1.0),dt):
+		if a.grudge>tick:
+			a.grudge = 0
+			complain(a)
+			return
+		a.leg += 1
+		set_off(a)
+	elif a.clock>25:
+		# Shut in by something: from the closest point again.
+		resume(a)
+
+# On to the next point, or somewhere else from the last one.
+func set_off(a: Agent) -> void:
+	var g := Walks.streets.grounds[a.ground]
+	if a.leg>=a.path.size():
+		if a.leaving:
+			join(a)
+			return
+		var here := a.path[-1]
+		if random.randf()<(0.12 if g.shared else 0.4):
+			a.leg = a.path.size()
+			a.clock = -random.randf_range(3,11)
+			a.play(stance(a))
+			return
+		var to := -1
+		a.leaving = random.randf()<(0.08 if g.shared else 0.5)
+		for attempt in 3:
+			var other := g.doors[random.randi()%g.doors.size()].x if a.leaving else random.randi()%g.nodes.size()
+			if g.shared:
+				# Up or down the street, a good stretch at a time.
+				other = clampi(int(here)+random.randi_range(9,45)*(1 if random.randf()<0.5 else -1),0,g.nodes.size()-1)
+				if a.leaving and g.strips[other]==1:
+					continue
+			if to<0 or g.nodes[other].distance_squared_to(a.place)>g.nodes[to].distance_squared_to(a.place):
+				to = other
+		a.path = g.route(here,maxi(to,0))
+		a.leg = mini(1,a.path.size()-1)
+	a.wary = g.shared and a.leg>0 and g.strips[a.path[a.leg]]!=g.strips[a.path[a.leg-1]]
+	a.goal = beside_node(a,a.ground,a.path[a.leg])
+	a.clock = 0
+	if a.wary and not gap_in(a):
+		a.clock = -random.randf_range(0.4,1.1)
+		a.play("idle")
+
+# Is there time to cross one lane of vehicles that crawl?
+func gap_in(a: Agent) -> bool:
+	var middle := (a.place+a.goal)/2
+	for m in movers:
+		if m.speed>1.5 and m.at.distance_to(middle)<8+m.speed*2.5 and (middle-m.at).dot(m.dir)>-6:
+			return false
+	for npc: Body in flow.cars:
+		var d := middle-Vector2(npc.position.x,npc.position.z)
+		if npc.aloft or d.length_squared()>1600:
+			continue
+		var dir := -Vector2(npc.basis.z.x,npc.basis.z.z)
+		var ahead := d.dot(dir)
+		if absf(d.cross(dir))<npc.size.x/2+1.6 and ahead>-npc.size.z/2-1.2 and ahead<npc.size.z/2+1.5+npc.cruise*3.2:
+			return false
+	return true
 
 # Everybody strolling up to a few metres ahead of or behind somebody.
 func beside_them(a: Agent) -> Array:
@@ -1333,6 +1460,10 @@ func arrive(a: Agent) -> void:
 		a.grudge = 0
 		complain(a)
 		return
+	if a.after==Mode.AWAY:
+		# Into the shop.
+		leave(a)
+		return
 	a.mode = a.after
 	a.patience = 0
 	if a.mode==Mode.WALK:
@@ -1340,11 +1471,11 @@ func arrive(a: Agent) -> void:
 	elif a.mode==Mode.STAND:
 		a.play(a.home_clip)
 	elif a.mode==Mode.WAIT:
-		a.play("wait" if a.id%2 else "idle")
+		a.play(stance(a))
 
 # Back to the routine after a fright.
 func resume(a: Agent) -> void:
-	a.calm = maxf(a.calm,2)
+	a.clock = 0
 	if a.fixed:
 		a.goal = a.home
 		a.after = Mode.STAND
@@ -1353,6 +1484,15 @@ func resume(a: Agent) -> void:
 			return
 	elif a.owner:
 		a.mode = Mode.WALK
+		return
+	elif a.ground>=0:
+		var nodes := Walks.streets.grounds[a.ground].closest(a.place,4)
+		var next: int = nodes[0]
+		for node: int in nodes:
+			if way_out(a.place,beside_node(a,a.ground,node))>0.97:
+				next = node
+				break
+		enter(a,a.ground,next)
 		return
 	elif a.crossing and Walks.on_road(a.place):
 		# Caught halfway: finish the crossing on the nearest side.
@@ -1373,6 +1513,7 @@ func resume(a: Agent) -> void:
 func join(a: Agent,skip := 0.0) -> void:
 	free_corner(a)
 	a.crossing = null
+	a.ground = -1
 	var found := Walks.streets.walk_near(a.place,40)
 	if found.x<0:
 		# Thrown far from any street: start again when nobody looks.
@@ -1427,7 +1568,6 @@ func settle(a: Agent) -> void:
 func complain(a: Agent) -> void:
 	a.mode = Mode.PLAINT
 	a.clock = 0
-	a.calm = 6
 	var clip := "angry" if (a.id+dodges)%2==0 else "scold"
 	a.play(clip)
 	a.span = a.frames/a.rate
@@ -1435,6 +1575,50 @@ func complain(a: Agent) -> void:
 		shouted.emit(a,"elder" if a.name in ELDERS else ("child" if a.name in KIDS else ("seat" if a.kind==Kind.SEAT else "people")))
 
 # --- rides and orders ------------------------------------------------------
+
+# One movement from its beginning to its end, going that far ahead, and then back to
+# whatever they were doing. Backwards with a negative tempo.
+func gesture(a: Agent,clip: String,tempo := 1.0,ahead := 0.0) -> void:
+	free_corner(a)
+	a.mode = Mode.ACT
+	a.clock = 0
+	a.play(clip,tempo)
+	a.span = a.frames/a.rate/absf(tempo)
+	a.from = a.place
+	a.goal = a.place+Vector2(sin(a.yaw),cos(a.yaw))*ahead
+	rouse(a)
+	a.awake = tick+ceili(a.span*60)+12
+
+# Somebody buys something from one of the vendors around.
+func trade() -> void:
+	var near := scenes.filter(func(s): return s.spot!=null and (s.kind==Body.Kind.CART or s.kind==Body.Kind.STALL) and s.members.size()>1 and s.spot.at.distance_squared_to(focus)<2500)
+	if near.is_empty():
+		return
+	var scene: Scene = near[random.randi()%near.size()]
+	if scene.members.all(func(a): return a.mode==Mode.STAND and a.yaw==a.home_yaw):
+		gesture(scene.members[0],"give")
+		gesture(scene.members[1],"give",-1.0)
+
+# Trips, falls and jumps for joy. Nothing to do with the traffic: only where no vehicle
+# moves nearby. True when somebody has just begun.
+func antic(a: Agent,dt: float) -> bool:
+	for title: String in ANTICS:
+		if not a.clips.has(title) or title=="hop" and not a.name in KIDS or random.randf()>=dt/ANTICS[title][0]:
+			continue
+		var most: float = ANTICS[title][1]*a.height/1.78
+		var to := a.place+Vector2(sin(a.yaw),cos(a.yaw))*(most+0.4)
+		if Walks.on_road(a.place) or Walks.on_road(to) or not calm(a.place,18.0 if most>0 else 9.0) or way_out(a.place,to)<0.98:
+			return false
+		gesture(a,title,1.0,most)
+		return true
+	return false
+
+# Does nothing move around there?
+func calm(at: Vector2,reach: float) -> bool:
+	for m in movers:
+		if m.speed>0.5 and m.at.distance_squared_to(at)<reach*reach:
+			return false
+	return flow.cars.all(func(npc): return npc.cruise<0.5 or Vector2(npc.position.x,npc.position.z).distance_squared_to(at)>reach*reach)
 
 # Puts somebody by the kerb, waiting.
 func post(a: Agent,at: Vector2,loop: int,facing: Vector2) -> void:
@@ -1444,6 +1628,7 @@ func post(a: Agent,at: Vector2,loop: int,facing: Vector2) -> void:
 	a.eager = true
 	a.loop = loop
 	a.frame = random.randf()*a.frames
+	file(a)
 
 # Off to a door of the car: to get in, or only to hand something over.
 func call_over(a: Agent,door: Vector2,ride: bool) -> void:
@@ -1487,7 +1672,7 @@ func come(a: Agent,dt: float) -> void:
 			a.clock = 0
 			a.from = a.place
 			a.goal = doorway(Vector2(0,a.door.y))
-			a.play("leap",2)
+			a.play("board",a.clips.board[1]/a.clips.board[2]/BOARDING)
 		else:
 			a.there = true
 
@@ -1497,12 +1682,12 @@ func drop_off(a: Agent,door: Vector2,home: Vector2,loop: int) -> void:
 	var facing := out-movers[0].at
 	a.fixed = false
 	a.settle(doorway(Vector2(0,door.y)),atan2(facing.x,facing.y),Mode.OUT)
-	a.size = 0.25
+	a.size = 0.4
 	a.from = a.place
 	a.goal = out
 	a.home = home
 	a.loop = loop
-	a.play("leap",2)
+	a.play("board",-a.clips.board[1]/a.clips.board[2]/BOARDING)
 	rouse(a)
 
 # From the car to the sidewalk, and from then on just another person.
@@ -1576,7 +1761,7 @@ func quiet(a: Agent,to: Vector2,traffic: Node) -> bool:
 	var middle := (a.place+to)/2
 	var half := a.place.distance_to(to)/2
 	for npc: Body in traffic.flow.cars:
-		if npc.cruise<1.5:
+		if npc.cruise<1.5 or npc.aloft:
 			continue
 		var d := middle-Vector2(npc.position.x,npc.position.z)
 		var away := d.length()
@@ -1587,21 +1772,9 @@ func quiet(a: Agent,to: Vector2,traffic: Node) -> bool:
 
 func cross(a: Agent,dt: float,traffic: Node) -> void:
 	a.clock += dt
-	var way := (a.goal-a.place).normalized()
-	# A car stopped over the stripes: wait for it instead of walking into it.
-	if a.beat%5==0 or a.awake<=tick and not a.road:
-		a.patience = 0.0
-		for npc: Body in traffic.flow.cars:
-			var d := Vector2(npc.position.x,npc.position.z)-a.place
-			if absf(d.x)<9 and absf(d.y)<9:
-				var ahead := d.dot(way)
-				var frame := npc.transform.basis
-				var size := npc.size
-				var reach := (absf(frame.x.x*way.x+frame.x.z*way.y)*size.x+absf(frame.z.x*way.x+frame.z.z*way.y)*size.z)/2
-				var width := (absf(frame.x.x*way.y-frame.x.z*way.x)*size.x+absf(frame.z.x*way.y-frame.z.z*way.x)*size.z)/2
-				if absf(d.cross(way))<width+0.45 and ahead>0 and ahead-reach<1.1+npc.cruise*0.25:
-					a.patience = 1.0
-	if a.patience>0 and a.clock>0.4:
+	if a.beat%4==0 or a.awake<=tick and not a.road:
+		a.patience = float(a.clock>0.4 and cut_off(a))
+	if a.patience>0:
 		a.play("idle")
 		return
 	var late := a.crossing and open(traffic.lights,a.crossing)<1.0
@@ -1611,69 +1784,62 @@ func cross(a: Agent,dt: float,traffic: Node) -> void:
 		a.way = 1 if random.randf()<0.5 else -1
 		join(a)
 
-# People on the roadway, for the drivers of the traffic to see and respect.
-func on_road() -> Array:
-	var began := Time.get_ticks_usec()
-	var list := []
-	walkers.clear()
-	stepped_off = false
-	for a in alert:
-		if not a.road:
+# Is a vehicle about to pass right ahead of somebody on the roadway? The traffic does
+# not wait for people, so it is they who let it go by.
+func cut_off(a: Agent) -> bool:
+	var way := (a.goal-a.place).normalized()
+	for npc: Body in flow.cars:
+		var d := a.place-Vector2(npc.position.x,npc.position.z)
+		if npc.cruise<0.5 or npc.aloft or d.length_squared()>400:
 			continue
-		walkers.append(a)
-		stepped_off = stepped_off or a.walked<look-1
-		a.walked = look
-		var facing := Vector2(sin(a.yaw),cos(a.yaw))
-		# The space ahead of someone walking is taken too.
-		var ahead := 0.9 if a.mode==Mode.CROSS else 0.2
-		var center := a.place+facing*ahead
-		var frame := Transform3D(Basis(Vector3.UP,a.yaw),Walks.ground(center)+Vector3.UP*0.9)
-		list.append(Flow.Hazard.new(frame,Vector3(0.8,1.8,0.8+ahead*2),Vector3.ZERO,null))
-	cost += Time.get_ticks_usec()-began
-	return list
-
-# --- animals ---------------------------------------------------------------
+		var dir := -Vector2(npc.basis.z.x,npc.basis.z.z)
+		var across := dir.orthogonal()
+		var side := d.dot(across)
+		var room := absf(side)-npc.size.x/2-a.radius
+		# In front of it already: the sooner they leave the better.
+		if room<0.1 or room>1.7 or side*way.dot(across)>=0:
+			continue
+		var ahead := d.dot(dir)
+		if ahead>-npc.size.z/2-0.5 and ahead<npc.size.z/2+1+npc.cruise*1.6:
+			return true
+	return false
 
 func hide_cat(a: Agent) -> void:
 	a.mode = Mode.RUN
 	a.clock = 0
+	a.from = a.place
 	a.goal = a.perch
+	a.speed = a.haste
 	a.wander = 1
+	a.planned = tick
 	a.play("run")
 
 # Pigeons: run from a slow car, take off before a fast one, and one bird that
 # leaves takes the whole flock with it.
-func flutter(a: Agent) -> void:
-	for m in movers:
-		if m.speed<0.8:
-			continue
-		var d := a.place-m.at
-		var distance := d.length()
-		var ahead := d.dot(m.dir)
-		if distance>4.5+m.speed*0.75 or (ahead<-1 and distance>4.5):
-			continue
-		if absf(d.dot(m.side)-m.bend*ahead*ahead/2)>m.wide+3.5 and distance>5:
-			continue
-		if m.speed<3.5 and distance>3.2:
-			if a.mode==Mode.STAND:
-				a.mode = Mode.RUN
-				a.clock = -1.2
-				a.from = d.normalized().rotated(a.id%5*0.3-0.6)
-				a.span = 0
-			continue
-		var fast := menace(a,m,1.0)<0.9
-		for bird: Agent in flocks[int(a.along)]:
-			if bird.mode==Mode.STAND or bird.mode==Mode.RUN and bird.span==0 or bird.mode==Mode.LAND and bird.lift<3:
-				var flying := bird.mode==Mode.LAND
-				bird.mode = Mode.FLY if flying else Mode.RUN
-				bird.clock = -(0.0 if fast else 0.12+0.05*(bird.id%7))
-				bird.span = 1
-				var away := bird.place-m.at
-				var side := signf(away.dot(m.side)-m.bend*ahead*ahead/2)
-				bird.from = (m.side*(side if side!=0 else 1.0)+m.dir*0.35).normalized()
-				if flying:
-					bird.clock = 0
+func flutter(a: Agent,m: Mover) -> void:
+	if a.mode!=Mode.STAND and a.mode!=Mode.RUN and a.mode!=Mode.LAND:
 		return
+	rouse(a)
+	var away := a.place-m.at
+	if m.speed<3.5 and a.mode!=Mode.LAND:
+		if a.mode==Mode.STAND:
+			a.mode = Mode.RUN
+			a.clock = -1.2
+			a.from = away.normalized().rotated(a.id%5*0.3-0.6)
+			a.span = 0
+		return
+	for bird: Agent in flocks[int(a.along)]:
+		if bird.mode==Mode.STAND or bird.mode==Mode.RUN and bird.span==0 or bird.mode==Mode.LAND and bird.lift<3:
+			rouse(bird)
+			var flying := bird.mode==Mode.LAND
+			bird.mode = Mode.FLY if flying else Mode.RUN
+			# The closest first, and a wave through the others.
+			bird.clock = 0.0 if flying else -0.03*minf(6,bird.place.distance_to(a.place)*2)
+			bird.span = 1
+			away = bird.place-m.at
+			var ahead := away.dot(m.dir)
+			var side := signf(away.dot(m.side)-m.bend*ahead*ahead/2)
+			bird.from = (m.side*(side if side!=0 else 1.0)+m.dir*0.35).normalized()
 
 # The loud noises that send the flocks up: crashes, the horns behind a car that is in the
 # way and those of a vehicle shaved at speed. They are worked out here and not by the
@@ -1801,235 +1967,14 @@ func fly(a: Agent,dt: float) -> void:
 
 # --- the last barrier ------------------------------------------------------
 
-func drop(body: StaticBody3D) -> void:
-	if body.collision_layer!=0:
-		body.collision_layer = 0
-		body.position = Vector3(0,-60,0)
+# --- the other side of the rule --------------------------------------------
 
-# Solid shields around whoever is close to a flying wreck or piece of debris.
-func cover() -> void:
-	var used := 0
-	for i in range(1,solid):
-		var m := movers[i]
-		if not m.body or m.speed<0.5 and m.low<0.5:
-			continue
-		for a in m.close:
-			if used<SHIELDS and a.lift<2 and a.shielded!=tick:
-				guard(a,shields[used])
-				used += 1
-	# Debris at rest may be kicked at any moment.
-	if look%4==0:
-		guarded.clear()
-		if not rubble.is_empty():
-			for a in alert:
-				for m: Mover in debris(a.place):
-					var near := m.half.length()+1.2
-					if a.place.distance_squared_to(m.at)<near*near:
-						guarded.append(a)
-						break
-	for a in guarded:
-		if used<SHIELDS and a.lift<2 and a.shielded!=tick:
-			guard(a,shields[used])
-			used += 1
-	for k in range(used,lent):
-		drop(shields[k])
-	lent = used
-
-func guard(a: Agent,body: StaticBody3D) -> void:
-	a.shielded = tick
-	body.collision_layer = LAYER
-	body.position = Walks.ground(a.place)+Vector3.UP*a.lift
-
-# Something has just broken: its pieces start clear of whoever is beside it.
-func scatter(npc: Body) -> void:
-	for i in npc.fragments.size():
-		var m := Mover.new()
-		m.body = npc.fragments[i]
-		outline(m,m.body.global_transform,npc.parts[i].size,m.body.global_position.y)
-		for a in agents:
-			if a.place.distance_squared_to(m.at)<25:
-				rouse(a)
-				if inside(a,m,a.place,a.radius+0.1):
-					push_off(a,m,0.1)
-
+# Is somebody within the footprint of something, and as high as it is?
 func inside(a: Agent,m: Mover,at: Vector2,margin: float) -> bool:
-	if a.lift>m.high+m.rise or a.lift+a.height<m.low-m.rise:
+	if a.lift>m.high or a.lift+a.height<m.low:
 		return false
 	var d := at-m.at
 	return absf(d.dot(m.axis_x))<m.half.x+margin and absf(d.dot(m.axis_z))<m.half.y+margin
-
-# Whatever the prediction missed is settled here, before anything is drawn:
-# the person is moved out of the way or, if there is no way out, the car stops.
-func protect(car: CharacterBody3D,before: Transform3D) -> void:
-	var pushed: Array[Mover] = []
-	for i in range(1,movers.size()):
-		if apart(movers[i]):
-			pushed.append(movers[i])
-	for m in pushed:
-		apart(m)
-	var driver := movers[0]
-	var limit := INF
-	for a in alert:
-		if a.awake<=tick or a.mode in ABOARD:
-			continue
-		if a.place.distance_squared_to(driver.at)<9 and inside(a,driver,a.place,a.radius):
-			if driver.speed<0.5:
-				if not vacant(a,clear_spot(a,driver),driver) and not rescue(a,driver,1.7) and pressed(a,before):
-					hold(car,before)
-				elif inside(a,driver,a.place,a.radius):
-					step_back(a,driver)
-			elif not rescue(a,driver,0.95):
-				hold(car,before)
-		if a.cornered:
-			var gap := (a.place-driver.at).dot(driver.dir)-driver.long-a.radius
-			if gap>-0.5:
-				limit = minf(limit,sqrt(70*maxf(0,gap-0.35)))
-	# Someone moved away from the car may have met wreckage: now it gives way.
-	for turn in 2:
-		var touched := false
-		for i in range(1,solid):
-			var m := movers[i]
-			if m.body and not m.close.is_empty():
-				# It still moves in this step, after this check.
-				for a in m.close:
-					if inside(a,m,a.place,a.radius+m.drift):
-						push_off(a,m,m.drift)
-						touched = true
-		if not touched:
-			break
-	# A long piece between two people may have no room for that much margin.
-	for turn in 2:
-		var touched := false
-		for i in range(1,solid):
-			var m := movers[i]
-			if m.body:
-				for a in m.close:
-					if inside(a,m,a.place,a.radius) and not rescue(a,m,1.0):
-						push_off(a,m)
-						touched = true
-		if not touched:
-			break
-	for a in shoved:
-		for m: Mover in debris(a.place):
-			if inside(a,m,a.place,a.radius):
-				push_off(a,m)
-	shoved.clear()
-	if driver.speed>limit:
-		# No way out for somebody ahead: the car gives in.
-		var slow := limit/driver.speed
-		car.velocity.x *= slow
-		car.velocity.z *= slow
-		car.speed = limit
-
-# Was it the car that came closer in this step?
-func pressed(a: Agent,before: Transform3D) -> bool:
-	var m := Mover.new()
-	outline(m,before,Vector3(girth.x*2,height,girth.y*2),before.origin.y+height/2)
-	return not inside(a,m,a.last,a.radius)
-
-# True when the thing itself had to be moved, which may have put it over others.
-func apart(m: Mover) -> bool:
-	var moved := false
-	for a in m.close:
-		if m.rail and m.speed>0.5 and a.lift<m.high and a.road:
-			brake(a,m)
-		if m.speed<0.5:
-			if inside(a,m,a.place,a.radius+0.12):
-				if m.rail:
-					make_room(a,m)
-				elif vacant(a,clear_spot(a,m),m):
-					step_back(a,m)
-				elif inside(a,m,a.place,a.radius):
-					push_off(a,m)
-					moved = true
-		elif inside(a,m,a.place,a.radius) and not rescue(a,m,1.0):
-			if m.rail:
-				retreat(m)
-			else:
-				push_off(a,m)
-			moved = true
-	return moved
-
-# Somebody jumped in front of the traffic: the driver stamps on the brake.
-func brake(a: Agent,m: Mover) -> void:
-	var d := a.place-m.at
-	var gap := d.dot(m.dir)-m.long-a.radius
-	if gap>-0.5 and absf(d.dot(m.side))<m.wide+a.radius+0.15:
-		m.rail.cruise = minf(m.rail.cruise,sqrt(40*maxf(0,gap-0.4)))
-
-# Last resort for traffic: undo the movement of this step and stay there.
-func retreat(m: Mover) -> void:
-	var npc := m.rail
-	npc.distance -= npc.stride
-	npc.stride = 0
-	npc.cruise = 0
-	npc.next_slot = flow.slot(npc)
-	npc.transform = npc.next_slot
-	npc.motion = Vector3.ZERO
-	beside(m,npc)
-	m.pinned = Vector3.INF
-	m.speed = 0
-
-# Debris with nowhere to send the person: it is the debris that moves.
-func push_off(a: Agent,m: Mover,margin := 0.0) -> void:
-	if not is_instance_valid(m.body):
-		return
-	var d := a.place-m.at
-	var x := d.dot(m.axis_x)
-	var z := d.dot(m.axis_z)
-	var deep_x := m.half.x+a.radius+margin+0.04-absf(x)
-	var deep_z := m.half.y+a.radius+margin+0.04-absf(z)
-	var back := -m.axis_x*deep_x*(1 if x>=0 else -1) if deep_x<deep_z else -m.axis_z*deep_z*(1 if z>=0 else -1)
-	m.at += back
-	m.body.global_position += Vector3(back.x,0,back.y)
-	if m.still:
-		# It may settle somewhere else: look at it again.
-		m.nudged = true
-		m.body.sleeping = false
-	var normal := back.normalized()
-	var toward := Vector2(m.body.linear_velocity.x,m.body.linear_velocity.z).dot(normal)
-	if toward<0:
-		m.body.linear_velocity -= Vector3(normal.x,0,normal.y)*toward*1.3
-
-func rescue(a: Agent,m: Mover,most: float) -> bool:
-	var d := a.place-m.at
-	var x := d.dot(m.axis_x)
-	var z := d.dot(m.axis_z)
-	var out_x := m.half.x+a.radius+0.03
-	var out_z := m.half.y+a.radius+0.03
-	var exits := [
-		m.axis_x*((out_x if x>=0 else -out_x)-x),
-		m.axis_z*((out_z if z>=0 else -out_z)-z),
-		m.axis_x*((-out_x if x>=0 else out_x)-x)]
-	if absf(exits[1].length())<absf(exits[0].length()):
-		exits = [exits[1],exits[0],exits[2]]
-	for exit: Vector2 in exits:
-		# Farther than an arm's length would look like vanishing.
-		if exit.length()>most or way_out(a.place,a.place+exit)<0.97:
-			continue
-		if not vacant(a,a.place+exit,m):
-			continue
-		if m.player:
-			rescues += 1
-			shift = maxf(shift,exit.length())
-		a.place += exit
-		shoved.append(a)
-		a.from = a.place
-		var further := a.place+exit.normalized()*0.7
-		a.goal = a.place+exit.normalized()*0.7*maxf(0,way_out(a.place,further)-0.1)
-		if a.kind==Kind.BIRD:
-			a.lift = maxf(a.lift,0.4)
-			a.mode = Mode.FLY
-			a.play("leap")
-		elif a.mode!=Mode.DODGE:
-			free_corner(a)
-			a.mode = Mode.DODGE
-			a.span = 0.3
-			a.clock = 0
-			a.patience = 1.0 if m.player else 0.0
-			a.play("leap",1.9)
-		return true
-	return false
 
 func vacant(a: Agent,at: Vector2,but: Mover) -> bool:
 	for m in movers:
@@ -2050,51 +1995,3 @@ func clear_spot(a: Agent,m: Mover) -> Vector2:
 		return a.place+m.axis_x*x
 	z = (m.half.y+a.radius+0.13-absf(z))*(1 if z>=0 else -1)
 	return a.place+m.axis_z*z
-
-# Beside something that stands still. Squeezed against something else, it is
-# better to leave by the side.
-func make_room(a: Agent,m: Mover) -> void:
-	if vacant(a,clear_spot(a,m),m) or not rescue(a,m,1.7):
-		step_back(a,m)
-
-# Walked into something that is standing still.
-func step_back(a: Agent,m: Mover) -> void:
-	var d := a.place-m.at
-	a.place = clear_spot(a,m)
-	shoved.append(a)
-	if a.kind==Kind.BIRD:
-		if a.lift<0.1 and a.mode!=Mode.STAND:
-			# Somebody parked on the landing spot: another lap.
-			a.mode = Mode.FLY
-			a.from = d.normalized()
-			a.yaw = atan2(d.x,d.y)
-			a.clock = 0
-			a.play("leap")
-	elif a.mode==Mode.DODGE or a.mode==Mode.RUN:
-		a.from = a.place
-		a.goal = a.place
-	elif a.mode==Mode.WALK and not a.owner:
-		a.way = -a.way
-		join(a,1.5)
-	elif a.mode==Mode.GO:
-		if a.after==Mode.WALK:
-			a.way = -a.way
-			join(a,1.5)
-		else:
-			a.mode = Mode.PAUSE
-			a.clock = 0
-			a.play("idle")
-
-func hold(car: CharacterBody3D,before: Transform3D) -> void:
-	holds += 1
-	car.transform = before
-	car.velocity = Vector3.ZERO
-	car.speed = 0
-	outline(movers[0],before,Vector3(girth.x*2,height,girth.y*2),before.origin.y+height/2)
-	movers[0].speed = 0
-	for a in alert:
-		if a.awake>tick and not a.mode in ABOARD and a.place.distance_squared_to(movers[0].at)<9 and inside(a,movers[0],a.place,a.radius):
-			if inside(a,movers[0],a.last,a.radius):
-				make_room(a,movers[0])
-			else:
-				a.place = a.last

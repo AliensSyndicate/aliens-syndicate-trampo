@@ -3,10 +3,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D tex_asphalt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nor_asphalt : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D tex_walk_hist : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D nor_walk_hist : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D tex_walk_paul : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D nor_walk_paul : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_walk : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_concrete : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 
@@ -76,13 +73,6 @@ void fragment() {
 	float m_conc = v_other.y;
 	float m_mark = v_other.z;
 
-	// Block-consistent sidewalk selection (zero mid-quadra blending!):
-	//   Opção 1 (Paulista Moderna)   -> Avenida Paulista / Bela Vista / Bixiga / Consolação (z >= 400)
-	//                                   e extremos norte (z < -501)
-	//   Opção 2 (Pedra Portuguesa)   -> Centro Histórico, Sé, República, Anhangabaú, São Bento,
-	//                                   Liberdade, 25 de Março, Mercadão (-501 <= z < 400)
-	bool use_paulista_slab = (v_world_pos.z >= 400.0) || (v_world_pos.z < -501.0);
-
 	// Compute screen-space derivatives once outside branches so textureGrad is 100% valid on Mali/Adreno/Metal!
 	vec2 gx = dFdx(uv);
 	vec2 gy = dFdy(uv);
@@ -99,15 +89,8 @@ void fragment() {
 		t_conc = textureGrad(tex_concrete, uv / 4.2, gx / 4.2, gy / 4.2).rgb;
 	}
 	vec3 t_walk = vec3(0.0);
-	vec3 n_walk = vec3(0.5, 0.5, 1.0);
 	if (max(m_walk, m_yard) > 0.05) {
-		if (use_paulista_slab) {
-			t_walk = textureGrad(tex_walk_paul, uv / 2.8, gx / 2.8, gy / 2.8).rgb;
-			if (near > 0.0) n_walk = textureGrad(nor_walk_paul, uv / 2.8, gx / 2.8, gy / 2.8).rgb;
-		} else {
-			t_walk = textureGrad(tex_walk_hist, uv / 2.6, gx / 2.6, gy / 2.6).rgb;
-			if (near > 0.0) n_walk = textureGrad(nor_walk_hist, uv / 2.6, gx / 2.6, gy / 2.6).rgb;
-		}
+		t_walk = textureGrad(tex_walk, uv / 4.8, gx / 4.8, gy / 4.8).rgb;
 	}
 	vec3 t_grass = vec3(0.0);
 	if (m_land > 0.05) {
@@ -133,14 +116,10 @@ void fragment() {
 		bump_amt = max(bump_amt, m_road * 0.95);
 	}
 	if (m_walk > 0.05) {
-		// Cohesive São Paulo sidewalks matching world/gataki/paving.gdshader
-		vec3 walk_alb = use_paulista_slab
-			? t_walk * vec3(0.96, 0.94, 0.90) * macro
-			: t_walk * vec3(0.94, 0.92, 0.88) * macro;
-		alb = mix(alb, clamp(walk_alb, vec3(0.04), vec3(0.90)), m_walk);
-		rough = mix(rough, use_paulista_slab ? 0.70 : 0.74, m_walk);
-		bump_sample = mix(bump_sample, n_walk, m_walk);
-		bump_amt = max(bump_amt, m_walk * 0.70);
+		// Single unified Gataki R063 sidewalk matching world/gataki/paving.gdshader everywhere
+		vec3 walk_alb = mix(t_conc * 0.96, t_walk * vec3(0.96, 0.95, 0.92) * macro, 0.92);
+		alb = mix(alb, clamp(walk_alb, vec3(0.04), vec3(0.92)), m_walk);
+		rough = mix(rough, 0.78, m_walk);
 	}
 	if (m_kerb > 0.05) {
 		// Crisp bright kerbstone for instant driving edge readability

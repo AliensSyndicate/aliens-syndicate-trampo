@@ -36,6 +36,11 @@ class Line:
 	var to: int
 	# Runs one way only, from a to b.
 	var single := false
+	# In a tunnel or on a viaduct, with heights of its own: see rise().
+	var deck := false
+	# How much traffic it is meant to have, and how fast it goes.
+	var cars := 1.0
+	var pace := 10.0
 	var chain := -1
 	func gap(p: Vector2) -> float:
 		return p.distance_to(a+u*clampf((p-a).dot(u),0,length))
@@ -46,6 +51,9 @@ class Chain:
 	var title: String
 	var half: float
 	var single := false
+	var deck := false
+	var cars := 0.0
+	var pace := 0.0
 	var lines: Array[Line] = []
 	var ends := [-1,-1]
 	var points := PackedVector2Array()
@@ -78,6 +86,10 @@ var notes := {}
 var told := false
 # Other areas without sidewalk: rounded corners, ramps.
 var spaces: Array = []
+# Name of each tunnel and viaduct -> the lines along its middle, with their heights.
+var decks := {}
+# Two roads this far above one another have nothing to do with each other.
+const STOREY := 2.5
 
 func _init(world: PhysicsDirectSpaceState3D = null) -> void:
 	space = world
@@ -91,9 +103,10 @@ func gather(nodes: Array,edges: Array) -> void:
 		places.append(Vector2(n[0],n[1]))
 	var twins := []
 	for e: Array in edges:
-		if int(e[4])!=0:
+		if int(e[4])!=0 and not decks.has(e[2]):
 			continue
 		var l := Line.new()
+		l.deck = int(e[4])!=0
 		l.from = int(e[0])
 		l.to = int(e[1])
 		l.a = places[l.from]
@@ -110,6 +123,9 @@ func gather(nodes: Array,edges: Array) -> void:
 			# The map itself says which streets run one way.
 			told = true
 			l.single = bool(e[5])
+		if e.size()>7:
+			l.cars = e[6]
+			l.pace = e[7]
 		var id := lines.size()
 		lines.append(l)
 		var margin := Vector2.ONE*(l.half+14)
@@ -129,6 +145,27 @@ func gather(nodes: Array,edges: Array) -> void:
 				l.from = pair[0]
 			if l.to==pair[1]:
 				l.to = pair[0]
+
+# Height of the road of a tunnel or of a viaduct, or of the ground.
+func rise(deck: bool,title: String,p: Vector2) -> float:
+	if not deck:
+		return Soil.expect(p.x,p.y)
+	var best := INF
+	var high := 0.0
+	for line: PackedVector3Array in decks[title]:
+		for i in line.size()-1:
+			var a := Vector2(line[i].x,line[i].z)
+			var b := Vector2(line[i+1].x,line[i+1].z)
+			var k := clampf((p-a).dot(b-a)/a.distance_squared_to(b),0,1)
+			var d := p.distance_squared_to(a.lerp(b,k))
+			if d<best:
+				best = d
+				high = lerpf(line[i].y,line[i+1].y,k)
+	return high
+
+# Does one pass over the other there? Only near its ends is a ramp beside the streets.
+func apart(a: Chain,p: Vector2,deck: bool,title: String,q: Vector2) -> bool:
+	return (a.deck or deck) and absf(rise(a.deck,a.title,p)-rise(deck,title,q))>STOREY
 
 func beside(p: Vector2) -> PackedInt32Array:
 	return cells.get(Vector2i(floori(p.x/CELL),floori(p.y/CELL)),PackedInt32Array())
@@ -202,6 +239,9 @@ func join() -> void:
 			c.half = minf(c.half,l.half)
 			names[l.title] = names.get(l.title,0.0)+l.length
 			total += l.length
+			c.deck = c.deck or l.deck
+			c.cars += l.cars*l.length
+			c.pace += l.pace*l.length
 			var forward := l.from==at
 			if l.single:
 				one += l.length
@@ -209,6 +249,8 @@ func join() -> void:
 					against += l.length
 			at = l.to if forward else l.from
 			corners.append(places[at])
+		c.cars /= total
+		c.pace /= total
 		c.single = one>total*0.4
 		if c.single and against>one*0.5:
 			corners.reverse()
@@ -285,6 +327,8 @@ func strips() -> void:
 				var along := clampf((p-o.a).dot(o.u),0,o.length)
 				var to := o.a+o.u*along-p
 				var d := to.length()
+				if d<c.half+o.half+HEAD+1 and apart(c,p,o.deck,o.title,p+to):
+					continue
 				if absf(u.cross(o.u))<0.42:
 					if d>c.half+o.half+0.5 or absf(to.dot(u))>2.5:
 						continue
@@ -301,12 +345,19 @@ func strips() -> void:
 			if shared:
 				c.left[i] = NAN
 				continue
-			if space:
+			if c.deck:
+				# Between its two walls, and nothing stands there.
+				left = maxf(left,PARAPET-c.half)
+				right = minf(right,c.half-PARAPET)
+			elif space:
 				var strip := open_strip(p,side,left,right)
 				left = strip.x
 				right = strip.y
 			c.left[i] = left
 			c.right[i] = right
+
+# Half of a wall and a bit of room, on each side of a deck.
+const PARAPET := 0.45
 
 # The part of the strip around its middle that is free of walls and pillars.
 func open_strip(p: Vector2,side: Vector2,left: float,right: float) -> Vector2:
@@ -327,9 +378,9 @@ func open_strip(p: Vector2,side: Vector2,left: float,right: float) -> Vector2:
 			right = end
 	return Vector2(left,right)
 
-func solid(p: Vector2,radius: float,high: float) -> bool:
+func solid(p: Vector2,radius: float,high: float,ground := NAN) -> bool:
 	(ball.shape as SphereShape3D).radius = radius
-	ball.transform = Transform3D(Basis.IDENTITY,Soil.ground(p)+Vector3.UP*high)
+	ball.transform = Transform3D(Basis.IDENTITY,(Soil.ground(p) if is_nan(ground) else Vector3(p.x,ground,p.y))+Vector3.UP*high)
 	return not space.intersect_shape(ball,1).is_empty()
 
 # Pieces of the chain where a strip of that width is free all along.
@@ -364,7 +415,7 @@ func divide() -> void:
 			if not c.single:
 				best = two
 		# More lanes only when they run nearly the whole way.
-		for n in ([3,2] if c.single else [2]):
+		for n in [3,2]:
 			var wide := runs(c,n*(1 if c.single else 2)*3.0+0.4,not c.single)
 			if not wide.is_empty() and extent(wide)>=extent(best)*0.85:
 				best = wide
@@ -395,6 +446,9 @@ static func cut(c: Chain) -> Chain:
 	var part := Chain.new()
 	part.title = c.title
 	part.half = c.half
+	part.deck = c.deck
+	part.cars = c.cars
+	part.pace = c.pace
 	part.single = c.single
 	part.points = c.points
 	part.step = c.step
@@ -413,7 +467,13 @@ func lay(c: Chain,lanes: int) -> void:
 		c.lanes = [spread(left,right,lanes),PackedFloat32Array()]
 	else:
 		var half := minf(-left,right)
+		# With two lanes painted, the one by the kerb is for those who park.
+		if lanes==1 and half>=PARKING:
+			half /= 2
 		c.lanes = [spread(0,half,lanes),spread(0,half,lanes)]
+
+# Half of the narrowest street with a lane to drive and another one to park.
+const PARKING := 5.6
 
 # Middle of each lane between two edges, from the left to the right.
 static func spread(left: float,right: float,lanes: int) -> PackedFloat32Array:
@@ -601,7 +661,12 @@ func path(w: Way,to: Way,lane: int) -> PackedVector2Array:
 	for y in to.lanes:
 		ends.append(b.origin+b.y*y)
 	var from := a.origin+a.y*w.lanes[lane]
-	return Streets.steer(from,a.x,ends[Streets.pick(from,a.x,lane,w.lanes.size()-1,a.x.angle_to(b.x),ends)],b.x,kerb)
+	return Streets.steer(from,a.x,ends[Streets.pick(from,a.x,lane,w.lanes.size()-1,a.x.angle_to(b.x),ends)],b.x,asphalt(w,to))
+
+# Metres from the edge of the road on the way from one street to another: the kerb, or
+# the walls of a ramp, which no sidewalk goes around.
+func asphalt(w: Way,to: Way) -> Callable:
+	return Streets.with_ramps(kerb,w.mouth(true) if w.chain.deck else null,w.chain.half,to.mouth(false) if to.chain.deck else null,to.chain.half)
 
 # Ways through different junctions that touch: [way, next, other way, its next]
 func crossed() -> Array:
@@ -649,21 +714,26 @@ func merge(w: Way) -> void:
 func fits_through(w: Way,to: Way,lane: int,edge: float) -> bool:
 	var angle := w.mouth(true).x.angle_to(to.mouth(false).x)
 	var line := path(w,to,lane)
+	var shore := asphalt(w,to)
 	if Streets.sharpest(line)>(0.62 if absf(angle)<2.3 else 0.8):
 		return false
 	for p in line:
 		# Not over the corner of the sidewalk either.
-		if kerb(p)>edge:
+		if shore.call(p)>edge:
 			return false
 		var cell := Vector2i((p/3).floor())
 		for x in range(-1,2):
 			for y in range(-1,2):
 				for q: Array in carpet.get(cell+Vector2i(x,y),[]):
-					if q[1]!=w.chain and q[1]!=to.chain and p.distance_squared_to(q[0])<4.8:
+					if q[1]!=w.chain and q[1]!=to.chain and p.distance_squared_to(q[0])<4.8 and not (q[1].deck and absf(rise(true,q[1].title,q[0])-Soil.expect(p.x,p.y))>STOREY):
 						return false
 	if space:
+		# A ramp has already left the ground where its lanes begin.
+		var bends := w.chain.deck or to.chain.deck
+		var from := rise(w.chain.deck,w.chain.title,line[0]) if bends else 0.0
+		var into := rise(to.chain.deck,to.chain.title,line[-1]) if bends else 0.0
 		for i in range(0,line.size(),2):
-			if solid(line[i],1.25,1.6):
+			if solid(line[i],1.25,1.6,lerpf(from,into,float(i)/(line.size()-1)) if bends else NAN):
 				return false
 	return true
 
@@ -687,7 +757,7 @@ func untangle() -> void:
 				for x in range(-1,2):
 					for y in range(-1,2):
 						for q: Array in carpet.get(cell+Vector2i(x,y),[]):
-							if q[1]!=w.chain and p.distance_squared_to(q[0])<APART*APART:
+							if q[1]!=w.chain and p.distance_squared_to(q[0])<APART*APART and not apart(w.chain,p,q[1].deck,q[1].title,q[0]):
 								free = false
 				mine.get_or_add(cell,[]).append([p,w.chain])
 			if not free:
@@ -809,14 +879,17 @@ var loops: Array[Loop] = []
 func kerbs() -> void:
 	var a := Vector2.INF
 	var b := -Vector2.INF
-	for l in lines:
+	# Sidewalks are on the ground: decks have none, and their ramps are in `spaces`.
+	var roads: Array[Line] = []
+	roads.assign(lines.filter(func(l): return not l.deck))
+	for l in roads:
 		a = a.min(l.a).min(l.b)
 		b = b.max(l.a).max(l.b)
 	low = ((a-Vector2.ONE*24)/GRID).floor()*GRID
 	wide = ceili(maxf(b.x-low.x,b.y-low.y)/GRID)+14
 	field.resize(wide*wide)
 	field.fill(BAND)
-	for l in lines:
+	for l in roads:
 		var pieces := ceili(l.length/20)
 		for n in pieces:
 			var p := l.a.lerp(l.b,float(n)/pieces)
@@ -1036,7 +1109,7 @@ func stripes() -> void:
 	pin()
 	var seen := {}
 	for c in chains:
-		if c.first<0:
+		if c.first<0 or c.deck:
 			continue
 		for tip in 2:
 			var key := root(c.ends[tip])
@@ -1412,12 +1485,16 @@ func pack() -> Dictionary:
 		out.points.append_array(line)
 		var left := -c.half
 		var right := c.half
-		if c.single:
+		if c.single or c.deck:
 			left = -INF
 			right = INF
 			for i in range(c.first,c.last+1):
 				left = maxf(left,c.left[i])
 				right = minf(right,c.right[i])
+		var heights := PackedFloat32Array()
+		if c.deck:
+			for p in line:
+				heights.append(rise(true,c.title,p))
 		var next := PackedInt32Array()
 		for id in w.next:
 			if ways[id].busy:
@@ -1428,7 +1505,8 @@ func pack() -> Dictionary:
 		for id: int in twins[c.id]:
 			if id!=w.id:
 				other = number[id]
-		out.ways.append([title[c.title],line.size(),c.step,w.lanes,left,right,c.half,knots[w.start].id if knots.has(w.start) else -1,end.id,light,other,next])
+		out.ways.append([title[c.title],line.size(),c.step,w.lanes,left,right,c.half,knots[w.start].id if knots.has(w.start) else -1,end.id,light,other,next,
+			heights,c.cars,c.pace])
 	for i in 4:
 		out.paths.append(PackedByteArray())
 	for l in loops:

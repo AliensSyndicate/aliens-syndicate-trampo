@@ -227,7 +227,7 @@ func visibility() -> void:
 				hidden = hidden+DT if covered else 0.0
 				var name := "%s %d" % [Kind.keys()[kind],speed]
 				longest[name] = snappedf(maxf(longest.get(name,0.0),hidden),0.01)
-			check(prop.loose,"%s was hit at %d m/s" % [Kind.keys()[kind],speed],[car.position,car.speed,tour.crowd.holds,tour.crowd.rescues,traffic.impacts])
+			check(prop.loose,"%s was hit at %d m/s" % [Kind.keys()[kind],speed],[car.position,car.speed,traffic.impacts])
 	car.top_speed = 24
 	tour.set_physics_process(false)
 	check(longest.values().max()<0.4,"debris never hides the car for long",longest)

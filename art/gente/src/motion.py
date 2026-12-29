@@ -9,6 +9,8 @@ CALM = 30
 PARENT = dict(hips=None, spine="hips", chest="spine", head="chest", armL="chest", foreL="armL", handL="foreL", armR="chest", foreR="armR", handR="foreR",
               thighL="hips", shinL="thighL", footL="shinL", thighR="hips", shinR="thighR", footR="shinR", prop="handR", wheelL="hips", wheelR="hips")
 SIDES = (("L", 1), ("R", -1))
+# The arm that holds a phone in front of the chest.
+PHONE = {"armR.fwd": 34, "armR.out": 3, "armR.turn": 2, "foreR.flex": 74, "foreR.twist": 0, "handR.rx": 0, "handR.rz": 0}
 # How late each part answers a jolt, in seconds: the wave starts at the feet.
 DELAY = dict(hips=0, spine=.025, chest=.05, head=.085, armL=.06, armR=.06, foreL=.095, foreR=.095, handL=.13, handR=.13, prop=.13)
 
@@ -104,12 +106,13 @@ class Person:
                [f"{b}{n}.{a}" for n in "LR" for b, axes in (("arm", ("fwd", "out", "turn")), ("fore", ("flex", "twist")), ("hand", ("rx", "rz")), ("foot", ("px", "py", "pz", "rx", "ry"))) for a in axes] + ["prop.rx", "prop.rz", "prop.free"]
     LOOSE = {"head.rx": (3.2, .55, .6), "head.rz": (3.0, .5, .6), "foreL.flex": (3.4, .5, .4), "foreR.flex": (3.4, .5, .4), "handL.rx": (3.6, .4, 0), "handR.rx": (3.6, .4, 0), "prop.rx": (1.5, .22, 0), "prop.rz": (1.4, .25, 0)}
 
-    def __init__(s, joints, height, sole=None, staff=None, stoop=0.0, stride=1.36, pace=1.0, bounce=1.0, swing=1.0, cane=False, bag=False, broom=False, seated=False, width=0.0, kid=False, lively=1.0):
+    def __init__(s, joints, height, sole=None, staff=None, stoop=0.0, stride=1.36, pace=1.0, bounce=1.0, swing=1.0, cane=False, bag=False, broom=False, seated=False, width=0.0, kid=False, lively=1.0, tumbles=False):
         s.J = {k: np.asarray(v, dtype=np.float64) for k, v in joints.items()}
         s.k = height / 1.78
         s.stoop, s.stride, s.pace, s.bounce, s.swing = stoop, stride * s.k ** .8, pace, bounce, swing
         s.cane, s.bag, s.broom, s.seated, s.width, s.kid, s.lively = cane, bag, broom, seated, width, kid, lively
         s.rest_out = 35.5
+        s.tumbles = tumbles
         s.misses = []
         s.staff = staff
         s.learn(sole)
@@ -212,7 +215,42 @@ class Person:
             b = "wheel" + n
             P[b] = P["hips"] + R["hips"] @ (J[b] - J["hips"]) if s.seated else J[b]
             R[b] = R["hips"] @ turn(x=wheel) if s.seated else np.eye(3)
+        if not s.seated:
+            # Without a chair those two bones hold what people use: a phone and a parcel.
+            # Nobody sees them in the movements that do not need them.
+            for b in ("wheelL", "wheelR"):
+                R[b], P[b] = np.zeros((3, 3)), P["hand" + ("R" if b == "wheelL" else "L")].copy()
         return R, P
+
+    # --- things in the hands ----------------------------------------------------
+    def with_phone(s, frames):
+        """The phone in the right hand, its screen towards the eyes."""
+        for R, P in frames:
+            palm = unit(s.J["handR"] - s.J["foreR"]).astype(np.float64) * .075
+            at = P["handR"] + R["handR"] @ palm
+            eyes = P["head"] + R["head"] @ (np.array([0, .13, .10]) * s.k)
+            look = unit(eyes - at).astype(np.float64)
+            up = R["foreR"] @ unit(s.J["handR"] - s.J["foreR"]).astype(np.float64)
+            up = up - look * (up @ look); up = up / np.linalg.norm(up)
+            R["wheelL"] = np.stack([np.cross(up, look), up, look], 1)
+            P["wheelL"] = at + look * .022
+        return frames
+
+    def with_parcel(s, frames, size=lambda u: 1.0, both=False):
+        """The parcel hanging from the left hand, or between both hands."""
+        for i, (R, P) in enumerate(frames):
+            u = i / max(1, len(frames) - 1)
+            palm = lambda n: P["hand" + n] + R["hand" + n] @ (unit(s.J["hand" + n] - s.J["fore" + n]).astype(np.float64) * .075)
+            yaw = np.degrees(np.arctan2(R["chest"][0, 2], R["chest"][2, 2]))
+            level = turn(0, yaw, 0).astype(np.float64)
+            if both:
+                R["wheelR"] = level * size(u)
+                P["wheelR"] = (palm("L") + palm("R")) / 2 + level @ np.array([0, .19 * size(u), .02])
+            else:
+                swing = np.degrees(np.arctan2(R["armL"][1, 2], R["armL"][2, 2])) * .15
+                R["wheelR"] = level @ turn(x=swing) @ turn(y=90) * size(u)
+                P["wheelR"] = palm("L")
+        return frames
 
     def bake(s, channels, length, loop, fps, extra=None, springs=True, drop=None):
         """channels(t, name) -> value. extra(t) -> (wheel angle, hand targets)."""
@@ -327,7 +365,7 @@ class Person:
         soft -= max(0, (soft - limit).max() * .8)
         return lambda p: np.interp((p % 1) * count, np.arange(count), soft, period=count)
 
-    def gait(s, run=False):
+    def gait(s, run=False, hands=None):
         k = s.k
         if run:
             stride = s.stride * (1.15 if s.cane or s.stoop > 10 else 1.78)
@@ -362,6 +400,16 @@ class Person:
             v = loose.get(c, 0)
             if s.bag and c.startswith(("armL", "foreL")):
                 v *= .35
+            if hands == "phone":
+                # The arm of the phone goes along with the body, and so does the look.
+                if c in PHONE:
+                    return PHONE[c] + 1.6 * np.cos(2 * a - .4) * (c in ("armR.fwd", "foreR.flex"))
+                if c == "head.rx":
+                    return 24 - lean * .8 - 1.0 * np.cos(2 * a - .7)
+                if c in ("chest.ry", "hips.ry", "head.ry"):
+                    return v * .55
+            if hands == "parcel" and c.startswith(("armL", "foreL")):
+                v = v * .35 + {"armL.out": 7, "foreL.flex": -7}.get(c, 0)
             return v
         def carry(t, c):
             p = (t / length) % 1
@@ -373,7 +421,8 @@ class Person:
                 return 0, {"R": s.grip(.16, .30, .22) + np.array([0, .02 * np.cos(4 * np.pi * p), .05 * np.cos(2 * np.pi * p)])}
             return 0, None
         s.travel = stride
-        return s.bake(f, length, True, FPS, carry)
+        frames = s.bake(f, length, True, FPS, carry)
+        return s.with_phone(frames) if hands == "phone" else s.with_parcel(frames) if hands == "parcel" else frames
 
     # --- key poses: fright, leap, complaint ------------------------------------
     def startle(s):
@@ -444,6 +493,122 @@ class Person:
                 (1.84, {"armR.fwd": 60, "foreR.flex": 78, "handR.rx": 24, "chest.ry": -2}, smooth), (2.02, {"armR.fwd": 82, "foreR.flex": 14, "handR.rx": -26, "chest.ry": -12}, overshoot), (2.6, rest, smooth)]
         track = Track(2.6, keys)
         return s.bake(s.soften(track), 2.6, False, CALM)
+
+    # --- using things, and falls that nobody causes -----------------------------
+    def phone(s):
+        """Reads the screen, scrolls with the thumb and looks up now and then."""
+        L = 3.0
+        look = Track(L, [(0, {"head.rx": 24, "head.ry": 0}, smooth), (1.55, {"head.rx": 25, "head.ry": 0}, smooth), (1.85, {"head.rx": 2, "head.ry": 16}, smooth), (2.35, {"head.rx": 1, "head.ry": 20}, smooth), (2.70, {"head.rx": 24, "head.ry": 0}, smooth)], True)
+        def f(t, c):
+            a = 2 * np.pi * t / L
+            if c in PHONE:
+                return PHONE[c] + (3.0 * max(0, np.sin(4 * a)) * (t < 1.6) if c == "handR.rx" else 1.0 * np.sin(a) * (c == "armR.fwd"))
+            return look(t, c) + {"hips.px": .024, "hips.rz": 2.6, "spine.rz": -2.4, "hips.py": -.012, "chest.rx": 4 + 1.0 * np.sin(2 * a), "footL.px": .015, "footR.px": .03, "footR.pz": .05, "footL.ry": 8, "footR.ry": 15, "foreL.flex": 4}.get(c, 0)
+        return s.with_phone(s.bake(f, L, True, 24, None, springs=False))
+
+    def give(s, parcel=True):
+        """Holds something out with both hands; backwards, takes it."""
+        L = 1.1
+        near = {"armL.fwd": 16, "armR.fwd": 16 - s.base.get("armR.fwd", 0) * .8, "armL.out": -3, "armR.out": -3, "foreL.flex": 74, "foreR.flex": 74 - s.base.get("foreR.flex", 0) * .7, "chest.rx": 0, "head.rx": 8, "hips.py": -.012, "footL.pz": 0, "hips.pz": 0}
+        far = {"armL.fwd": 62, "armR.fwd": 62 - s.base.get("armR.fwd", 0) * .8, "foreL.flex": 26, "foreR.flex": 26 - s.base.get("foreR.flex", 0) * .7, "chest.rx": 11, "head.rx": -4, "hips.py": -.035, "footL.pz": .16, "hips.pz": .07}
+        rest = {k: 0 for k in near}
+        keys = [(0, near, smooth), (.12, {"chest.rx": -3, "armL.fwd": 10, "armR.fwd": 10 - s.base.get("armR.fwd", 0) * .8}, slow_in), (.45, far, overshoot), (.70, far, smooth), (L, rest, smooth)]
+        frames = s.bake(Track(L, keys), L, False, CALM, None if not s.broom else s.hold, springs=False)
+        return frames if not parcel else s.with_parcel(frames, lambda u: 1 - smooth(np.clip((u * L - .60) / .12, 0, 1)), True)
+
+    def board(s):
+        """Into a car: a hand on the roof, one foot in, ducks and sits. Backwards, gets out."""
+        L = .80
+        still = {c: 0 for c in ("hips.py", "hips.pz", "hips.rx", "hips.ry", "spine.rx", "chest.rx", "head.rx", "armL.fwd", "armR.fwd", "armR.out", "foreL.flex", "foreR.flex", "footL.py", "footL.pz", "footL.rx", "footR.py", "footR.pz", "footR.rx")}
+        keys = [(0, still, smooth),
+                (.18, {"armR.fwd": 92 - s.base.get("armR.fwd", 0), "armR.out": 12, "foreR.flex": 30, "footL.py": .20, "footL.pz": .16, "footL.rx": 10, "hips.py": -.04, "head.rx": 10}, slow_in),
+                (.40, {"hips.py": -.26, "hips.rx": 14, "hips.pz": .16, "spine.rx": 18, "chest.rx": 16, "head.rx": 14, "footL.py": .16, "footL.pz": .40, "footL.rx": 0, "armL.fwd": 30, "foreL.flex": 50, "footR.py": 0, "footR.rx": 24}, smooth),
+                (.62, {"hips.py": -.40, "hips.rx": 4, "hips.pz": .22, "spine.rx": 6, "chest.rx": 4, "head.rx": -4, "footR.py": .18, "footR.pz": .24, "footR.rx": 16, "armR.fwd": 46, "foreR.flex": 60}, smooth),
+                (L, {"hips.py": -.42, "footR.py": .16, "footR.pz": .42, "footR.rx": 0, "footL.pz": .42, "hips.rx": -4, "armR.fwd": 34, "armR.out": 0, "foreR.flex": 62, "armL.fwd": 34, "foreL.flex": 62}, slow_in)]
+        return s.bake(Track(L, keys, wave=.4), L, False, FPS, None if not (s.cane or s.broom) else s.hold, springs=False)
+
+    def hop(s):
+        """A jump for joy: both arms up."""
+        L = .90
+        still = {c: 0 for c in ("hips.py", "hips.rx", "spine.rx", "chest.rx", "head.rx", "armL.fwd", "armR.fwd", "armL.out", "armR.out", "foreL.flex", "foreR.flex", "footL.py", "footR.py", "footL.pz", "footR.pz", "footL.rx", "footR.rx")}
+        keys = [(0, still, smooth), (.16, {"hips.py": -.15, "hips.rx": 6, "spine.rx": 9, "chest.rx": 10, "head.rx": -6, "armL.fwd": -34, "armR.fwd": -34, "footL.py": 0, "footR.py": 0, "footL.rx": 0, "footR.rx": 0}, slow_in),
+                (.36, {"hips.py": .22, "hips.rx": 0, "spine.rx": -4, "chest.rx": -8, "head.rx": -10, "armL.fwd": 150, "armR.fwd": 158, "armL.out": 14, "armR.out": 14, "foreL.flex": 10, "foreR.flex": 10, "footL.py": .24, "footR.py": .27, "footL.pz": -.10, "footR.pz": -.16, "footL.rx": 40, "footR.rx": 46}, snap),
+                (.54, {"hips.py": -.02, "footL.py": 0, "footR.py": 0, "footL.pz": 0, "footR.pz": 0, "footL.rx": 0, "footR.rx": 0}, slow_out),
+                (.64, {"hips.py": -.13, "spine.rx": 8, "chest.rx": 8, "head.rx": 4, "armL.fwd": 40, "armR.fwd": 40, "armL.out": 20, "armR.out": 20, "foreL.flex": 30, "foreR.flex": 30}, slow_in), (L, still, smooth)]
+        return s.bake(s.soften(Track(L, keys)), L, False, FPS, None)
+
+    # How far the body goes in the falls, in metres for somebody 1.78 m tall. The game
+    # moves them the same way, see lunge() in crowd.gd.
+    TRIP, TUMBLE = .75, 1.9
+
+    @staticmethod
+    def lunge(u):
+        return 1 - (1 - u) ** 2
+
+    def trip(s):
+        """A foot catches: the body goes ahead, the arms open and quick steps save the day."""
+        L, D = 1.0, s.TRIP
+        # Feet by their place on the ground, from which the way of the body is taken away.
+        keys = [(0, {"L": .10, "R": -.25, "Ly": 0, "Ry": .02, "Rr": 24, "Lr": 0, "hips.py": -.012, "hips.rx": 0, "spine.rx": 0, "chest.rx": 0, "head.rx": 0, "armL.fwd": 0, "armR.fwd": 0, "armL.out": 0, "armR.out": 0, "foreL.flex": 0, "foreR.flex": 0}, smooth),
+                (.12, {"R": -.14, "Ry": .05, "Rr": 34, "L": .10, "Ly": 0, "Lr": 6}, linear),
+                (.28, {"R": .42, "Ry": .12, "Rr": -4, "L": .10, "Ly": .02, "Lr": 34, "hips.py": -.05, "hips.rx": 14, "spine.rx": 15, "chest.rx": 13, "head.rx": -22, "armL.fwd": 58, "armR.fwd": 40, "armL.out": 40, "armR.out": 48, "foreL.flex": 30, "foreR.flex": 26}, smooth),
+                (.38, {"R": .60, "Ry": 0, "Rr": 0, "L": .22, "Ly": .10, "Lr": 40}, linear),
+                (.56, {"R": .60, "Ry": 0, "Rr": 10, "L": .82, "Ly": 0, "Lr": 0, "hips.py": -.09, "hips.rx": 10, "spine.rx": 12, "chest.rx": 8, "head.rx": -8, "armL.fwd": 30, "armR.fwd": 50, "armL.out": 34, "armR.out": 30}, smooth),
+                (.76, {"R": .74, "Ry": .06, "Rr": 10, "L": .82, "hips.py": -.03, "hips.rx": 2}, smooth),
+                (L, {"R": .74, "Ry": 0, "Rr": 0, "L": .78, "Ly": 0, "Lr": 0, "hips.py": -.012, "hips.rx": 0, "spine.rx": 0, "chest.rx": 0, "head.rx": 0, "armL.fwd": 0, "armR.fwd": 0, "armL.out": 0, "armR.out": 0, "foreL.flex": 0, "foreR.flex": 0}, smooth)]
+        track = Track(L, keys)
+        def f(t, c):
+            if c.startswith("foot"):
+                n = c[4]
+                return {"pz": track(t, n) - D * s.lunge(t / L), "py": track(t, n + "y"), "rx": track(t, n + "r")}.get(c[6:], 0)
+            return track(t, c) * (1 if c.startswith("hips") else s.lively)
+        return s.bake(f, L, False, FPS, None, springs=False)
+
+    def tumble(s):
+        """Trips, falls ahead, rolls over the shoulders, sits up, stands and dusts the clothes."""
+        L, D = 2.8, s.TUMBLE
+        leg = (s.J["thighL"][1] - s.J["footL"][1]) / s.k
+        high = s.J["hips"][1] / s.k
+        body = Track(L, [(0, {"angle": 0, "down": 0, "tuck": 0, "spine": 0, "arms": 0, "flex": 0, "open": 0}, smooth), (.22, {"angle": 26, "down": -.10, "spine": 18, "arms": 70, "flex": 20, "open": 24, "tuck": 0}, slow_in),
+                         (.52, {"angle": 96, "down": -.66, "spine": 26, "arms": 96, "flex": 40, "open": 16, "tuck": .55}, slow_out), (.80, {"angle": 205, "down": -.72, "spine": 34, "arms": 60, "flex": 84, "open": 8, "tuck": .95}, linear),
+                         (1.12, {"angle": 335, "down": -.70, "spine": 24, "arms": 50, "flex": 60, "open": 6, "tuck": .75}, linear), (1.36, {"angle": 372, "down": -.58, "spine": 14, "arms": 36, "flex": 50, "open": 10, "tuck": .35}, slow_in),
+                         (1.80, {"angle": 366, "down": -.16, "spine": 16, "arms": 20, "flex": 30, "open": 4, "tuck": 0}, smooth), (2.02, {"angle": 360, "down": -.02, "spine": 12, "arms": 14, "flex": 34}, smooth), (L, {"angle": 360, "down": -.012, "spine": 0, "arms": 0, "flex": 0, "open": 0}, smooth)], wave=0)
+        stand = lambda t: 1 - smooth(np.clip((t - .20) / .24, 0, 1)) + smooth(np.clip((t - 1.16) / .24, 0, 1))
+        def foot(t, m):
+            """Where a foot goes with the body: folded under the hips and turning with them."""
+            a, tuck = np.radians(body(t, "angle")), body(t, "tuck")
+            far = leg * (1 - .52 * tuck)
+            y, z = -far * np.cos(tuck * .9), far * np.sin(tuck * .9)
+            down = high + body(t, "down") - (high - (s.J["thighL"][1] - s.J["footL"][1]) / s.k - s.J["footL"][1] / s.k)
+            hip = high + body(t, "down")
+            py = hip + y * np.cos(a) - z * np.sin(a) - s.J["footL"][1] / s.k - (high - s.J["thighL"][1] / s.k)
+            return max(0, py), y * np.sin(a) + z * np.cos(a)
+        def f(t, c):
+            dust = np.clip((t - 1.95) / .15, 0, 1) * np.clip((L - t) / .25, 0, 1)
+            pat = np.sin((t - 1.95) * 26) * dust
+            if c.startswith("foot"):
+                m = 1 if c[4] == "L" else -1
+                py, pz = foot(t, m)
+                w = np.clip(stand(t), 0, 1)
+                # Standing: one foot a little ahead of the other, still on the ground.
+                first = .10 * m if t > .7 else (.12 * m - D * s.lunge(t / L) * (t < .7))
+                last = .10 * m + D * (1 - s.lunge(t / L)) * 0
+                still = first if t < .7 else last
+                return {"py": py * (1 - w), "pz": pz * (1 - w) + still * w, "rx": ((body(t, "angle") + 180) % 360 - 180) * (1 - w) * .8 + 30 * w * (1 - w), "px": .02}.get(c[6:], 0)
+            sp = body(t, "spine")
+            arms, flex, wide = body(t, "arms"), body(t, "flex"), body(t, "open")
+            return {"hips.py": body(t, "down"), "hips.rx": body(t, "angle"), "spine.rx": sp, "chest.rx": sp * .8, "head.rx": sp * (1.0 if .45 < t < 1.2 else -.3) + 10 * dust,
+                    "armL.fwd": arms - 6 * pat, "armR.fwd": arms + 6 * pat, "armL.out": wide, "armR.out": wide, "foreL.flex": flex + 14 * pat, "foreR.flex": flex - 14 * pat}.get(c, 0)
+        frames = s.bake(f, L, False, CALM, None, springs=False)
+        # Nothing of the body goes into the ground: it rolls over what is lowest.
+        round_ = [("head", (0, .13, .02), .17), ("chest", (0, .18, -.02), .19), ("chest", (0, .02, -.02), .18), ("hips", (0, .02, -.02), .17), ("foreL", (0, 0, 0), .05), ("foreR", (0, 0, 0), .05), ("handL", (0, 0, 0), .09), ("handR", (0, 0, 0), .09), ("shinL", (0, 0, 0), .07), ("shinR", (0, 0, 0), .07)]
+        need = np.array([max(0, -min((P[b] + R[b] @ (np.array(at) * s.k))[1] - r * s.k for b, at, r in round_)) for R, P in frames])
+        need = np.array([need[max(0, i - 2):i + 3].max() for i in range(len(need))])
+        need = np.convolve(np.pad(need, 2, "edge"), np.array([1, 2, 3, 2, 1]) / 9, "valid")
+        for (R, P), up in zip(frames, need):
+            for b in P:
+                P[b] = P[b] + np.array([0, up, 0])
+        return frames
 
     def sweep(s):
         L = 1.6
@@ -542,6 +707,8 @@ class Person:
             out["leap"] = (s.dash(), FPS, False, 0)
             out["angry"] = (s.seat_angry(), CALM, False, 0)
             out["scold"] = (s.seat_angry(True), CALM, False, 0)
+            out["give"] = out["hand"] = out["idle"]
+            out["board"] = out["leap"]
             return out
         out["idle"] = (s.idle(), 24, True, 0)
         out["wait"] = (s.sweep(), FPS, True, 0) if s.broom else (s.wait(), 24, True, 0)
@@ -552,9 +719,24 @@ class Person:
         out["leap"] = (s.leap(), FPS, False, 0)
         out["angry"] = (s.angry(), CALM, False, 0)
         out["scold"] = (s.scold(), CALM, False, 0) if not s.broom else out["angry"]
+        out["give"] = (s.give(), CALM, False, 0)
+        out["hand"] = (s.give(False), CALM, False, 0)
+        out["board"] = (s.board(), FPS, False, 0)
+        if s.cane or s.broom:
+            return out
+        old = s.stoop > 10
+        if not old:
+            out["phone"] = (s.phone(), 24, True, 0)
+            f = s.gait(hands="phone"); out["text"] = (f, FPS, True, s.travel)
+            out["trip"] = (s.trip(), FPS, False, 0)
+            out["hop"] = (s.hop(), FPS, False, 0)
+        if not s.bag:
+            f = s.gait(hands="parcel"); out["carry"] = (f, FPS, True, s.travel)
+        if s.tumbles:
+            out["tumble"] = (s.tumble(), CALM, False, 0)
         return out
 
 STYLE = dict(tourist=dict(pace=.9, swing=.9), cook=dict(swing=1.15, bounce=1.2), clerk=dict(pace=1.15, stride=1.44), director=dict(pace=1.12, swing=.8, stride=1.30), grandpa=dict(stoop=17, stride=.86, pace=.86, swing=.5, bounce=.6, cane=True, lively=.8),
-             grandma=dict(stoop=13, stride=.84, pace=.88, swing=.5, bounce=.6, bag=True, lively=.85), skater=dict(stoop=6, pace=.95, swing=1.1, bounce=1.35), student=dict(pace=1.05, bounce=1.2), boy=dict(pace=1.25, bounce=1.5, swing=1.25, kid=True, lively=1.15),
-             girl=dict(pace=1.25, bounce=1.6, swing=1.3, kid=True, lively=1.15), wheels=dict(seated=True), sweeper=dict(broom=True, pace=.92), uncle=dict(width=7, pace=.88, swing=.85, bounce=.9), courier=dict(pace=1.2, stride=1.44), runner=dict(bag=True, pace=1.08), musician=dict(stride=1.46, pace=.9, bounce=1.25))
+             grandma=dict(stoop=13, stride=.84, pace=.88, swing=.5, bounce=.6, bag=True, lively=.85), skater=dict(tumbles=True, stoop=6, pace=.95, swing=1.1, bounce=1.35), student=dict(tumbles=True, pace=1.05, bounce=1.2), boy=dict(tumbles=True, pace=1.25, bounce=1.5, swing=1.25, kid=True, lively=1.15),
+             girl=dict(pace=1.25, bounce=1.6, swing=1.3, kid=True, lively=1.15), wheels=dict(seated=True), sweeper=dict(broom=True, pace=.92), uncle=dict(width=7, pace=.88, swing=.85, bounce=.9), courier=dict(tumbles=True, pace=1.2, stride=1.44), runner=dict(bag=True, pace=1.08), musician=dict(tumbles=True, stride=1.46, pace=.9, bounce=1.25))
 HEIGHT = dict(tourist=1.80, cook=1.68, clerk=1.76, director=1.67, grandpa=1.69, grandma=1.58, skater=1.70, student=1.62, boy=1.24, girl=1.18, wheels=1.74, sweeper=1.72, uncle=1.74, courier=1.75, runner=1.66, musician=1.86)

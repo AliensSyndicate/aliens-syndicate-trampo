@@ -8,9 +8,14 @@ const Streets = preload("streets.gd")
 const Soil = preload("soil.gd")
 const Tiers = preload("tiers.gd")
 const GAP := 3.0
+# Every street has its own pace, see atlas.gd, and every driver goes a bit faster or
+# slower than the others: from here, for the slowest, up to this much more.
 const TOP := 10.0
-# On streets with a single lane per direction.
-const CALM := 8.5
+const EASY := 0.86
+const HURRY := 0.24
+const FASTEST := 12.5
+# Nothing this far above or below the lane is in the way: it is on another road.
+const STOREY := 3.8
 # Decisions run once every THINK physics ticks per vehicle; movement runs on all.
 const THINK := 6
 const SIGHT := 45.0
@@ -29,7 +34,7 @@ var detours := 0
 var tick := 0
 var lights: Signals
 var random := RandomNumberGenerator.new()
-# Where the player is: drivers far away prefer the streets that lead there.
+# Where the players are: drivers far away prefer the streets that lead to the nearest.
 var focus := Vector2.INF
 
 # Something outside the lanes that drivers must see: the player, a wreck, or a
@@ -47,9 +52,11 @@ class Hazard:
 
 # --- where a vehicle is -----------------------------------------------------
 
-# Answer of trace(): place and direction of the middle of the lane.
+# Answer of trace(): place and direction of the middle of the lane, and its height in a
+# tunnel or on a viaduct. On the ground, NAN.
 var spot: Vector2
 var course: Vector2
+var rise := NAN
 
 # The lane some metres ahead of a vehicle or behind it, junctions included.
 func trace(npc: Body,ahead: float) -> void:
@@ -73,6 +80,7 @@ func trace(npc: Body,ahead: float) -> void:
 		if d<=turn.length:
 			spot = turn.at(d)
 			course = turn.heading(d)
+			rise = NAN if turn.deck.is_empty() else turn.rise(d)
 			return
 		d -= turn.length
 		way = turn.to
@@ -87,6 +95,7 @@ func trace(npc: Body,ahead: float) -> void:
 	var b := points[i+1]
 	course = (b-points[maxi(i-1,0)]).normalized().lerp((points[mini(i+2,last)]-a).normalized(),k).normalized()
 	spot = a.lerp(b,k)+Vector2(-course.y,course.x)*way.lanes[lane]
+	rise = NAN if way.deck.is_empty() else lerpf(way.deck[i],way.deck[i+1],k)
 	if d>way.length:
 		spot += course*(d-way.length)
 	elif d<0:
@@ -98,15 +107,22 @@ func slot(npc: Body) -> Transform3D:
 		return npc.original
 	var axle := npc.size.z*0.32
 	var offset := npc.offset
-	if npc.tier==Tiers.SLOW:
+	if npc.tier==Tiers.SLOW and npc.size.z<Streets.LONG:
 		return far_slot(npc,offset)
 	trace(npc,axle)
 	var front := spot+Vector2(-course.y,course.x)*offset
+	var high := rise
 	trace(npc,-axle)
 	var rear := spot+Vector2(-course.y,course.x)*offset
 	var p := (front+rear)/2
-	var u := (front-rear).normalized().rotated(npc.yaw)
-	var ground := Soil.plane(p.x,p.y)
+	var u := (front-rear).normalized()
+	var ground: Vector3
+	if is_nan(high) and is_nan(rise):
+		ground = Soil.plane(p.x,p.y)
+		npc.aloft = false
+	else:
+		ground = ramp(npc,p,Soil.height(front) if is_nan(high) else high,Soil.height(rear) if is_nan(rise) else rise,u,front.distance_to(rear))
+	u = u.rotated(npc.yaw)
 	# The ground is made of flat pieces: ride smoothly from one to the next.
 	var slopes := Vector2(ground.y,ground.z)
 	var tilt := npc.tilt
@@ -119,18 +135,32 @@ func slot(npc: Body) -> Transform3D:
 	var z := -Vector3(u.x,tilt.dot(u),u.y).normalized()
 	return Transform3D(Basis(x,z.cross(x).normalized(),z),Vector3(p.x,ground.x+npc.size.y/2+0.025,p.y))
 
+# Height and slopes under a vehicle on a ramp, between its two axles.
+func ramp(npc: Body,p: Vector2,front: float,rear: float,u: Vector2,span: float) -> Vector3:
+	var middle := (front+rear)/2
+	npc.aloft = absf(middle-Soil.height(p))>STOREY*0.6
+	return Vector3(middle,u.x*(front-rear)/span,u.y*(front-rear)/span)
+
 # The same from more than a hundred metres away: one point of the lane instead of an
 # axle at each end, and it lies at once as the ground does.
 func far_slot(npc: Body,offset: float) -> Transform3D:
 	trace(npc,0)
 	var x := spot.x-course.y*offset
 	var y := spot.y+course.x*offset
-	var ground := Soil.plane(x,y)
+	var u := course
+	var ground: Vector3
+	if is_nan(rise):
+		ground = Soil.plane(x,y)
+		npc.aloft = false
+	else:
+		var here := rise
+		trace(npc,-2)
+		ground = ramp(npc,Vector2(x,y),here,here if is_nan(rise) else rise,u,2)
+		ground.x = here
 	npc.tilt = Vector2(ground.y,ground.z)
 	npc.lies = true
 	npc.seat = npc.distance
 	npc.berth = offset
-	var u := course
 	var across := Vector3(-u.y,ground.z*u.x-ground.y*u.y,u.x).normalized()
 	var back := -Vector3(u.x,ground.y*u.x+ground.z*u.y,u.y).normalized()
 	return Transform3D(Basis(across,back.cross(across).normalized(),back),Vector3(x,ground.x+npc.size.y/2+0.025,y))
@@ -157,8 +187,8 @@ func enter(npc: Body,way: Streets.Way,lane: int,distance: float) -> void:
 	npc.still = 0
 	npc.stuck = 0
 	npc.room = INF
-	npc.cruise = TOP*0.7
-	npc.target_speed = TOP
+	npc.cruise = minf(TOP,way.pace)*0.7
+	npc.target_speed = minf(TOP,way.pace)
 	npc.tilt = Vector2.INF
 	npc.turn = null
 	npc.plan = null
@@ -166,8 +196,24 @@ func enter(npc: Body,way: Streets.Way,lane: int,distance: float) -> void:
 	npc.committed = false
 	npc.tier = 0
 	npc.done = tick
+	npc.parked = false
+	# The same one always drives alike, on every phone.
+	npc.temper = EASY+HURRY*fposmod(npc.id*0.618,1)+(0.1 if npc.kind==Body.Kind.BIKE else (-0.06 if npc.size.z>7 else 0.0))
 	way.cars.append(npc)
 	cars.append(npc)
+	npc.next_slot = slot(npc)
+
+# Leaves a vehicle by the kerb. It is in nobody's lane, so the traffic goes by.
+func park(npc: Body,way: Streets.Way,distance: float) -> void:
+	enter(npc,way,way.lanes.size()-1,distance)
+	cars.erase(npc)
+	way.cars.erase(npc)
+	way.parked.append(npc)
+	npc.parked = true
+	npc.cruise = 0
+	npc.target_speed = 0
+	npc.offset = way.bay-way.lanes[-1]
+	npc.target_offset = npc.offset
 	npc.next_slot = slot(npc)
 
 # Takes it out of its lane and of any junction it was going through.
@@ -176,6 +222,8 @@ func leave(npc: Body) -> void:
 		return
 	cars.erase(npc)
 	npc.way.cars.erase(npc)
+	npc.way.parked.erase(npc)
+	npc.parked = false
 	if npc.turn:
 		npc.turn.cars.erase(npc)
 	for t: Streets.Turn in [npc.plan,npc.pass_through]:
@@ -196,7 +244,7 @@ static func reach(basis: Basis,size: Vector3,axis: Vector3) -> float:
 # from the middle of the lane. INF when the body is behind, too far or aside.
 func clearance(npc: Body,at: Transform3D,size: Vector3,offset: float,sight := SIGHT) -> float:
 	var relative := at.origin-npc.next_slot.origin
-	if absf(relative.x)>sight or absf(relative.z)>sight or absf(relative.y)>5:
+	if absf(relative.x)>sight or absf(relative.z)>sight or absf(relative.y)>9:
 		return INF
 	var forward := -relative.dot(npc.next_slot.basis.z)
 	if forward<-1 or forward>sight:
@@ -213,6 +261,8 @@ func clearance(npc: Body,at: Transform3D,size: Vector3,offset: float,sight := SI
 	var ahead := Vector3(course.x,0,course.y)
 	var side := Vector3(-course.y,0,course.x)
 	if absf((target-spot).dot(Vector2(side.x,side.z))-offset)>reach(at.basis,size,side)+npc.size.x/2+0.3:
+		return INF
+	if absf(at.origin.y-(Soil.height(spot) if is_nan(rise) else rise))>STOREY:
 		return INF
 	return maxf(0,forward-reach(at.basis,size,ahead)-npc.size.z/2)
 
@@ -289,10 +339,19 @@ func choose(npc: Body,but: Streets.Turn = null) -> void:
 	var options := streets.ways_out(npc.way,npc.lane)
 	var total := 0.0
 	var weights := []
+	var long := npc.size.z
+	var goal := nearest(npc)
 	for t: Streets.Turn in options:
-		var weight := t.to.half*(2.4 if absf(t.angle)<0.6 else 1.0)
-		if focus!=Vector2.INF:
-			var there := focus-t.to.points[0]
+		# As many go into each street as it is meant to have.
+		var weight := t.to.share*t.to.lanes.size()*(2.4 if absf(t.angle)<0.6 else 1.0)
+		# Buses keep to the wide streets.
+		if npc.kind==Body.Kind.BUS and t.to.half<BROAD:
+			weight *= 0.02
+		# And nobody long goes where it does not fit.
+		if long>=Streets.LONG:
+			weight *= (1.0 if streets.wide_enough(t,long) else 0.0001)*(1.0 if streets.leads_on(t.to,t.into,long) else 0.0001)
+		if goal!=Vector2.INF:
+			var there := goal-t.to.points[0]
 			if there.length_squared()>10000 and there.dot(t.to.heading(0))>0:
 				weight *= 3
 		if t==but or not open_road(npc,t):
@@ -305,6 +364,20 @@ func choose(npc: Body,but: Streets.Turn = null) -> void:
 		if pick<=0 or i==options.size()-1:
 			npc.plan = options[i]
 			return
+
+# The player that a vehicle is closest to.
+func nearest(npc: Body) -> Vector2:
+	if focus==Vector2.INF or Tiers.players.size()<2:
+		return focus
+	var here := Vector2(npc.position.x,npc.position.z)
+	var best := focus
+	for p in Tiers.players:
+		if p.distance_squared_to(here)<best.distance_squared_to(here):
+			best = p
+	return best
+
+# Half of the narrowest street where a bus goes by choice.
+const BROAD := 5.5
 
 # Some place left in the lane a turn leads to.
 static func open_road(npc: Body,t: Streets.Turn) -> bool:
@@ -346,6 +419,9 @@ func may_enter(npc: Body,turn: Streets.Turn) -> bool:
 		if not t or t.from==turn.from and t.lane==turn.lane:
 			continue
 		var last := streets.clash(t,turn)
+		if t.from==turn.from and maxf(npc.size.z,o.size.z)>=Streets.LONG and maxf(absf(t.angle),absf(turn.angle))>0.4:
+			# Nobody turns a corner side by side with a truck.
+			last = t.length
 		if last>0 and progress(o,t)-longer(o)<last:
 			return false
 	# Whoever comes from a wider street goes first, until somebody runs out of
@@ -407,8 +483,11 @@ func think(npc: Body,hazards: Array) -> void:
 		choose(npc)
 	var gap := lead(npc)
 	var limit := maxf(0,gap-GAP)
-	var speed := TOP if npc.way.half>5 else CALM
+	var speed := minf(FASTEST,npc.way.pace*npc.temper)
 	var stop := gap_to_stop(npc)
+	if npc.plan and not npc.turn and npc.plan.to.pace<speed and stop<30:
+		# Where people walk among the cars nobody arrives in a hurry.
+		speed = minf(speed,sqrt(pow(npc.plan.to.pace*npc.temper,2)+5*maxf(0,stop)))
 	if npc.turn:
 		speed = minf(speed,npc.turn.cap(npc.distance+npc.cruise*0.2))
 	elif npc.plan:
@@ -453,9 +532,10 @@ func think(npc: Body,hazards: Array) -> void:
 		return
 	# Now and then, or behind somebody slow, another lane.
 	var slow := leader and gap<14 and leader.cruise<npc.cruise-1
-	if random.randf()<(0.2 if slow else 0.012):
+	var long := npc.size.z
+	if random.randf()<(0.2 if slow or not streets.leads_on(npc.way,npc.lane,long) else 0.012):
 		var other := npc.lane+(1 if random.randf()<0.5 else -1)
-		if other>=0 and other<npc.way.lanes.size() and npc.distance>12 and stop>28 and fits(npc,npc.way.lanes[other]-npc.way.lanes[npc.lane],hazards):
+		if other>=0 and other<npc.way.lanes.size() and npc.distance>12 and stop>28 and streets.leads_on(npc.way,other,long) and fits(npc,npc.way.lanes[other]-npc.way.lanes[npc.lane],hazards):
 			change(npc,other)
 			changes += 1
 
@@ -511,6 +591,9 @@ func fits(npc: Body,offset: float,hazards: Array) -> bool:
 				return false
 			if o.lane!=npc.lane and absf(o.distance-npc.distance)<8+(npc.size.z+o.size.z)/2 and absf(way.lanes[o.lane]-y)<(npc.size.x+o.size.x)/2+0.4:
 				return false
+		for o: Body in way.parked:
+			if absf(o.distance-npc.distance-6)<14+(npc.size.z+o.size.z)/2 and absf(way.bay-y)<(npc.size.x+o.size.x)/2+0.3:
+				return false
 		if way.twin and y-npc.size.x/2<0.1:
 			for o: Body in way.twin.cars:
 				var ahead := way.length-o.distance-npc.distance
@@ -522,6 +605,8 @@ func fits(npc: Body,offset: float,hazards: Array) -> bool:
 		if hazard.body==npc:
 			continue
 		var local := npc.next_slot.affine_inverse()*hazard.frame.origin
+		if absf(local.y)>STOREY:
+			continue
 		var span := (npc.size.z+hazard.size.z)/2
 		if absf(local.z)<span+(5.0 if offset==0 else 0.5) and absf(local.x+npc.offset-offset)<(npc.size.x+hazard.size.x)/2+(0.6 if offset==0 else 0.3) and local.z<span:
 			return false

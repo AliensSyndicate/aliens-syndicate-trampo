@@ -73,7 +73,7 @@ Para mudar uma rua, altere atlas.gd e rode os comandos acima. Não edite os arqu
 - **Tamanho:** 2.000.000 m², um quadrado de 1.414,21 m de lado com limites em ±707,10678 m, 1 unidade por metro, X para leste, Z para sul. O ponto (0, 0) é o meio da Praça da Sé, e a Avenida Paulista é a margem sul. PLAYABLE_BOUNDS, em world/city_plan.gd, é a referência única.
 - **Escala:** o norte foi girado 43° e as distâncias entre os lugares foram encurtadas. Ruas, calçadas, prédios e veículos continuam no tamanho de antes: o mapa diminuiu porque perdeu ruas e quarteirões, sem escala global.
 - **Praça da Sé:** START_AREA reserva 80 × 76 m livres no centro para a largada circular dos dez carros. A suíte `map` confere a área, o centro, os 20 marcos prioritários, essa reserva e as saídas da praça.
-- **Inspeção:** nas builds debug, toque em Aérea e depois em Malha. Cada toque passa para o modo seguinte: a malha sobre a cidade, a colisão, a planta, a classificação das vias, o mapa de elevações e desligado. Na malha e na planta, verde é válido, vermelho é erro ou trecho desconectado, amarelo é revisão, azul é elevado, roxo é subterrâneo e as setas são mão única. A classificação dá uma cor a cada categoria e uma forma a cada tipo de nó. As elevações têm curvas de nível a cada 5 m e a marca das ladeiras com salto. De perto, nos cruzamentos, a linha branca é o lugar da faixa de pedestres, o ponto vermelho é a parada e o amarelo, o semáforo.
+- **Inspeção:** nas builds debug, abra a pausa, toque em Mapa e depois em Malha. Cada toque passa para o modo seguinte: a malha sobre a cidade, a colisão, a planta, a classificação das vias, o mapa de elevações e desligado. Na malha e na planta, verde é válido, vermelho é erro ou trecho desconectado, amarelo é revisão, azul é elevado, roxo é subterrâneo e as setas são mão única. A classificação dá uma cor a cada categoria e uma forma a cada tipo de nó. As elevações têm curvas de nível a cada 5 m e a marca das ladeiras com salto. De perto, nos cruzamentos, a linha branca é o lugar da faixa de pedestres, o ponto vermelho é a parada e o amarelo, o semáforo.
 - **Dados da malha:** network.res guarda vias, nós e trechos com número próprio, mais a curvatura, as altitudes, as densidades previstas e, em cada chegada de rua a um cruzamento, os pontos de referência (`arms`). A lista completa está no começo de network.gd. As densidades, a parada e o semáforo são só dados: nada os usa ainda.
 - **Ladeiras com salto:** a lista BROWS, em atlas.gd, diz quais ladeiras terminam em quebra no cruzamento de cima. São seis. Todas as outras são arredondadas.
 - **Testes:** `tests/run.sh roads` confere o grafo e lança raios em toda a malha, e também estraga a rede de propósito para provar que cada defeito é encontrado. `roads_drive1`, `roads_drive2` e `roads_turns` dirigem o hatch por todas as ruas, pelo circuito periférico e por percursos sorteados. `roads_jumps` sobe e desce as seis ladeiras com salto, com os quatro veículos, com e sem nitro. `roads_edge` joga 16 carros com nitro contra a borda da cidade: ninguém pode sair.
@@ -133,7 +133,7 @@ world/view/pace.gd mantém 60 quadros por segundo ou, quando o aparelho não sus
 
 ### Diagnóstico
 
-Em builds debug há um botão com a taxa de quadros embaixo do minimapa. Um toque abre o painel com tempo de quadro (médio, 95% e pior), meta de quadros, travadas acima de 50 ms, CPU, GPU, chamadas, primitivas, objetos, setores, níveis de detalhe, memória com pico, corpos ativos, pares de colisão e sons. O segundo botão troca o perfil na hora, para comparar o mesmo lugar.
+Em builds debug, o menu de pausa liga o contador de FPS, que aparece embaixo do minimapa. Um toque abre o painel com tempo de quadro (médio, 95% e pior), meta de quadros, travadas acima de 50 ms, CPU, GPU, chamadas, primitivas, objetos, setores, níveis de detalhe, memória com pico, corpos ativos, pares de colisão e sons. O segundo botão troca o perfil na hora, para comparar o mesmo lugar.
 
 ### Medir uma técnica
 
@@ -184,9 +184,24 @@ Protótipo em CharacterBody3D com uma cápsula deitada, aderência lateral vari�
 
 A ordem dos botões nos dois layouts está em scenes/controls.gd, e o jogo e o desenho da tela de configurações (scenes/settings.gd) leem a mesma tabela. O toque é tratado em scenes/game.gd. As escolhas do jogador ficam em `user://preferences.cfg`, e os testes usam outro arquivo. `tests/run.sh controls` confere tudo com toques simulados.
 
+### Tela da partida
+
+scenes/game.gd monta a tela e trata os toques. Cada parte é um arquivo em scenes:
+
+| Arquivo | Parte |
+|---|---|
+| edges.gd | Margem de 20 pixels, câmera, entalhe e faixa de gestos |
+| minimap.gd e whereabouts.gd | Mapa e nome do lugar |
+| clock.gd e ranking.gd | Tempo e classificação, lidos de net/client.gd e net/desk.gd |
+| dash.gd e dash.gdshader | Velocidade e nitro |
+| jobs.gd | Ofertas, serviço atual e seta |
+| menu.gd | Pausa e ferramentas de desenvolvimento |
+
+As ferramentas somem no export de lançamento e com `-- --production`. `tests/run.sh hud hud_public` confere posições em quatro telas, três idiomas e três recortes, os nomes de todas as ruas, o nitro, o ranking, o relógio e o menu.
+
 ### Minimapa
 
-scenes/minimap.gd mostra, no canto superior esquerdo, só as ruas em volta do carro, em cinza-claro transparente dentro de um círculo de 150 m de raio. O mapa gira com a câmera, que segue o carro, e a seta mostra o quanto o carro está de lado numa derrapagem. As ruas vêm de world/roads/network.res, a mesma rede que constrói a cidade, então uma mudança no mapa aparece nele sem nenhum passo extra. Tamanho, alcance, cores e largura das ruas são as constantes do começo do arquivo. Na vista aérea ele some. Durante um trabalho, um ponto na cor do serviço marca a coleta ou o destino, preso à borda quando está fora do alcance.
+scenes/minimap.gd mostra, no canto superior esquerdo, só as ruas em volta do carro, em cinza-claro transparente dentro de um círculo de 150 m de raio. O mapa gira com a câmera, que segue o carro, e a seta mostra o quanto o carro está de lado numa derrapagem. As ruas vêm de world/roads/network.res, a mesma rede que constrói a cidade, então uma mudança no mapa aparece nele sem nenhum passo extra. Tamanho, alcance, cores e largura das ruas são as constantes do começo do arquivo. Na vista aérea ele some. Um N na borda aponta o norte. Um círculo marca a coleta e um losango, a entrega, presos à borda quando estão longe. Em rede, uma seta colorida mostra cada adversário.
 
 A cidade inteira é desenhada uma vez numa textura de 1 px por metro, e minimap.gdshader recorta e gira o trecho. No Galaxy S10 a taxa foi a mesma com e sem ele. `tests/run.sh minimap` confere ruas, giro e posição na tela. Com janela, o teste também compara os pixels com as ruas da cidade:
 
@@ -196,19 +211,20 @@ tools/godot --windowed --resolution 1280x720 -s tests/minimap.gd
 
 ## Fase 2 · trânsito, colisões e objetos quebráveis
 
-Jogar ativa 60 veículos (motos, carros, vans e caminhões) nas ruas reais do mapa. Eles acompanham o jogador: quem fica para trás sai de cena fora da vista e volta mais à frente, também fora da vista. O passeio Rota oculta o trânsito para inspecionar a geometria. Os veículos são volumes de teste sem ocupantes.
+Jogar ativa até 60 veículos (motos, carros, vans, caminhões e ônibus, parte deles estacionada) nas ruas reais do mapa, túneis e viadutos inclusive. São menos onde as ruas em volta são calmas. Eles acompanham o jogador: quem fica para trás sai de cena fora da vista e volta mais à frente, também fora da vista. O passeio Rota oculta o trânsito para inspecionar a geometria. Os veículos são volumes de teste sem ocupantes.
 
 - **Ruas** (world/streets.gd, streets.res): faixas por sentido, conversões, semáforos, calçadas, travessias e lugares para objetos, calculados a partir das tabelas do mapa e conferidos contra as paredes de verdade.
-- **Trânsito** (world/flow.gd, signals.gd): cada veículo decide a cada 6 passos de física, a cada 18 além de 40 m do jogador e a cada 36 além de 110 m. Freia para o jogador, para destroços e para quem cruza, contorna obstáculo parado quando a faixa ao lado permite e só entra no cruzamento se houver espaço para sair. Quem espera demais por uma conversão escolhe outra.
+- **Trânsito** (world/flow.gd, signals.gd): cada veículo decide a cada 6 passos de física, a cada 18 além de 40 m do jogador e a cada 36 além de 110 m. Freia para o jogador, para destroços e para quem cruza, contorna obstáculo parado quando a faixa ao lado permite e só entra no cruzamento se houver espaço para sair. Quem espera demais por uma conversão escolhe outra. Ônibus e caminhões só fazem as conversões em que cabem, o que tools/streets.gd calcula e guarda.
+- **Regiões** (world/roads/atlas.gd): DENSITIES e CROWDED dão o peso de cada tipo de via e as exceções, PACES e SLOW, a velocidade. SPACING em world/traffic.gd é quantos metros de faixa de avenida cabem a cada veículo. Depois de mudar os pesos ou as velocidades, refaça streets.res.
 - **Colisões** (world/traffic_body.gd): o primeiro contato tira o veículo da faixa e o entrega à física. A partir daí ele é empurrado conforme a massa e nunca age como parede. Preso entre destroços que não cedem, o carro encosta com a força de quem anda a passo, o velocímetro mostra zero e a ré funciona. A 24 m/s, moto e carro quase não freiam o hatch, a van tira um quarto da velocidade e o caminhão, dois terços. Raspar não tira quase nada.
-- **Objetos** (world/traffic.gd): cones, cavaletes, postes, árvores, carrinhos, semáforos, lixeiras, caixotes de feira, bancos, placas, vasos, orelhões e barracas de camelô ocupam os lugares calculados perto do jogador. São 7.661 no mapa, cerca de um a cada quatro metros de calçada. Cones e lixeiras se deslocam. Os demais trocam o modelo intacto por duas a quatro partes prontas. Acima de 45 partes ou de 4 quebras no mesmo passo, tombam inteiros. Além de 75 m, cada objeto vira um painel plano feito das mesmas caixas.
-- **Retorno:** veículos após 5 s e objetos após 30 s fora da visão, sempre a mais de 40 m do jogador e com o lugar livre. Longe dali o lugar continua vazio, e o objeto só volta depois de 30 s sem jogador a menos de 60 m e fora da vista. Pedaços param de se mover após 20 s ou a mais de 120 m. Reiniciar recompõe tudo.
+- **Objetos** (world/traffic.gd): cones, cavaletes, postes, árvores, carrinhos, semáforos, lixeiras, caixotes de feira, bancos, placas, vasos, orelhões e barracas de camelô ocupam os lugares calculados perto do jogador. São 7.659 no mapa, cerca de um a cada quatro metros de calçada. Cones e lixeiras se deslocam. Os demais trocam o modelo intacto por duas a quatro partes prontas. Acima de 45 partes ou de 4 quebras no mesmo passo, tombam inteiros. Além de 75 m, cada objeto vira um painel plano feito das mesmas caixas.
+- **Retorno:** veículos após 5 s (1 s quando há mais de PILE deles por jogador) e objetos após 30 s fora da visão, sempre a mais de 40 m do jogador e com o lugar livre. Longe dali o lugar continua vazio, e o objeto só volta depois de 30 s sem jogador a menos de 60 m e fora da vista. Pedaços param de se mover após 20 s ou a mais de 120 m. Reiniciar recompõe tudo.
 - **Quantidades:** VEHICLES e STOCK em world/traffic.gd, WALKERS, TALKS, STALLS, CATS, FLOCKS e as demais em world/crowd/crowd.gd. São as mesmas em todos os perfis gráficos, porque mudam a partida.
 - **Camadas:** 1 cenário, 2 trânsito e objetos intactos, 4 jogador, 8 partes quebradas, 16 veículos batidos.
 
 ### Contato entre mapa e trânsito
 
-Trânsito, objetos e pedestres não têm posições próprias. world/surveyor.gd lê a rede de world/roads/network.res, mede cada faixa e calçada contra a colisão da cidade e guarda o resultado em world/streets.res, porque medir tudo no celular demoraria demais. A altura vem do chão sólido (world/soil.gd), que só aceita a superfície do nível da rua: tabuleiros, muros e o fundo das valas não contam como chão. Postes, árvores e semáforos ficam na vertical, com o pé enterrado até o canto mais baixo; carrinhos, barreiras e cones acompanham a ladeira. Nada é colocado onde não há altura livre, e a calçada é fechada sob um tabuleiro baixo demais.
+Trânsito, objetos e pedestres não têm posições próprias. world/surveyor.gd lê a rede de world/roads/network.res, mede cada faixa e calçada contra a colisão da cidade e guarda o resultado em world/streets.res, porque medir tudo no celular demoraria demais. A altura vem do chão sólido (world/soil.gd), que só aceita a superfície do nível da rua: tabuleiros, muros e o fundo das valas não contam como chão. Túneis e viadutos têm a altura da pista guardada em streets.res, faixa por faixa. Postes, árvores e semáforos ficam na vertical, com o pé enterrado até o canto mais baixo; carrinhos, barreiras e cones acompanham a ladeira. Nada é colocado onde não há altura livre, e a calçada é fechada sob um tabuleiro baixo demais.
 
 **Sempre que o mapa mudar**, refaça o arquivo:
 
@@ -308,7 +324,7 @@ Três empresas: 69 leva pessoas, iFome leva comida e Mercado Aberto leva caixas.
 
 ## Áudio · efeitos sonoros e ambiência
 
-Todos os sons são originais, sintetizados por código em art/som/src e guardados em audio/banco. Não há música de fundo nem chamada de rede. O áudio só observa o jogo, depois de cada passo de física, e usa um sorteio próprio, por isso ligar ou desligar o som não muda uma partida.
+Os sons ficam em audio/banco. Desde 29/12/2026 são gravações do Freesound com licença CC0, listadas em audio/CREDITOS_FREESOUND.md. Antes eram sintetizados por código em art/som/src. Não há música de fundo nem chamada de rede. O áudio só observa o jogo, depois de cada passo de física, e usa um sorteio próprio, por isso ligar ou desligar o som não muda uma partida.
 
 - **Núcleo** (audio/sound.gd, catalog.gd): emissores reaproveitados, prioridade, limite por som e por distância, variações que não se repetem em seguida, atenuação, Doppler e abafamento atrás de paredes. As regras de cada família ficam em catalog.gd.
 - **Canais** (default_bus_layout.tres): Vehicles, Tires, Nitro, Collisions, Destruction, Pedestrians, Passengers, Animals, Emergency, Environment, Weather, Interface e Events, sob o Master. Street recebe o que soa dentro da rua e ganha o eco de túneis e viadutos. Uma tela de opções só precisa de `set_volume(canal, 0 a 1)`, `volume(canal)` e `apply(dicionário)`.
@@ -345,7 +361,7 @@ corpo.set_meta("som", "barreira")        # em que o carro bateu: parede ou barre
 
 ### Refazer os sons
 
-O sintetizador usa o numpy que vem no Blender. Sem argumentos refaz tudo. Com nomes, só aquelas famílias.
+O sintetizador usa o numpy que vem no Blender. Sem argumentos refaz tudo. Com nomes, só aquelas famílias. **Atenção:** refazer os sons apaga as gravações do Freesound, que usam os mesmos nomes de arquivo.
 
 ```sh
 /Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.13 -I art/som/src/build.py motor pneu

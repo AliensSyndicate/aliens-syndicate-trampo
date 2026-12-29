@@ -46,7 +46,8 @@ func run() -> void:
 func start() -> void:
 	var near: Array = crowd.agents.filter(func(a): return a.mode!=Mode.AWAY and a.place.distance_to(traffic.focus)<crowd.EDGE)
 	check(near.size()>35,"people where the match starts",near.size())
-	check(traffic.flow.cars.size()==Traffic.VEHICLES,"and traffic",traffic.flow.cars.size())
+	var about: int = traffic.vehicles.filter(func(npc): return npc.way!=null).size()
+	check(about==traffic.quota[0],"and traffic",[about,traffic.quota[0]])
 	check(traffic.props.filter(func(p): return p.spot!=null).size()>15,"and objects on the sidewalks",traffic.props.filter(func(p): return p.spot!=null).size())
 
 func seen(at: Vector3) -> bool:
@@ -66,12 +67,9 @@ func pop(what: String,at: Vector3) -> void:
 func drive(title: String) -> void:
 	path = tour.streets.drive(DRIVES[title])
 	tour.restart()
-	touches.clear()
-	speeds.clear()
+	forget()
 	popped.clear()
 	closest = INF
-	jumps = 0
-	wildest = 0
 	var random := RandomNumberGenerator.new()
 	random.seed = title.hash()+int(OS.get_environment("SEED"))
 	tour.work.random.seed = random.seed
@@ -177,7 +175,7 @@ func drive(title: String) -> void:
 	check(astray==0 and walled==0,"nobody strolls on the asphalt or through walls",[astray,walled,who.slice(0,3)])
 	# The camera may clear a parapet just as something starts far behind it.
 	check(popped.is_empty() or popped.values().max()==1 and closest>60,"nothing comes or goes in front of the player",[popped,closest])
-	verdict("%s: nobody touched" % title)
+	verdict("%s: nobody hurt" % title)
 
 # Metres of sidewalk up to that far from a point.
 func sidewalk(at: Vector2,reach: float) -> int:

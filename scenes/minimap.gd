@@ -14,9 +14,12 @@ const SPAN := 1536
 # On so small a map narrow streets need a little help to be seen.
 const NARROWEST := 9.0
 const BOLD := 1.3
-const ROAD := Color(0.9,0.9,0.88,0.78)
-const BACK := Color(0.2,0.22,0.26,0.34)
-const INK := Color("20252e")
+const ROAD := Color(0.97,0.98,1.0,0.90)
+const BACK := Color(0.08,0.10,0.14,0.60)
+const INK := Color("101319")
+const RIM := Color("f8fafc")
+const RIM_SHADOW := Color(0.06,0.07,0.10,0.34)
+const RIM_ACCENT := Color("1ce8b5")
 const Sheet = preload("sheet.gd")
 const State = preload("../work/job.gd").State
 const Market = preload("../work/market.gd")
@@ -33,6 +36,7 @@ var arrow := Control.new()
 var goal := Control.new()
 var drop := Control.new()
 var north := Control.new()
+var border := Control.new()
 # What waits at the offers, and the others by seat.
 var waiting: Array[Control] = []
 var others := {}
@@ -61,10 +65,21 @@ func setup(scene: Node3D) -> void:
 	for part: Array in [["streets",sheet.get_texture()],["span",float(SPAN)],["reach",REACH],["low",LOW],["road",ROAD],["back",BACK]]:
 		paint.set_shader_parameter(part[0],part[1])
 	material = paint
+	# Bold white + jet-black circular bezel matching the new HUD palette.
+	mark(border,func():
+		var mid := Vector2(SIDE,SIDE)*0.5
+		var outer_r := SIDE*0.5-2.0
+		border.draw_arc(mid+Vector2(1.5,2.5),outer_r+1.0,0.0,TAU,72,RIM_SHADOW,4.5,true)
+		border.draw_arc(mid,outer_r,0.0,TAU,72,RIM,4.5,true)
+		border.draw_arc(mid,outer_r+1.5,0.0,TAU,72,INK,2.5,true)
+		border.draw_arc(mid,outer_r-2.5,0.0,TAU,72,INK,2.0,true)
+		border.draw_arc(mid,outer_r-6.5,0.0,TAU,72,Color(RIM_ACCENT,0.45),1.5,true))
+	border.visible = true
 	mark(north,func():
 		var font: Font = ThemeDB.fallback_font
-		north.draw_circle(Vector2.ZERO,11,INK,true,-1,true)
-		north.draw_string(font,Vector2(-10,6),"N",HORIZONTAL_ALIGNMENT_CENTER,20,17,Color.WHITE))
+		north.draw_circle(Vector2.ZERO,12,INK,true,-1,true)
+		north.draw_circle(Vector2.ZERO,10,RIM,false,2.0,true)
+		north.draw_string(font,Vector2(-10,6),"N",HORIZONTAL_ALIGNMENT_CENTER,20,16,RIM))
 	north.visible = true
 	for seat in Sheet.CREW.size() if tour.net else 0:
 		others[seat] = Control.new()
@@ -81,7 +96,7 @@ func setup(scene: Node3D) -> void:
 	mark(goal,func():
 		goal.draw_circle(Vector2.ZERO,10.5,INK,true,-1,true)
 		goal.draw_circle(Vector2.ZERO,7.5,Color.WHITE,true,-1,true))
-	mark(arrow,pointer.bind(arrow,Color.WHITE))
+	mark(arrow,pointer.bind(arrow,Color("ffd426")))
 	arrow.visible = true
 	arrow.position = spot(here)
 	follow()

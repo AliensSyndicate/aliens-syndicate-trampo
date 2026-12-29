@@ -48,9 +48,7 @@ func go(steps: int,brake := false) -> void:
 # Starts again somewhere else and waits for an offer of one of the services.
 func ask(app: String,seed: int,at: Vector2 = PLACES[0]) -> Job:
 	tour.restart()
-	touches.clear()
-	jumps = 0
-	wildest = 0
+	forget()
 	events.clear()
 	market.random.seed = seed
 	work.random.seed = seed
@@ -157,6 +155,7 @@ func offers() -> void:
 	var gap := 0.0
 	var off := 0.0
 	var far := 0.0
+	var ramps: Array = tour.streets.ways.filter(func(w): return not w.deck.is_empty() and w.start<w.end)
 	var sight := PhysicsRayQueryParameters3D.new()
 	sight.collision_mask = 1
 	var space := car.get_world_3d().direct_space_state
@@ -169,6 +168,9 @@ func offers() -> void:
 			var a := route.line[i-1]
 			var b := route.line[i]
 			gap = maxf(gap,a.distance_to(b))
+			# Tunnels and viaducts pass under and over the blocks.
+			if ramps.any(func(w): return Array(w.points).any(func(p): return p.distance_to(b)<w.half+2)):
+				continue
 			grass += int(tour.streets.kerb(b)>1)
 			sight.from = Soil.ground(a)+Vector3.UP*1.2
 			sight.to = Soil.ground(b)+Vector3.UP*1.2
@@ -247,7 +249,7 @@ func boarding() -> void:
 		if job.state!=State.DELIVER or steps>6*60:
 			late.append([seed,job.people,job.state,steps])
 	check(late.is_empty(),"everybody gets in quickly",[late,"%.1f s at most" % slowest])
-	verdict("nobody touched while boarding")
+	verdict("nobody hurt while boarding")
 
 # --- a whole job ------------------------------------------------------------
 
@@ -317,7 +319,7 @@ func whole(app: String,seed: int) -> void:
 	var lost := job.party.filter(func(a): return a.mode in [Mode.COME,Mode.IN,Mode.OUT] or a.mode!=Mode.AWAY and a.size<1).size()
 	check(lost==0,title+": back to ordinary life",lost)
 	check(events.get("offered",0) in [1,2] and events.get("accepted")==1 and events.get("loaded")==1 and events.get("paid")==1 and not events.has("taken"),title+": announced once each",events)
-	verdict(title+": nobody touched")
+	verdict(title+": nobody hurt")
 
 # --- on the screen ----------------------------------------------------------
 
@@ -391,13 +393,12 @@ func touch(finger: int,at: Vector2,down: bool) -> void:
 
 # A driver who only follows the arrow, through the traffic, from job to job.
 func shift() -> void:
-	touches.clear()
-	jumps = 0
+	forget()
 	var trips := await drive_on(3,210)
 	check(trips.size()>=2,"following the arrow gets the work done",trips)
 	check(trips.all(func(t): return t.bonus>=0),"and in time",work.earned)
 	check(idle<60*30,"there is always something to do","%d s without an offer" % (idle/60))
-	verdict("nobody touched on the way")
+	verdict("nobody hurt on the way")
 
 # How long the four vehicles take, for the time that each job is given.
 func times() -> void:

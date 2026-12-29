@@ -10,7 +10,9 @@ const ENGINES := 7
 const RANGE := 48.0
 const SCRAPES := 3
 const HONKS := ["curta","media","longa"]
-const TARGET := {Kind.BIKE:"moto",Kind.CAR:"carro",Kind.VAN:"van",Kind.TRUCK:"caminhao"}
+const TARGET := {Kind.BIKE:"moto",Kind.CAR:"carro",Kind.VAN:"van",Kind.TRUCK:"caminhao",Kind.BUS:"onibus"}
+# With air brakes, and heard from farther away.
+const HEAVY := [Kind.TRUCK,Kind.BUS]
 const OBJECT := {Kind.CONE:"cone",Kind.BARRICADE:"cavalete",Kind.POLE:"poste",Kind.TREE:"arvore",Kind.CART:"carrinho",Kind.SIGNAL:"semaforo",
 	Kind.BIN:"lixeira",Kind.CRATES:"caixa",Kind.BENCH:"banco",Kind.SIGN:"placa",Kind.VASE:"vaso",Kind.BOOTH:"placa",Kind.STALL:"carrinho"}
 # What each part of an object is made of, from the ground up.
@@ -108,6 +110,7 @@ static func voice_of(npc: Body) -> String:
 		Kind.BIKE: return "moto"
 		Kind.VAN: return "van"
 		Kind.TRUCK: return "caminhao"
+		Kind.BUS: return "onibus"
 	return ["sedan","hatch","perua"][npc.get_index()%3]
 
 func step(dt: float) -> void:
@@ -138,10 +141,10 @@ func choose() -> void:
 	var ear: Vector3 = hub.listener()
 	var near := []
 	for npc: Body in traffic.flow.cars:
-		if npc.position.distance_squared_to(ear)>RANGE*RANGE or npc.loose or not traffic.visible:
+		if npc.position.distance_squared_to(ear)>RANGE*RANGE or npc.loose or npc.parked or not traffic.visible:
 			continue
 		var d := npc.position.distance_to(ear)
-		near.append([d-(6.0 if motors.has(npc) else 0.0)-(5.0 if npc.kind==Kind.TRUCK else 0.0),npc])
+		near.append([d-(6.0 if motors.has(npc) else 0.0)-(5.0 if npc.kind in HEAVY else 0.0),npc])
 	near.sort_custom(func(a,b): return a[0]<b[0])
 	near.resize(mini(near.size(),ENGINES))
 	var kept := {}
@@ -176,7 +179,7 @@ func drive(dt: float) -> void:
 		var throttle := clampf(0.35+pull*0.25,0,1) if npc.cruise>0.5 else 0.05
 		e.motor.step(dt,npc.cruise,throttle)
 		e.motor.sing(0.75*presence)
-		if e.motor.shift=="up" and npc.kind==Kind.TRUCK:
+		if e.motor.shift=="up" and npc.kind in HEAVY:
 			hub.at("motor/valvula_ar",npc.position,-4)
 
 # Horns and air brakes: how drivers around react to being held up or cut off.
@@ -185,12 +188,12 @@ func tempers(dt: float) -> void:
 		return
 	for npc: Body in traffic.flow.cars:
 		var to := car.position-npc.position
-		if npc.loose or to.length_squared()>3600:
+		if npc.loose or npc.parked or to.length_squared()>3600:
 			continue
 		var d := to.length()
 		var old: float = paces.get(npc,npc.cruise)
 		paces[npc] = npc.cruise
-		if npc.kind==Kind.TRUCK and old>0.5 and npc.cruise<=0.5:
+		if npc.kind in HEAVY and old>0.5 and npc.cruise<=0.5:
 			hub.at("motor/freio_ar",npc.position)
 		var ahead := -to.dot(npc.basis.z)
 		var side := absf(to.dot(npc.basis.x))

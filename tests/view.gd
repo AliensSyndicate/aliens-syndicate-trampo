@@ -5,7 +5,7 @@ extends "crowd.gd"
 # nothing visible left out by the occluders, a match that is the same in every graphics
 # profile, and wrecks that stay where they are.
 # These need the clock and the screen: streaming ranges occluders holes panel. The others
-# go as fast as they can: profiles alive fair ruins debris opening lean pace.
+# go as fast as they can: profiles alive fair ruins tunnel debris opening lean pace.
 const Traffic = preload("../world/traffic.gd")
 const Profile = preload("../world/view/profile.gd")
 const Ranges = preload("../world/view/ranges.gd")
@@ -36,7 +36,7 @@ func run() -> void:
 	tour.set_physics_process(false)
 	var only := wishes()
 	var before := Profile.current
-	for title in ["streaming","ranges","occluders","holes","profiles","alive","fair","ruins","debris","opening","lean","pace","panel"]:
+	for title in ["streaming","ranges","occluders","holes","profiles","alive","fair","ruins","tunnel","debris","opening","lean","pace","panel"]:
 		if only.is_empty() or title in only:
 			await call(title)
 	use(before)
@@ -404,6 +404,67 @@ func ruins() -> void:
 	var book := Ruins.new()
 	check(book.merge(7,Vector2(10,10),true,3) and not book.merge(7,Vector2(10,10),false,2) and not book.standing(7),"old news changes nothing")
 	check(book.merge(7,Vector2(10,10),false,4) and book.standing(7),"new ones do")
+
+# Wrecks down in a tunnel, far below the streets, and so many of them at a time that they
+# would block it for the rest of the match.
+func tunnel() -> void:
+	use("low")
+	tour.restart()
+	var way = tour.streets.ways.filter(func(w): return w.title=="Túnel Nove de Julho")[0]
+	# Where it is deepest, away from both ends.
+	var along := 60.0
+	for d in range(60,int(way.length)-60,10):
+		if Soil.expect(way.at(d).x,way.at(d).y)-way.rise(d)>Soil.expect(way.at(along).x,way.at(along).y)-way.rise(along):
+			along = d
+	var u: Vector2 = way.heading(along)
+	put(way.ground(along,way.lanes[-1]),Vector3(u.x,0,u.y))
+	for i in 90:
+		await physics_frame
+		stream.step(PackedVector3Array([car.position]),PackedVector3Array([Vector3.ZERO]))
+	traffic.look_from(car.position)
+	traffic.reset()
+	cam.position = car.position+Vector3.UP*2
+	cam.look_at(cam.position+Vector3(u.x,-0.05,u.y))
+	var steps := func(count: int) -> void:
+		for i in count:
+			await physics_frame
+			traffic.step(DT,car,cam)
+	await steps.call(30)
+	var depth: float = Soil.height(Vector2(car.position.x,car.position.z))-car.position.y
+	check(depth>8 and not way.cars.is_empty(),"traffic deep down in a tunnel",[snappedf(depth,0.1),way.cars.size()])
+	var hit: Array = way.cars.duplicate()
+	hit.sort_custom(func(a,b): return a.position.distance_squared_to(car.position)<b.position.distance_squared_to(car.position))
+	hit = hit.slice(0,3)
+	for npc in hit:
+		npc.strike(Vector3(u.x,0.1,u.y)*14,npc.position-Vector3(u.x,0,u.y)*2)
+	await steps.call(20)
+	check(hit.all(func(npc): return npc.loose and not npc.freeze and npc.linear_velocity.length()>1),"a blow throws them as anywhere else")
+	await steps.call(400)
+	var off := 0.0
+	for npc in hit:
+		if npc.loose:
+			var near := INF
+			var high := 0.0
+			for i in way.points.size():
+				var d: float = way.points[i].distance_to(Vector2(npc.position.x,npc.position.z))
+				if d<near:
+					near = d
+					high = way.deck[i]
+			off = maxf(off,absf(npc.position.y-high))
+	check(off<2.5,"and they come to rest on its road",snappedf(off,0.01))
+	# More than anybody could drive through, twenty metres behind.
+	var pile: Array = traffic.vehicles.filter(func(npc): return npc.way!=null and not npc.loose).slice(0,traffic.PILE+8)
+	for i in pile.size():
+		var at: Vector3 = way.ground(along-19-3*(i/3),way.lanes[0]-2+3*(i%3))+Vector3.UP
+		pile[i].transform = Transform3D(Basis.looking_at(Vector3(u.x,0,u.y)),at)
+		pile[i].next_slot = pile[i].transform
+		pile[i].motion = Vector3.ZERO
+		pile[i].strike(Vector3(u.x,0,u.y)*2,at-Vector3(u.x,0,u.y)*2)
+	await steps.call(10)
+	var wrecks := func() -> int: return traffic.vehicles.filter(func(npc): return npc.loose).size()
+	var before: int = wrecks.call()
+	await steps.call(200)
+	check(before>traffic.PILE+5 and wrecks.call()==traffic.PILE,"a pile of wrecks thins out behind the player",[before,wrecks.call()])
 
 func debris() -> void:
 	use("low")

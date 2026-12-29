@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "perua"
+model_id = "cosmo_jeep"
 seats = 4
 room = 4
 mass = 1350.0
@@ -15,7 +16,7 @@ turn_slow = 1.95
 turn_fast = 0.94
 reply = 13.0
 slip = 2.4
-size = Vector3(1.88, 1.62, 4.75)
+size = Vector3(1.88, 1.72, 4.45)
 axle = 1.45
 paint = Color(0.87, 0.33, 0.16, 1)
 cabin = Vector2(-0.95, 2.2)

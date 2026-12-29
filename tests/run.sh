@@ -19,7 +19,7 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		# Eleven processes each: they wait for the others to end, and for one another.
 		net|net_again) crowd="$crowd $name" ;;
 		# The other parts of view.gd need a screen.
-		view_play) suite $name --fixed-fps 60 -s tests/view.gd -- profiles alive fair ruins debris & ;;
+		view_play) suite $name --fixed-fps 60 -s tests/view.gd -- profiles alive fair ruins tunnel debris & ;;
 		view_steady) suite $name --fixed-fps 60 -s tests/view.gd -- opening lean pace & ;;
 		roads) suite $name -s tests/roads.gd -- graph rays blocks edge broken & ;;
 		roads_drive1) suite $name --fixed-fps 60 -s tests/roads.gd -- streets_1 & ;;
@@ -34,7 +34,7 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		blocks_scrape2) suite $name --fixed-fps 60 -s tests/blocks.gd -- scrape_2 & ;;
 		blocks_scrape3) suite $name --fixed-fps 60 -s tests/blocks.gd -- scrape_3 & ;;
 		blocks_corners) suite $name --fixed-fps 60 -s tests/blocks.gd -- corners & ;;
-		crowd) suite $name --fixed-fps 60 -s tests/crowd.gd -- population routine & ;;
+		crowd) suite $name --fixed-fps 60 -s tests/crowd.gd -- population routine distance untouched & ;;
 		crowd_cross) suite $name --fixed-fps 60 -s tests/crowd.gd -- crossings jump chain & ;;
 		crowd_push) suite $name --fixed-fps 60 -s tests/crowd.gd -- sidewalks reverse cornered & ;;
 		crowd_wreck) suite $name --fixed-fps 60 -s tests/crowd.gd -- weaving debris chase & ;;
@@ -60,6 +60,9 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		# The real map, driven through in four places.
 		life) suite $name --fixed-fps 60 -s tests/life.gd -- start paulista centro & ;;
 		life_east) suite $name --fixed-fps 60 -s tests/life.gd -- se baixada & ;;
+		# The squares, Rua 25 de Março and the shops.
+		places) suite $name --fixed-fps 60 -s tests/places.gd -- map se marco paulista & ;;
+		places_more) suite $name --fixed-fps 60 -s tests/places.gd -- republica comum & ;;
 		*) suite $name --fixed-fps 60 -s tests/$name.gd & ;;
 	esac
 done

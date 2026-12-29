@@ -96,7 +96,7 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 			for file in $("$adb" shell run-as $app ls files/views 2>/dev/null | tr -d '\r' | grep -E '^(occluded|hole)_'); do
 				"$adb" exec-out run-as $app cat "files/views/$file" >"build/views/$file"
 			done ;;
-		view_play) suite $name TestView true 400 profiles alive fair ruins debris ;;
+		view_play) suite $name TestView true 400 profiles alive fair ruins tunnel debris ;;
 		view_steady) suite $name TestView false 200 opening lean pace panel ;;
 		drive) suite $name TestDrive true 240 ;;
 		alley) suite $name TestAlley true 240 ;;

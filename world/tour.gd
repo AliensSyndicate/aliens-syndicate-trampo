@@ -9,6 +9,7 @@ const Streets = preload("streets.gd")
 const Walks = preload("crowd/walks.gd")
 const Profile = preload("view/profile.gd")
 const Traffic = preload("traffic.gd")
+const VehicleMaterials = preload("materials/vehicle_materials.gd")
 # The automatic drives start near these places.
 const SIGHTS := [Vector2(-470,688),Vector2(-556,-141),Vector2(-251,-351),Vector2(205,300)]
 var route_index := 0
@@ -88,7 +89,6 @@ func _ready() -> void:
 	add_child(traffic)
 	add_child(crowd)
 	add_child(work)
-	traffic.broke.connect(crowd.scatter)
 	traffic.struck.connect(crowd.crash)
 	add_child(sparks)
 	traffic.felt.connect(blow)
@@ -160,8 +160,10 @@ func next() -> void:
 
 func at(offset: float) -> Vector3:
 	var p := path.sample_baked(fposmod(distance+offset,path.get_baked_length()))
-	# The line was drawn before the ground under most of it was there.
-	return Soil.ground(Vector2(p.x,p.z))
+	# The line was drawn before the ground under most of it was there. In a tunnel, or on
+	# a viaduct, the line knows better.
+	var here := Soil.ground(Vector2(p.x,p.z))
+	return p if absf(p.y-here.y)>1 and streets.on_ramp(p) else here
 
 func _physics_process(delta: float) -> void:
 	if not landed:
@@ -187,10 +189,8 @@ func _physics_process(delta: float) -> void:
 				costs.net += Time.get_ticks_usec()-began
 			if owed==0:
 				was = before
-				traffic.walkers = crowd.on_road()
 			traffic.step(delta,car,$Camera)
 			owed += 1
-			crowd.passed.append_array(traffic.flow.due)
 			# Called by hand, as tests do, there is no picture to wait for.
 			if not is_physics_processing():
 				people(delta)
@@ -210,12 +210,14 @@ func _physics_process(delta: float) -> void:
 # them. People, by far the most expensive, take them together, right before the picture:
 # otherwise a phone that falls behind has even more to do, and never catches up.
 func _process(_dt: float) -> void:
+	if stage and stage.sky:
+		VehicleMaterials.apply_environment(0.0, stage.sky.wet, stage.sky.rain)
 	if owed>0 and not paused:
 		people(1.0/Engine.physics_ticks_per_second)
 
 func people(step: float) -> void:
 	if net:
-		crowd.passed.append_array(traffic.catch_up())
+		traffic.catch_up()
 		var began := Time.get_ticks_usec()
 		net.dress(step*owed)
 		costs.net += Time.get_ticks_usec()-began
@@ -295,8 +297,8 @@ func blow(at: Vector3,push: Vector3,npc: Node) -> void:
 	tremble(lost.length()/12+push.length()/120)
 	knock(npc.mass,push.length())
 	car.jolt(-lost)
-	if npc.kind<=traffic.Body.Kind.TRUCK:
-		sparks.burst(at,push,npc.key[1])
+	if traffic.Body.drives(npc.kind):
+		sparks.burst(at,push,npc.fleet_entry.get("body", npc.key[1]))
 	else:
 		sparks.burst(at,push*0.5,sparks.DUST)
 

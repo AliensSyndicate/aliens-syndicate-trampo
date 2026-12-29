@@ -37,8 +37,7 @@ func run() -> void:
 	for opt: Array in OPTIONS:
 		var id: String = opt[0]
 		var tex: Texture2D = load(opt[1])
-		roads_mat.set_shader_parameter("tex_walk_paul", tex)
-		roads_mat.set_shader_parameter("tex_walk_hist", tex)
+		roads_mat.set_shader_parameter("tex_walk", tex)
 		for i in 12:
 			await process_frame
 		var img := root.get_viewport().get_texture().get_image()

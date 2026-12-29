@@ -26,8 +26,10 @@ const Phase = Match.Phase
 # Steps between two pictures of the match: 20 of them each second.
 const BEAT := 3
 # Vehicles closer than this are told twice as often as they change their mind; the
-# others seldom, since their lane says where they are.
+# others seldom, since their lane says where they are. A wreck that lies still, or whoever
+# is parked, has nothing new to say: often enough for a phone not to take it for gone.
 const NEAR := 90.0
+const LYING := 8
 const SEEN := 235.0
 const MOST := 90
 # A blow is believed when it happened this close to where both are here, in metres.
@@ -394,7 +396,7 @@ func judge(s: Seat,pose: Wire.Pose) -> String:
 	if gone_by>s.budget:
 		return "distance"
 	var ground := Soil.height(Vector2(pose.at.x,pose.at.z))
-	if pose.at.y<ground-4 or pose.at.y>ground+9:
+	if (pose.at.y<ground-4 or pose.at.y>ground+9) and not streets.on_ramp(pose.at,4,9):
 		return "height"
 	if gone_by>0.4:
 		rays.from = before.at+Vector3.UP
@@ -570,7 +572,8 @@ func picture() -> void:
 			near.resize(MOST)
 		for pair: Array in near:
 			var npc: Body = pair[1]
-			if (round_+npc.id)%(2 if npc.loose or pair[0]<NEAR*NEAR else 6)==0:
+			var lies: bool = npc.parked or npc.loose and (npc.sleeping or npc.freeze)
+			if (round_+npc.id)%(LYING if lies else (2 if npc.loose or pair[0]<NEAR*NEAR else 6))==0:
 				Wire.put_vehicle(b,npc,streets)
 				if b.get_size()>1250:
 					# Another one, so that a lost packet never costs all of them.

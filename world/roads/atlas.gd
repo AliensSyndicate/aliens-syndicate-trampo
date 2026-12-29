@@ -176,14 +176,20 @@ const STEEP := 0.23
 const RUN := 14.0
 
 # How much traffic and how many people each kind of street is meant to have, compared
-# with an avenue and with a street of shops. Nothing reads it yet: it is for the
-# densities of the regions, GDD 12.3.1.
+# with an avenue and with a street of shops: the densities of the regions, GDD 12.3.1.
+# The traffic reads the first number, see streets.gd.
 const DENSITIES := {
 	"main":[1.0,0.7],"secondary":[0.8,0.6],"cross":[0.5,0.4],"local":[0.35,0.3],"residential":[0.25,0.2],"shopping":[0.3,1.0],
 	"shortcut":[0.2,0.3],"ring":[0.9,0.4],"ramp":[0.8,0.0],"tunnel":[1.0,0.0],"viaduct":[1.0,0.1],
 }
 # Streets with a density of their own.
 const CROWDED := {"Avenida Paulista":[1.0,1.0],"Rua Vinte e Cinco de Março":[0.4,2.0],"Praça da Sé":[0.6,1.0],"Rua Roberto Simonsen":[0.4,1.0],"Praça Clóvis Beviláqua":[0.6,1.0],"Praça Doutor João Mendes":[0.7,1.0]}
+
+# How fast the traffic goes on each kind of street, in metres per second, before every
+# driver adds a bit of their own.
+const PACES := {"main":10.5,"secondary":9.5,"cross":8.5,"local":8.0,"residential":7.0,"shopping":5.0,"shortcut":7.0,"ring":10.5,"ramp":10.0,"tunnel":12.0,"viaduct":11.0}
+# Streets with a pace of their own. In the Rua 25 de Março people walk on the asphalt.
+const SLOW := {"Rua Vinte e Cinco de Março":2.8,"Avenida Vinte e Três de Maio":12.0,"Avenida Radial Leste-Oeste":12.0,"Praça da Sé":7.0}
 
 # Roads on levels of their own. They touch the network only at both ends: whatever
 # they cross on the way goes over or under them. "open" is how far from each end the

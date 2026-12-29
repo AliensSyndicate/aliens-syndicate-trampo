@@ -232,7 +232,7 @@ func bars() -> void:
 	car.speed = car.top_speed*Car.NITRO
 	dash._process(0)
 	check(usual>0.7 and usual<0.78 and dash.pace==1 and dash.shown==roundi(car.top_speed*Car.NITRO*3.6),"red only with nitro",[snappedf(usual,0.01),dash.shown])
-	check(absf(dash.bars.position.y+dash.BARS.y/2-(dash.box().get_center().y))<10,"the number is beside the middle of the bars")
+	check(dash.box().encloses(dash.bars.get_rect()),"the bars sit cleanly inside the dash")
 	car.speed = 0
 
 func list() -> void:

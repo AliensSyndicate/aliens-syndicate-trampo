@@ -276,13 +276,16 @@ func outer_loop() -> Array:
 # --- for the rest of the game -----------------------------------------------
 
 # The same roads as plain tables of straight stretches: points [x,z,level] and
-# stretches [from,to,name,width,level,oneway]. Level 0 is the ground, where traffic
-# and people are; the ramps, tunnels and decks of the other levels are -1 and 1.
+# stretches [from,to,name,width,level,oneway,density of the traffic,its pace]. Level 0 is
+# the ground, where people are; the ramps, tunnels and decks of the other levels are -1
+# and 1, and "DECKS" has the line of each of them with its heights.
 var plain := {}
 
 func tables() -> Dictionary:
 	if not plain.is_empty():
 		return plain
+	const Atlas = preload("atlas.gd")
+	var decks := {}
 	var points := []
 	var lines := []
 	for n in nodes:
@@ -293,18 +296,21 @@ func tables() -> Dictionary:
 			line.append(Vector2(p.x,p.z))
 		var before: int = e.from
 		var kept := thin(line,0.2)
+		if e.level!=0:
+			decks.get_or_add(e.name,[]).append(e.path)
+		var pace: float = Atlas.SLOW.get(e.name,Atlas.PACES[e.kind])
 		for i in range(1,kept.size()):
 			var to: int = e.to
 			if i<kept.size()-1:
 				to = points.size()
 				points.append([snappedf(kept[i].x,0.01),snappedf(kept[i].y,0.01),e.level])
-			lines.append([before,to,e.name,e.width,e.level,int(e.oneway)])
+			lines.append([before,to,e.name,e.width,e.level,int(e.oneway),e.cars,pace])
 			before = to
 	var parks := []
 	for b in blocks:
 		if b.kind=="parque":
 			parks.append(b.outline)
-	plain = {"NODES":points,"EDGES":lines,"PARKS":parks,"SPACES":spaces}
+	plain = {"NODES":points,"EDGES":lines,"PARKS":parks,"SPACES":spaces,"DECKS":decks}
 	return plain
 
 # The fewest points that stay this close to the line (Douglas and Peucker).

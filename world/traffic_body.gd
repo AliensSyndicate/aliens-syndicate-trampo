@@ -3,19 +3,23 @@ const Mesher = preload("mesher.gd")
 const Ranges = preload("view/ranges.gd")
 const Tiers = preload("tiers.gd")
 const Impact = preload("impact.gd")
+const VehicleMaterials = preload("materials/vehicle_materials.gd")
+const FleetCatalog = preload("fleet_catalog.gd")
 
-enum Kind { BIKE, CAR, VAN, TRUCK, CONE, BARRICADE, POLE, TREE, CART, SIGNAL, BIN, CRATES, BENCH, SIGN, VASE, BOOTH, STALL }
+enum Kind { BIKE, CAR, VAN, TRUCK, CONE, BARRICADE, POLE, TREE, CART, SIGNAL, BIN, CRATES, BENCH, SIGN, VASE, BOOTH, STALL, BUS }
 const SIZES := [Vector3(0.7,1.1,2),Vector3(1.8,1.45,4.1),Vector3(2,2.3,5.4),Vector3(2.4,3.1,8),Vector3(0.5,0.75,0.5),Vector3(2.4,1.1,0.55),
 	Vector3(0.3,6.4,0.3),Vector3(0.45,5.7,0.45),Vector3(1.9,2.4,1.1),Vector3(0.3,6.8,0.3),
-	Vector3(0.55,1,0.55),Vector3(1.1,1.3,0.6),Vector3(1.7,0.9,0.55),Vector3(0.7,2.6,0.14),Vector3(0.8,1.3,0.8),Vector3(0.9,2.2,0.8),Vector3(1.9,2.3,1.3)]
+	Vector3(0.55,1,0.55),Vector3(1.1,1.3,0.6),Vector3(1.7,0.9,0.55),Vector3(0.7,2.6,0.14),Vector3(0.8,1.3,0.8),Vector3(0.9,2.2,0.8),Vector3(1.9,2.3,1.3),
+	Vector3(2.45,3.05,10.4)]
 const MASSES := [190.0,1100.0,2100.0,5400.0,6.0,24.0,160.0,220.0,150.0,260.0,
-	14.0,30.0,60.0,22.0,70.0,80.0,90.0]
+	14.0,30.0,60.0,22.0,70.0,80.0,90.0,9500.0]
 # Kinds that swap to pre-cut sections when hit.
 const FRAGILE := [Kind.BARRICADE,Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL,Kind.CRATES,Kind.BENCH,Kind.SIGN,Kind.VASE,Kind.BOOTH,Kind.STALL]
 # Cards of these kinds keep their heading, since their arms point to the road.
 const FIXED := [Kind.BARRICADE,Kind.POLE,Kind.SIGNAL,Kind.BENCH,Kind.SIGN]
 # How each category of vehicle answers to a blow.
-const IMPACTS: Array[Impact] = [preload("impacts/bike.tres"),preload("impacts/car.tres"),preload("impacts/van.tres"),preload("impacts/truck.tres")]
+const IMPACTS := {Kind.BIKE:preload("impacts/bike.tres"),Kind.CAR:preload("impacts/car.tres"),Kind.VAN:preload("impacts/van.tres"),
+	Kind.TRUCK:preload("impacts/truck.tres"),Kind.BUS:preload("impacts/bus.tres")}
 # Whoever shares less than this part of its width with what it hits only grazes it.
 const FULL := 0.45
 const BLACK := Color("192337")
@@ -46,6 +50,12 @@ var still := 0.0
 # Metres to the right of the middle of the lane, and where it is heading.
 var offset := 0.0
 var target_offset := 0.0
+# Standing by the kerb for the whole time, out of the lanes.
+var parked := false
+# How fast this driver goes, next to the others of the same street.
+var temper := 1.0
+# In a tunnel or on a viaduct, away from whoever is on the ground there.
+var aloft := false
 var yaw := 0.0
 var tilt := Vector2.INF
 # Objects: where they stand, one of the places of streets.gd.
@@ -105,11 +115,19 @@ var distant := false
 var native_lods := false
 var parts: Array = []
 var hull := BoxShape3D.new()
+var fleet_entry: Dictionary = {}
+var pending_mesh := ""
+# Last dynamic light bitmask (0=off, 1=brake, 2=hazard) to avoid redundant GPU calls.
+var light_mask := -1
 # In a match on the network: what the server last said about it. See net/guest.gd.
 var echo: RefCounted
 
+# Everything else stands on the sidewalk.
+static func drives(type: int) -> bool:
+	return type<=Kind.TRUCK or type==Kind.BUS
+
 # What it is. Vehicles may turn into another one while they are out of sight.
-func become(type: int,paint: Color) -> void:
+func become(type: int,paint: Color,fleet_seed := -1) -> void:
 	kind = type
 	size = SIZES[kind]
 	mass = MASSES[kind]
@@ -119,6 +137,53 @@ func become(type: int,paint: Color) -> void:
 		library[key] = build(kind,paint)
 	parts = library[key].parts
 	model.mesh = library[key].whole
+	model.position.y = 0.0
+	pending_mesh = ""
+	light_mask = -1
+	if drives(kind):
+		assign_fleet(fleet_seed if fleet_seed>=0 else id)
+
+# Assigns standardized appearance (model, vibrant color, Brazilian livery, siren)
+# deterministically from the vehicle slot ID without duplicating meshes or textures.
+func assign_fleet(seed_id: int) -> void:
+	if not drives(kind):
+		return
+	fleet_entry = FleetCatalog.pick(seed_id,kind)
+	fleet_entry.seed_id = seed_id
+	var mesh_id: String = fleet_entry.id
+	if fleet_entry.pack!="procedural" and FleetCatalog.has_asset(mesh_id):
+		var loaded := FleetCatalog.fetch_mesh(mesh_id)
+		if loaded:
+			_apply_fleet_mesh(loaded)
+			pending_mesh = ""
+		else:
+			pending_mesh = mesh_id
+	else:
+		pending_mesh = ""
+	VehicleMaterials.paint_instance(model,fleet_entry.body,fleet_entry.accent,fleet_entry.livery,fleet_entry.siren)
+	VehicleMaterials.set_lights(model,0.0,0.0,0.0,0.0)
+	light_mask = 0
+
+func _apply_fleet_mesh(mesh: ArrayMesh) -> void:
+	model.mesh = mesh
+	# Baked fleet meshes sit on ground Y=0; Body origin sits at collider center (size.y/2).
+	model.position.y = -size.y * 0.5 - mesh.get_aabb().position.y
+
+# Completes an async background mesh swap without blocking the frame.
+func poll_mesh() -> void:
+	if pending_mesh.is_empty():
+		return
+	var loaded := FleetCatalog.fetch_mesh(pending_mesh)
+	if loaded:
+		_apply_fleet_mesh(loaded)
+		pending_mesh = ""
+
+func update_lights(braking: bool,hazard: bool) -> void:
+	var mask := (1 if braking else 0)|(2 if hazard else 0)
+	if mask==light_mask:
+		return
+	light_mask = mask
+	VehicleMaterials.set_lights(model,0.0,1.0 if braking else 0.0,0.0,1.0 if hazard else 0.0)
 
 func setup(type: int,paint: Color) -> void:
 	become(type,paint)
@@ -160,15 +225,16 @@ func modelled() -> float:
 # One intact mesh, plus the same geometry cut into sections for breakable kinds.
 static func build(type: int,paint: Color) -> Dictionary:
 	var lift: Vector3 = Vector3.UP*SIZES[type].y/2
-	var whole := Mesher.new()
+	var is_veh := drives(type)
+	var whole := Mesher.new(is_veh,SIZES[type].y)
 	var simpler := []
 	var cut := []
 	# Vehicles are always the same solid model, with fewer and fewer faces. What is
 	# farther than the reach of the player is drawn without the ends of its posts.
-	if type<=Kind.TRUCK:
+	if is_veh:
 		for level in [1,2,3]:
 			simpler.append(outline(type,paint,level))
-	var lean := outline(type,paint,1).commit() if type>Kind.TRUCK else null
+	var lean: ArrayMesh = null if is_veh else outline(type,paint,1).commit()
 	for section in sections(type,paint):
 		var bounds := AABB(section[0][0],Vector3.ZERO)
 		for piece in section:
@@ -184,13 +250,13 @@ static func build(type: int,paint: Color) -> Dictionary:
 					target[0].box(piece[0]-target[1],piece[1],piece[2])
 		if type in FRAGILE:
 			cut.append({mesh=part.commit(),center=center-lift,size=bounds.size})
-	return {whole=whole.commit(simpler,Ranges.open().vehicle),parts=cut,card=picture(type,paint) if type>Kind.TRUCK else null,lean=lean}
+	return {whole=whole.commit(simpler,Ranges.open().vehicle),parts=cut,card=null if drives(type) else picture(type,paint),lean=lean}
 
 # The same boxes with less detail. 1: wheels with six sides, thin posts without ends.
 # 2: square wheels and no small pieces. 3: no wheels.
 static func outline(type: int,paint: Color,level: int) -> Mesher:
 	var lift: Vector3 = Vector3.UP*SIZES[type].y/2
-	var tool := Mesher.new()
+	var tool := Mesher.new(drives(type),SIZES[type].y)
 	for section in sections(type,paint):
 		for piece in section:
 			var at: Vector3 = piece[0]-lift
@@ -201,7 +267,7 @@ static func outline(type: int,paint: Color,level: int) -> Mesher:
 				elif level==2:
 					tool.box(at,body*Vector3(1,0.92,0.92),piece[2])
 			elif level==1 or body.x*body.y*body.z>0.03:
-				tool.box(at,body,piece[2],type<=Kind.TRUCK or body.x>0.3)
+				tool.box(at,body,piece[2],drives(type) or body.x>0.3)
 	return tool
 
 # Distant stand-in: the front view of the very same boxes as coloured panels.
@@ -300,6 +366,21 @@ static func sections(type: int,paint: Color) -> Array:
 			list.append([Vector3(0,0.61,0),Vector3(0.58,0.45,1.35),paint])
 			list.append([Vector3(0,0.9,0.22),Vector3(0.45,0.15,0.82),BLACK])
 			list.append([Vector3(0,1,-0.71),Vector3(w,0.11,0.14),BLACK])
+		Kind.BUS:
+			# A city bus: a white roof, windows all along it, and its doors on the right.
+			list.append([Vector3(0,0.86,0),Vector3(w,1.12,l),paint])
+			list.append([Vector3(0,1.96,0),Vector3(w*0.97,1.1,l*0.995),GLASS])
+			list.append([Vector3(0,2.76,0),Vector3(w,0.5,l),paint])
+			list.append([Vector3(0,3.03,0),Vector3(w*0.9,0.06,l*0.96),Color("e8ebee")])
+			for i in 6:
+				list.append([Vector3(0,1.96,l*(-0.4+0.16*i)),Vector3(w*0.99,1.12,0.12),paint])
+			for z in [-0.38,-0.02,0.3]:
+				list.append([Vector3(w/2,1.3,l*z),Vector3(0.05,2,1.15),Color("bdc6cf")])
+			list.append([Vector3(0,2.74,-l/2),Vector3(1.7,0.3,0.06),BLACK])
+			list.append([Vector3(0.2,2.74,-l/2-0.02),Vector3(0.9,0.14,0.05),Color("ffb52e")])
+			for side in [-1,1]:
+				list.append([Vector3(side*w*0.38,0.75,l/2),Vector3(0.3,0.3,0.06),Color("fa3325")])
+				list.append([Vector3(side*w*0.37,0.62,-l/2),Vector3(0.42,0.2,0.06),Color("fff5c6")])
 		_:
 			list.append([Vector3(0,0.62,0),Vector3(w,0.69,l),paint])
 			var cab := 2.35 if type==Kind.TRUCK else l*0.68
@@ -324,7 +405,7 @@ func watch(on: bool) -> void:
 	max_contacts_reported = 3 if on else 0
 	contact_monitor = on
 	# Rolling bodies slide further than debris, so a push keeps its momentum.
-	if kind<=Kind.TRUCK:
+	if drives(kind):
 		if not rolling:
 			rolling = PhysicsMaterial.new()
 			rolling.friction = 0.45
@@ -332,7 +413,7 @@ func watch(on: bool) -> void:
 
 func chain(other: Node) -> void:
 	if not echo and loose and other.has_method("strike") and not other.loose and linear_velocity.length()>4:
-		var blow := Blow.between(transform,size,other.transform,other.size,linear_velocity-other.motion) if other.kind<=Kind.TRUCK else null
+		var blow := Blow.between(transform,size,other.transform,other.size,linear_velocity-other.motion) if drives(other.kind) else null
 		other.call_deferred("strike",linear_velocity*minf(1,mass/other.mass),position,blow)
 
 static func flat(v: Vector3) -> Vector3:
@@ -426,7 +507,7 @@ func strike(incoming: Vector3,origin: Vector3,blow: Blow = null,weight := 1000.0
 	watch(not kind in FRAGILE)
 	freeze = false
 	sleeping = false
-	if kind<=Kind.TRUCK:
+	if drives(kind):
 		throw(way*closing,blow.at if blow else position-way*size.z/2,weight)
 		return
 	var direction := relative.normalized()
@@ -443,7 +524,7 @@ func strike(incoming: Vector3,origin: Vector3,blow: Blow = null,weight := 1000.0
 # around; from the side, or hard enough, it leaves the ground and rolls over the way it
 # is going.
 func throw(push: Vector3,at: Vector3,weight: float) -> void:
-	var rule := IMPACTS[kind]
+	var rule: Impact = IMPACTS[kind]
 	var way := push.normalized()
 	var gain := minf(26,push.length()*rule.push*might(weight))
 	var over := maxf(0,gain-rule.hold)
@@ -465,7 +546,7 @@ func shove(incoming: Vector3,origin: Vector3,blow: Blow = null,weight := 1000.0)
 	if closing<0.1:
 		return Vector3.ZERO
 	sleeping = false
-	var power := IMPACTS[kind].push*might(weight) if kind<=Kind.TRUCK else strength()
+	var power: float = IMPACTS[kind].push*might(weight) if drives(kind) else strength()
 	var arm := (blow.at if blow else origin)-position
 	var side := clampf(away.x*arm.z-away.z*arm.x,-1,1)
 	linear_velocity += away*closing*minf(1,power) + Vector3.UP*clampf((closing-7)*0.3*power,0,5)
@@ -474,7 +555,7 @@ func shove(incoming: Vector3,origin: Vector3,blow: Blow = null,weight := 1000.0)
 
 # Share of the speed of the blow that the driver loses.
 func resistance(weight := 1000.0) -> float:
-	return (IMPACTS[kind].loss if kind<=Kind.TRUCK else clampf(mass/10000,0.005,0.48))/might(weight)
+	return (IMPACTS[kind].loss if drives(kind) else clampf(mass/10000,0.005,0.48))/might(weight)
 
 # Swap the intact model for its pre-cut sections at the same transform.
 func break_apart(impact: Vector3) -> void:

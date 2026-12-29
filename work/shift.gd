@@ -595,7 +595,8 @@ func hand_over(a: Agent,inward: bool) -> void:
 	a.fixed = true
 	a.goal = a.home
 	a.after = Mode.STAND
-	a.mode = Mode.GO
+	# Holds it out, or takes it, and then walks back.
+	crowd.gesture(a,"hand",1.5 if inward else -1.5)
 
 # Whoever is waiting for the food or for the boxes comes down while nobody looks.
 func welcome(must := false) -> void:
@@ -625,7 +626,7 @@ func aim() -> void:
 	var here := Vector2(car.position.x,car.position.z)
 	var nose := Vector2(-car.basis.z.x,-car.basis.z.z)
 	var stop := job.target()
-	route = routes.find(routes.locate(here,nose),nose,[stop.way,stop.along])
+	route = routes.find(routes.locate(here,nose,car.position.y),nose,[stop.way,stop.along])
 	along = 0
 	in_sight = false
 

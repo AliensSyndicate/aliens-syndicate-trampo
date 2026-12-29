@@ -9,3 +9,5 @@ build/
 __pycache__/
 # Gataki's free sample and its converted resources stay in the local game.
 /art/gataki/
+# Third-party itch.io vehicle packs and their normalized resources stay local.
+/art/fleet/

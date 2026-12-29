@@ -5,18 +5,28 @@ extends RefCounted
 # adds about a second to entering the game on a Galaxy S10.
 const Ranges = preload("view/ranges.gd")
 const SurfaceMats = preload("materials/city_surface_materials.gd")
+const VehicleMaterials = preload("materials/vehicle_materials.gd")
 static var paint: Material
 var tool := SurfaceTool.new()
+var vehicle_mode := false
+var height_span := 1.0
 
-func _init() -> void:
+func _init(as_vehicle := false, total_height := 1.0) -> void:
+	vehicle_mode = as_vehicle
+	height_span = maxf(0.1, total_height)
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_smooth_group(-1)
 	if not paint:
 		paint = SurfaceMats.props()
 
+func _add_v(v: Vector3) -> void:
+	if vehicle_mode:
+		tool.set_uv(Vector2(tool.get_meta("role", 0.0), clampf((v.y + height_span * 0.5) / height_span, 0.0, 1.0)))
+	tool.add_vertex(v)
+
 func quad(a: Vector3,b: Vector3,c: Vector3,d: Vector3) -> void:
 	for v in [a,b,c,a,c,d]:
-		tool.add_vertex(v)
+		_add_v(v)
 
 func prism(low: Array,high: Array,closed := true) -> void:
 	var count := low.size()
@@ -27,10 +37,12 @@ func prism(low: Array,high: Array,closed := true) -> void:
 		return
 	for i in range(1,count-1):
 		for v in [high[0],high[i],high[i+1],low[0],low[i+1],low[i]]:
-			tool.add_vertex(v)
+			_add_v(v)
 
 func box(center: Vector3,size: Vector3,color: Color,closed := true) -> void:
 	tool.set_color(color.srgb_to_linear())
+	if vehicle_mode:
+		tool.set_meta("role", VehicleMaterials.role_for_color(color))
 	var h := size/2
 	var low := []
 	for corner in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
@@ -40,6 +52,8 @@ func box(center: Vector3,size: Vector3,color: Color,closed := true) -> void:
 # Wheel with its axis along X.
 func drum(center: Vector3,radius: float,width: float,color: Color,sides := 12) -> void:
 	tool.set_color(color.srgb_to_linear())
+	if vehicle_mode:
+		tool.set_meta("role", VehicleMaterials.ROLE_TIRE)
 	var low := []
 	for i in sides:
 		var a := i*TAU/sides
@@ -49,6 +63,8 @@ func drum(center: Vector3,radius: float,width: float,color: Color,sides := 12) -
 # Upright panel, visible from both sides.
 func panel(center: Vector3,size: Vector3,color: Color) -> void:
 	tool.set_color(color.srgb_to_linear())
+	if vehicle_mode:
+		tool.set_meta("role", VehicleMaterials.role_for_color(color))
 	var x := Vector3.RIGHT*size.x/2
 	var y := Vector3.UP*size.y/2
 	quad(center-x+y,center+x+y,center+x-y,center-x-y)
@@ -60,10 +76,13 @@ func panel(center: Vector3,size: Vector3,color: Color) -> void:
 func commit(simpler: Array = [],metres := PackedFloat32Array()) -> ArrayMesh:
 	var all := arrays()
 	var levels := {}
+	var attrs: Array[int] = [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR]
+	if vehicle_mode:
+		attrs.append(Mesh.ARRAY_TEX_UV)
 	for i in simpler.size():
 		var other: Array = simpler[i].arrays()
 		var first: int = all[Mesh.ARRAY_VERTEX].size()
-		for part: int in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR]:
+		for part: int in attrs:
 			all[part] = all[part]+other[part]
 		var order := PackedInt32Array()
 		for k: int in other[Mesh.ARRAY_INDEX]:
@@ -71,7 +90,7 @@ func commit(simpler: Array = [],metres := PackedFloat32Array()) -> ArrayMesh:
 		levels[Ranges.edge(metres[i])] = order
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,all,[],levels)
-	mesh.surface_set_material(0,paint)
+	mesh.surface_set_material(0,VehicleMaterials.master() if vehicle_mode else paint)
 	return mesh
 
 func arrays() -> Array:

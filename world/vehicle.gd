@@ -5,6 +5,7 @@ extends Resource
 const NAMES := ["hatch","sedan","perua","van"]
 const Preferences = preload("../services/preferences.gd")
 @export var id := "hatch"
+@export var model_id := ""
 @export_group("Work")
 # People besides the driver, and boxes: two separate limits.
 @export var seats := 3

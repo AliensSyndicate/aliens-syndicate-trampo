@@ -10,6 +10,8 @@ const Ruins = preload("ruins.gd")
 const Scatter = preload("view/scatter.gd")
 const Shades = preload("view/shades.gd")
 const Profile = preload("view/profile.gd")
+const FleetScaler = preload("view/fleet_scaler.gd")
+const VehicleMaterials = preload("materials/vehicle_materials.gd")
 # A body has just been swapped for its pieces.
 signal broke(npc: Node)
 # Something at rest or on its lane was hit: by whom it came from, and how fast.
@@ -19,6 +21,8 @@ signal felt(at: Vector3,push: Vector3,npc: Node)
 # The same blow as it was given, for whoever has to hear of it: see net/client.gd.
 signal dealt(npc: Node,incoming: Vector3,origin: Vector3,blow: RefCounted)
 const COLORS := [Color("e34936"),Color("158887"),Color("f9edca"),Color("2874ce"),Color("bdc3c9"),Color("942d53")]
+# Of the buses.
+const LIVERIES := [Color("c8372d"),Color("1f6fb2"),Color("2f8f4e")]
 # Room that the traffic leaves around it while people get in and out.
 const BERTH := Vector3(2.2,0,4)
 # Chaos budget: past it, props topple whole instead of splitting.
@@ -28,6 +32,18 @@ const MAX_BREAKS := 4
 # follow the driver, and change place only where nobody sees it. These are for each
 # player; those who are close to one another share the same ones.
 const VEHICLES := 60
+# Metres of lane for each of them on an avenue. Elsewhere there are as many fewer as
+# the street is meant to have, see atlas.gd: where all the streets around are quiet,
+# fewer than VEHICLES are about.
+const SPACING := 45.0
+# One in so many is parked, where there is a street for it, this far from the corners
+# and from each other.
+const PARKED := 6
+const CORNER := 15.0
+const SNUG := 1.6
+# So many wrecks around each player are kept for as long as somebody may see them. With
+# more, they leave as soon as they are out of the picture: no junction fills up for good.
+const PILE := 10
 # Enough for 19 out of 20 places of the city; elsewhere the nearest ones are bodies.
 const STOCK := {Body.Kind.POLE:30,Body.Kind.TREE:40,Body.Kind.CART:8,Body.Kind.CONE:32,Body.Kind.BARRICADE:6,Body.Kind.SIGNAL:16,
 	Body.Kind.BIN:30,Body.Kind.CRATES:20,Body.Kind.BENCH:12,Body.Kind.SIGN:12,Body.Kind.VASE:20,Body.Kind.BOOTH:11,Body.Kind.STALL:12}
@@ -66,10 +82,18 @@ var waiting: Array[Body] = []
 # Ways around each of the places, and how many vehicles there are.
 var around: Array[Array] = []
 var company := PackedInt32Array()
+# How many each player should have around, by the streets that are there, and the share of
+# each of those streets, added up.
+var quota := PackedInt32Array()
+var shares: Array[PackedFloat32Array] = []
+# Those of them where one may park.
+var bays: Array[Array] = []
 # Kinds that are drawn beyond REACH.
 var drawing := {}
 var scatter := Scatter.new()
 var shades := Shades.new()
+var scaler := FleetScaler.new()
+var base_lod := 1.0
 # What is broken, as every player must see it.
 var ruins := Ruins.new()
 var finer := 1.0
@@ -130,7 +154,8 @@ func _ready() -> void:
 
 # Kind and paint of a vehicle, by its number: the same everywhere.
 static func looks(i: int) -> Array:
-	return [[1,0,2,1,3,1,2,1,0,1][i%10],COLORS[(i+i/14*3)%COLORS.size()]]
+	var kind: int = [1,0,2,1,3,1,2,1,0,1,1,0,2,1,Body.Kind.BUS,1,2,1,0,1][i%20]
+	return [kind,LIVERIES[i/20%LIVERIES.size()] if kind==Body.Kind.BUS else COLORS[(i+i/14*3)%COLORS.size()]]
 
 # An object has just been knocked over or broken.
 func fallen(prop: Body,_relative: Vector3) -> void:
@@ -138,7 +163,9 @@ func fallen(prop: Body,_relative: Vector3) -> void:
 
 # The graphics profile. It changes how things look, never what they do.
 func adjust(profile: Profile) -> void:
-	finer = profile.lod
+	base_lod = profile.lod
+	finer = base_lod * scaler.lod_factor()
+	VehicleMaterials.set_detail(scaler.detail_factor() * (0.4 if profile.reflections == 0 else 1.0))
 	scatter.adjust(profile)
 	shades.adjust(profile)
 
@@ -149,8 +176,8 @@ func _exit_tree() -> void:
 
 func spawn(kind: int,paint: Color) -> Body:
 	var npc := Body.new()
-	npc.setup(kind,paint)
 	npc.id = fleet.size()
+	npc.setup(kind,paint)
 	npc.position = below(npc)
 	add_child(npc)
 	fleet.append(npc)
@@ -205,12 +232,18 @@ func look_from_all(all: PackedVector2Array) -> void:
 	if around.size()!=all.size():
 		around.resize(all.size())
 		company.resize(all.size())
+		quota.resize(all.size())
+		quota.fill(VEHICLES)
+		shares.resize(all.size())
+		bays.resize(all.size())
 
 func reset() -> void:
 	eyes.clear()
 	impacts = 0
 	breaks = 0
 	clock = 0
+	scaler.reset()
+	finer = base_lod
 	random.seed = 41
 	broken.clear()
 	walkers.clear()
@@ -231,16 +264,30 @@ func reset() -> void:
 # The first vehicles of a match.
 func populate() -> void:
 	for k in places.size():
-		around[k] = streets.ways_near(places[k],FAR)
-		count(k)
+		explore(k)
 		for npc in waiting.duplicate():
-			if company[k]>=VEHICLES:
+			if company[k]>=quota[k]:
 				break
 			for attempt in 200:
 				if summon(npc,14,k):
 					break
 
 # --- vehicles come and go ---------------------------------------------------
+
+# The streets around a player, and how much traffic belongs there.
+func explore(k: int) -> void:
+	around[k] = streets.ways_near(places[k],FAR)
+	var room := 0.0
+	var sums := PackedFloat32Array()
+	for way: Streets.Way in around[k]:
+		room += way.worth(places[k],FAR)
+		sums.append(room)
+	shares[k] = sums
+	bays[k] = around[k].filter(func(w): return w.bay>0)
+	quota[k] = mini(VEHICLES,ceili(room/SPACING))
+	if seats==1:
+		quota[k] = mini(quota[k],maxi(1,ceili(VEHICLES*scaler.density_factor(false))))
+	count(k)
 
 # Would any player notice something appearing or vanishing there?
 func watched(p: Vector3) -> bool:
@@ -269,38 +316,73 @@ func summon(npc: Body,close := CLOSE,k := 0) -> bool:
 	var nearby := around[k]
 	if nearby.is_empty():
 		return false
-	var way: Streets.Way = nearby[random.randi()%nearby.size()]
+	if npc.id%PARKED==PARKED-1 and npc.kind in [Body.Kind.CAR,Body.Kind.VAN]:
+		if not bays[k].is_empty():
+			return leave_parked(npc,bays[k][random.randi()%bays[k].size()],close,k)
+	# Longer, wider and busier streets get more of them.
+	var sums := shares[k]
+	var way: Streets.Way = nearby[mini(sums.bsearch(random.randf()*sums[-1]),nearby.size()-1)]
 	var margin := npc.size.z/2+1.5
-	# Longer and wider streets deserve more of them.
-	if way.length<margin*2+6 or random.randf()*160>way.length*way.lanes.size():
+	if way.length<margin*2+6 or npc.kind==Body.Kind.BUS and way.half<Flow.BROAD:
 		return false
 	var lane := random.randi()%way.lanes.size()
-	if npc.kind==Body.Kind.TRUCK:
+	if npc.size.z>7:
 		lane = way.lanes.size()-1
+		if not streets.leads_on(way,lane,npc.size.z):
+			lane -= 1
+			if lane<0 or not streets.leads_on(way,lane,npc.size.z):
+				return false
 	var distance := random.randf_range(margin,way.length-margin-4)
 	var p := way.at(distance)
 	var away := p.distance_to(places[k])
 	if away<close or away>FAR or places.size()>1 and Tiers.away(p)<close:
 		return false
 	for o: Body in way.cars:
-		if not o.turn and absf(o.distance-distance)<(o.size.z+npc.size.z)/2+7 and (o.lane==lane or absf(way.lanes[o.lane]+o.offset-way.lanes[lane])<2.4):
+		if not o.turn and absf(o.distance-distance)<(o.size.z+npc.size.z)/2+7 and (o.lane==lane or absf(way.lanes[o.lane]+o.offset-way.lanes[lane])<(o.size.x+npc.size.x)/2+0.6+absf(o.yaw)*o.size.z/2):
 			return false
 	if distance<30:
 		# Somebody may be coming out of the junction behind.
 		for o: Body in streets.knots[way.start].inside:
 			if o.plan and o.plan.to==way or o.turn and o.turn.to==way:
 				return false
-	for t: Flow.Hazard in walkers:
-		if Vector2(t.frame.origin.x,t.frame.origin.z).distance_squared_to(p)<400:
-			return false
+	if near_walkers(p):
+		return false
 	if way.twin:
 		for o: Body in way.twin.cars:
 			if o.offset<-0.6 and o.position.distance_to(Vector3(p.x,o.position.y,p.y))<30:
 				return false
-	var ground := Soil.ground(p)
-	if watched(ground):
+	if watched(way.ground(distance)):
 		return false
 	flow.enter(npc,way,lane,distance)
+	return settled(npc,k)
+
+func near_walkers(p: Vector2) -> bool:
+	for t: Flow.Hazard in walkers:
+		if Vector2(t.frame.origin.x,t.frame.origin.z).distance_squared_to(p)<400:
+			return true
+	return false
+
+# By the kerb, between two corners and apart from whoever is there already.
+func leave_parked(npc: Body,way: Streets.Way,close: float,k: int) -> bool:
+	var distance := random.randf_range(CORNER,way.length-CORNER)
+	var at := way.ground(distance,way.bay)
+	var p := Vector2(at.x,at.z)
+	var away := p.distance_to(places[k])
+	if away<close or away>FAR or places.size()>1 and Tiers.away(p)<close or near_walkers(p):
+		return false
+	for o: Body in way.parked:
+		if absf(o.distance-distance)<(o.size.z+npc.size.z)/2+SNUG:
+			return false
+	for stop in streets.stops:
+		if stop.distance_squared_to(p)<225:
+			return false
+	if watched(at):
+		return false
+	flow.park(npc,way,distance)
+	return settled(npc,k)
+
+# Is there really room for it there? Then it is.
+func settled(npc: Body,k: int) -> bool:
 	if not eyes.is_empty():
 		room.shape.size = npc.size+Vector3(0.4,-0.1,2)
 		room.transform = npc.next_slot
@@ -334,21 +416,22 @@ func put(npc: Body,way: Streets.Way,lane: int,distance: float) -> void:
 
 func renew() -> void:
 	if turn%8==0 or seats>1:
-		var k := flow.tick%places.size()
-		around[k] = streets.ways_near(places[k],FAR)
-		count(k)
+		explore(flow.tick%places.size())
 	# One or two are looked at in each step, for each player.
 	for i in seats:
 		var npc := vehicles[(flow.tick*seats+i)%vehicles.size()]
 		if npc.way and not npc.loose:
 			var away := Tiers.away(Vector2(npc.position.x,npc.position.z))
+			var excess := seats==1 and company[0]>quota[0] and away>CLOSE
 			# The city never seizes up: whoever is stuck out of sight starts elsewhere.
-			if (away>FAR or npc.still>45 and away>CLOSE) and not watched(npc.position):
+			if (away>FAR or excess or npc.still>45 and away>CLOSE) and not watched(npc.position):
 				put_away(npc)
+				if seats==1:
+					count(0)
 	for k in places.size():
 		if waiting.is_empty():
 			return
-		if seats>1 and company[k]>=VEHICLES:
+		if company[k]>=quota[k]:
 			continue
 		var next := waiting[flow.tick%waiting.size()]
 		for attempt in 8:
@@ -484,11 +567,22 @@ func list_wrecks() -> void:
 	broken = wrecked.duplicate()
 
 # A slow phone takes several steps for each picture: the shades need only the last.
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	VehicleMaterials.tick(dt)
+	if is_visible_in_tree() and driver:
+		if DisplayServer.get_name()!="headless" and Engine.time_scale==1 and scaler.sample(dt):
+			finer = base_lod * scaler.lod_factor()
+			VehicleMaterials.set_detail(scaler.detail_factor() * (0.4 if Profile.open().reflections == 0 else 1.0))
+			if get_viewport():
+				get_viewport().mesh_lod_threshold = 1.0/maxf(0.4,finer)
 	if moved and driver and is_visible_in_tree():
 		var began := Time.get_ticks_usec()
 		moved = false
 		shades.follow(vehicles,driver,driver.size)
+		for npc in vehicles:
+			if npc.visible:
+				npc.poll_mesh()
+				npc.update_lights(not npc.loose and (npc.cruise < npc.target_speed - 0.5 or npc.cruise < 0.2), npc.loose)
 		cost += Time.get_ticks_usec()-began
 
 # Undoes a step in which the solver threw something away, before it is drawn.
@@ -518,12 +612,14 @@ func beside(p: Vector3) -> float:
 # Whatever is loose keeps to what is possible, and is known to be seen or not.
 func steady(npc: Body,dt: float) -> void:
 	# Thrown over the boundary: stop simulating it, the usual rules bring it back.
-	var bottom := Soil.height(Vector2(npc.position.x,npc.position.z))-14
+	# In a tunnel the road itself is far below the ground.
+	var bottom := minf(Soil.height(Vector2(npc.position.x,npc.position.z)),npc.next_slot.origin.y)-14
 	if npc.position.y<bottom and not npc.freeze:
 		npc.freeze = true
 	npc.sane = settle(npc,npc.sane)
 	npc.calm(dt)
-	var seen := framed(npc.position,npc.size.z/2) or beside(npc.position)<32
+	var close := 32.0 if excess<=0 or npc.lane<0 else 14.0
+	var seen := framed(npc.position,npc.size.z/2) or beside(npc.position)<close
 	for i in npc.fragments.size():
 		var piece := npc.fragments[i]
 		npc.spots[i] = settle(piece,npc.spots[i])
@@ -532,15 +628,21 @@ func steady(npc: Body,dt: float) -> void:
 			piece.linear_velocity = piece.linear_velocity.limit_length(FLING)
 		if piece.position.y<bottom and not piece.freeze:
 			piece.freeze = true
-		if not seen and (framed(piece.position,0) or beside(piece.position)<32):
+		if not seen and (framed(piece.position,0) or beside(piece.position)<close):
 			seen = true
 	npc.unseen = 0.0 if seen else npc.unseen+dt
 
 # Once it lies still, a wreck is looked at only one step in so many: after a while there
 # are dozens of them.
 const DOZE := 8
+# Vehicles in pieces beyond those that are kept, see PILE.
+var excess := 0
 
 func look_after(dt: float) -> void:
+	if turn%DOZE==0:
+		excess = -PILE*places.size()
+		for npc in broken:
+			excess += int(npc.lane>=0)
 	for i in broken.size():
 		var npc := broken[i]
 		if not asleep(npc):
@@ -560,8 +662,9 @@ func asleep(npc: Body) -> bool:
 func recover(npc: Body,dt: float) -> void:
 	steady(npc,dt)
 	if npc.lane>=0:
-		if npc.unseen>=5:
+		if npc.unseen>=(5.0 if excess<=0 else 1.0):
 			put_away(npc)
+			excess -= 1
 		return
 	if npc.unseen<30 or beside(npc.next_slot.origin)<40:
 		return
@@ -596,7 +699,7 @@ func hit(car: CharacterBody3D) -> void:
 				var side := 1.0 if (piece.position-origin).dot(car.basis.x)>=0 else -1.0
 				piece.linear_velocity = car.velocity*0.6+car.basis.x*side*(3+car.speed*0.25)+Vector3.UP
 			continue
-		var vehicle: bool = npc.kind<=Body.Kind.TRUCK
+		var vehicle: bool = Body.drives(npc.kind)
 		if npc.loose:
 			var lost: Vector3 = npc.shove(car.velocity,origin,Body.Blow.between(probe.transform,box,npc.transform,npc.size),car.mass)
 			car.velocity -= lost

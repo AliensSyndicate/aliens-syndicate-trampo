@@ -109,7 +109,12 @@ func make() -> int:
 # From afar a texture is its mean colour.
 func mean(title: String) -> Color:
 	if not means.has(title):
-		var image := Image.load_from_file(ProjectSettings.globalize_path(Materials.roads().get_shader_parameter(title).resource_path))
+		var tex: Texture2D = Materials.roads().get_shader_parameter(title)
+		var image := tex.get_image() if tex else null
+		if not image or image.is_empty():
+			image = Image.load_from_file(ProjectSettings.globalize_path(tex.resource_path))
+		if image.is_compressed():
+			image.decompress()
 		var sum := Color(0,0,0)
 		var many := 0
 		for x in range(0,image.get_width(),4):
@@ -134,13 +139,13 @@ func worn(v: Color,z: float,down := false) -> Color:
 		return most
 	var stone := mean("tex_concrete")
 	var tar := mean("tex_asphalt")
-	var slabs := mean("tex_walk_paul" if south else "tex_walk_hist")
+	var slabs := mean("tex_walk")
 	var out := v*Color.WHITE.lerp(stone*1.40,0.50)
-	var road := (tar*1.05).clamp(Color(0.03,0.03,0.03),Color(0.55,0.55,0.55))
+	var road := (tar*Color(0.92,0.94,0.98)).clamp(Color(0.03,0.03,0.03),Color(0.55,0.55,0.55))
 	out = out.lerp(road,like.call(ROADS,0.04))
-	out = out.lerp(slabs*(Color(1.08,1.05,0.99) if south else Color(1.04,1.02,0.98)),like.call([Paving.WALK],0.09))
-	out = out.lerp(stone*Color(1.30,1.26,1.16),like.call([Paving.KERBSTONE],0.10))
-	out = out.lerp(mean("tex_grass")*Color(1.08,1.28,0.92),like.call([Paving.LAND],0.16))
+	out = out.lerp(slabs*Color(0.96,0.95,0.92),like.call([Paving.WALK],0.09))
+	out = out.lerp(stone*Color(1.18,1.15,1.08),like.call([Paving.KERBSTONE],0.10))
+	out = out.lerp(mean("tex_grass")*Color(0.92,1.14,0.78),like.call([Paving.LAND],0.16))
 	out = out.lerp((stone*1.02).lerp(slabs*0.92,0.45),like.call([Paving.YARD],0.08))
 	# The underside of a viaduct has nearly the colour of the asphalt of the Paulista.
 	var bare := maxf(like.call([Paving.CONCRETE],0.08),like.call([Paving.LINING],0.05))

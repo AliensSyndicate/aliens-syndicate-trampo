@@ -1,14 +1,23 @@
 extends "sheet.gd"
-# Who is ahead, in the top right corner: place, face, name and money of everybody, best
-# first, and nothing else. Until there are accounts, the face is the colour of the
-# seat, the same that its arrow has on the small map, with the number of the player.
+# Who is ahead, in the top right corner: styled after the "Current tasks" light
+# translucent slanted strips in the reference HUD. Each row wraps tightly around
+# its name and value with a fixed gap, and rows smoothly swap places when overtaken.
 const WIDE := 236.0
 const LINE := 23.0
-const LETTERS := 18
+const LETTERS := 16
+const VALUE_GAP := 12.0
+const PAD_X := 9.0
 const VACANT := 255
-# Seconds between two looks, and that new money shines.
+# Seconds between two looks, that new money shines, and speed of rank swaps.
 const LOOK := 0.2
 const SHINE := 1.2
+const SWAP_SPEED := 11.0
+const SELF_TEXT := Color("077a5d")
+const SELF_BG := Color(0.84, 0.98, 0.93, 0.86)
+const OTHER_BG := Color(0.973, 0.980, 0.988, 0.78)
+const DIM_BG := Color(0.973, 0.980, 0.988, 0.42)
+const ROW_EDGE := Color(0.063, 0.075, 0.098, 0.22)
+const SELF_EDGE := Color("1ce8b5")
 var net: Node
 var work: Node
 # Right end and top of the list.
@@ -16,12 +25,17 @@ var corner := Vector2.ZERO
 var rows := []
 var wait := 0.0
 var shine := 0.0
+# Animated vertical slot (in row indices) and overtake flash per seat.
+var slot_y := {}
+var flash := {}
+var moving_up := {}
 
 func setup(language: RefCounted,tour: Node3D) -> void:
 	prepare(language)
 	net = tour.net
 	work = tour.work
 	rows = look()
+	_sync_slots(rows,true)
 
 func place(at: Vector2) -> void:
 	corner = at
@@ -43,21 +57,62 @@ func look() -> Array:
 		seats = range(net.roster.size()).filter(func(i): return net.roster[i][0]!=VACANT)
 	return seats.map(func(i): return [i,net.desk.purses[i],i==net.seat,i<net.roster.size() and net.roster[i][1]&1==1])
 
+func _sync_slots(list: Array,snap := false) -> void:
+	var keep := {}
+	for i in list.size():
+		var seat: int = list[i][0]
+		keep[seat] = true
+		if snap or not slot_y.has(seat):
+			slot_y[seat] = float(i)
+			moving_up[seat] = false
+		else:
+			var prev: float = slot_y[seat]
+			if float(i)<prev-0.5:
+				moving_up[seat] = true
+				flash[seat] = 1.0
+			elif float(i)>prev+0.5:
+				moving_up[seat] = false
+	for seat in slot_y.keys():
+		if not keep.has(seat):
+			slot_y.erase(seat)
+			flash.erase(seat)
+			moving_up.erase(seat)
+
 func _process(dt: float) -> void:
+	var dirty := false
 	if shine>0:
 		shine = maxf(0,shine-dt)
-		queue_redraw()
+		dirty = true
+	var blend := 1.0-exp(-SWAP_SPEED*dt)
+	for i in rows.size():
+		var seat: int = rows[i][0]
+		var target := float(i)
+		var cur: float = slot_y.get(seat,target)
+		if absf(cur-target)>0.004:
+			slot_y[seat] = lerpf(cur,target,blend)
+			dirty = true
+		else:
+			if cur!=target:
+				slot_y[seat] = target
+				dirty = true
+			moving_up[seat] = false
+		var f: float = flash.get(seat,0.0)
+		if f>0.0:
+			flash[seat] = maxf(0.0,f-dt*1.8)
+			dirty = true
 	wait -= dt
-	if wait>0:
-		return
-	wait = LOOK
-	var now := look()
-	if now==rows:
-		return
-	if mine(now)>mine(rows):
-		shine = SHINE
-	rows = now
-	queue_redraw()
+	if wait<=0:
+		wait = LOOK
+		var now := look()
+		if now!=rows:
+			var match_reset: bool = rows.size()<=1 and now.size()>1
+			if mine(now)>mine(rows):
+				shine = SHINE
+			rows = now
+			_sync_slots(rows,match_reset)
+			dirty = true
+	if dirty:
+		queue_redraw()
 
 static func mine(list: Array) -> int:
 	for row: Array in list:
@@ -66,22 +121,47 @@ static func mine(list: Array) -> int:
 	return 0
 
 func _draw() -> void:
-	var from := box().position
-	for i in rows.size():
-		var row: Array = rows[i]
-		var line := Rect2(from+Vector2(0,LINE*i),Vector2(WIDE,LINE-1))
+	var top := corner.y
+	var order := range(rows.size())
+	# Draw overtaking rows last so they slide cleanly on top of passed rows.
+	order.sort_custom(func(a: int,b: int) -> bool:
+		var up_a: bool = moving_up.get(rows[a][0],false)
+		var up_b: bool = moving_up.get(rows[b][0],false)
+		if up_a!=up_b:
+			return not up_a
+		return a<b)
+	for idx: int in order:
+		var row: Array = rows[idx]
+		var seat: int = row[0]
 		var me: bool = row[2]
-		draw_rect(line,Color(GOLD,0.92) if me else Color(INK,0.62))
-		if me and shine>0:
-			draw_rect(line,Color(1,1,1,0.7*shine/SHINE))
-		var color := INK if me else (Color.WHITE if row[3] else Color(PALE,0.6))
-		var high := line.position.y+(LINE-1-font.get_height(LETTERS))/2
-		text(Vector2(from.x+2,high),str(i+1),LETTERS,color,24,HORIZONTAL_ALIGNMENT_RIGHT)
-		var face := line.position+Vector2(43,(LINE-1)/2)
-		draw_circle(face,9.5,INK,true,-1,true)
-		draw_circle(face,8,CREW[row[0]%CREW.size()],true,-1,true)
-		text(face-Vector2(10,font.get_height(12)/2),str(row[0]+1),12,INK,20,HORIZONTAL_ALIGNMENT_CENTER)
+		var here: bool = row[3]
+		var pos_y: float = slot_y.get(seat,float(idx))
+		var boost: float = flash.get(seat,0.0)
 		var money: String = lang.msg("money") % row[1]
-		var wide := width(money,LETTERS)
-		text(Vector2(from.x+58,high),lang.msg("result_you") if me else lang.msg("result_player") % (row[0]+1),LETTERS,color,WIDE-58-wide-14)
-		text(Vector2(line.end.x-wide-8,high),money,LETTERS,color)
+		var val_w := width(money,LETTERS)
+		var label: String = lang.msg("result_you") if me else lang.msg("result_player") % (seat+1)
+		var fitted := fit(label,LETTERS,WIDE-val_w-VALUE_GAP-PAD_X*2.0)
+		var name_w := width(fitted,LETTERS)
+		# Slight leftward pop while overtaking so the swap reads immediately.
+		var slide_x := -8.0*sin(boost*PI) if moving_up.get(seat,false) and boost>0 else 0.0
+		var content_w := name_w+VALUE_GAP+val_w
+		var strip_w := content_w+PAD_X*2.0
+		var strip_y := top+LINE*pos_y+1.0
+		var strip := Rect2(corner.x-strip_w+slide_x,strip_y,strip_w,LINE-3.0)
+		var pulse := 0.0
+		if me and shine>0:
+			pulse = maxf(pulse,0.75*shine/SHINE)
+		if boost>0:
+			pulse = maxf(pulse,0.65*boost)
+		var bg: Color = SELF_BG if me else (OTHER_BG if here else DIM_BG)
+		var edge: Color = SELF_EDGE if me else ROW_EDGE
+		if pulse>0:
+			bg = bg.lerp(Color(TEAL.r,TEAL.g,TEAL.b,0.92),pulse*0.65)
+		plate(strip.grow_individual(1.0,1.0,1.0,1.0),edge)
+		plate(strip,bg)
+		var text_col: Color = SELF_TEXT if me else (INK if here else Color(INK,0.48))
+		var y := strip.position.y+(strip.size.y-font.get_height(LETTERS))/2.0+font.get_ascent(LETTERS)
+		var val_pos := Vector2(strip.end.x-PAD_X-val_w,y).round()
+		var name_pos := Vector2(strip.position.x+PAD_X,y).round()
+		draw_string(font,name_pos,fitted,HORIZONTAL_ALIGNMENT_LEFT,-1,LETTERS,text_col)
+		draw_string(font,val_pos,money,HORIZONTAL_ALIGNMENT_LEFT,-1,LETTERS,text_col)

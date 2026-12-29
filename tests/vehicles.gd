@@ -143,5 +143,5 @@ func kerb(car: Car,s: Dictionary) -> void:
 		await physics_frame
 		car.drive(DT,0,false,i==300)
 		s.hop = maxf(s.hop,car.position.y-0.15)
-		s.air += DT if car.flying else 0.0
+		s.air += DT if i>10 and car.flying else 0.0
 	step.queue_free()

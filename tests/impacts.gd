@@ -12,7 +12,7 @@ const CELL := 90.0
 const SPEEDS := [6.0,14.0,24.0,31.0]
 static var model := "hatch"
 const WAYS := ["rear","corner","side","wheel","graze"]
-const KINDS := [Kind.BIKE,Kind.CAR,Kind.VAN,Kind.TRUCK]
+const KINDS := [Kind.BIKE,Kind.CAR,Kind.VAN,Kind.TRUCK,Kind.BUS]
 var failed := false
 var traffic: Node
 var cases: Array[Dictionary] = []
@@ -192,7 +192,7 @@ func report() -> void:
 	check(cases.all(func(c): return c.hit>=0),"every blow was felt")
 	bad("a graze throws nothing up and slows nobody down",func(c): return c.way=="graze" and heavy.call(c) and (c.high>0.2 or c.tilt>10 or c.kept<0.95))
 	bad("a light blow leaves every vehicle on its wheels",func(c): return c.speed==6 and heavy.call(c) and (c.high>0.2 or c.tilt>12))
-	bad("a truck moves with its weight and never flies",func(c): return c.kind==Kind.TRUCK and (c.high>0.3 or c.tilt>25))
+	bad("trucks and buses move with their weight and never fly",func(c): return c.kind in [Kind.TRUCK,Kind.BUS] and (c.high>0.3 or c.tilt>25))
 	bad("the driver always goes on",func(c): return c.kept<0.33)
 	bad("nothing leaves the ground by more than 3 m",func(c): return c.high>3)
 	check(cases.any(func(c): return c.kind==Kind.CAR and c.speed==24 and c.tilt>80),"a car can roll over at 24 m/s")
@@ -202,7 +202,7 @@ func report() -> void:
 			var kept := KINDS.map(func(k): return one(k,way,speed).kept)
 			check(taken[0]>taken[1] and taken[1]>taken[2] and taken[2]>taken[3],"the lighter, the farther: %s at %d" % [way,speed],taken)
 			check(kept[0]>kept[1] and kept[1]>kept[2] and kept[2]>kept[3],"the heavier, the harder for the driver: %s at %d" % [way,speed],kept)
-	for kind: int in [Kind.CAR,Kind.VAN,Kind.TRUCK]:
+	for kind: int in [Kind.CAR,Kind.VAN,Kind.TRUCK,Kind.BUS]:
 		check(one(kind,"wheel",14).spin>one(kind,"side",14).spin*2,"a blow on the wheel turns it around: "+Kind.keys()[kind],[one(kind,"side",14).spin,one(kind,"wheel",14).spin])
 
 func one(kind: int,way: String,speed: float) -> Dictionary:

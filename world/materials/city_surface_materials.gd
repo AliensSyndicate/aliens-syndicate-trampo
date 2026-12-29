@@ -15,10 +15,9 @@ static func roads() -> ShaderMaterial:
 	_roads.shader = load("res://world/materials/city_roads.gdshader")
 	_roads.set_shader_parameter("tex_asphalt", load("res://world/materials/textures/asfalto/asfalto_real_1_fino_albedo.png"))
 	_roads.set_shader_parameter("nor_asphalt", load("res://world/materials/textures/asfalto/asfalto_real_1_fino_normal.png"))
-	_roads.set_shader_parameter("tex_walk_hist", load("res://world/materials/textures/calcadas/calcada_opcao_2_portuguesa_albedo.png"))
-	_roads.set_shader_parameter("nor_walk_hist", load("res://world/materials/textures/calcadas/calcada_opcao_2_portuguesa_normal.png"))
-	_roads.set_shader_parameter("tex_walk_paul", load("res://world/materials/textures/calcadas/calcada_opcao_1_paulista_albedo.png"))
-	_roads.set_shader_parameter("nor_walk_paul", load("res://world/materials/textures/calcadas/calcada_opcao_1_paulista_normal.png"))
+	var walk_path := "res://art/gataki/sidewalk.res"
+	var use_gataki := not OS.get_cmdline_user_args().has("--sem-gataki") and ResourceLoader.exists(walk_path)
+	_roads.set_shader_parameter("tex_walk", load(walk_path if use_gataki else "res://world/materials/textures/concreto/con_cinza_medio_albedo.png"))
 	_roads.set_shader_parameter("tex_concrete", load("res://world/materials/textures/concreto/con_estrutural_viaduto_albedo.png"))
 	_roads.set_shader_parameter("tex_grass", load("res://world/materials/textures/grama/gra_parque_densa_albedo.png"))
 	return _roads

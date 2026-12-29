@@ -36,8 +36,43 @@ class Way:
 	var busy: bool
 	# Vehicles on it, in any order.
 	var cars: Array = []
+	# Those that are parked along its kerb, and how far to the right of the middle of the
+	# street, or 0 where there is no room for them.
+	var parked: Array = []
+	var bay := 0.0
 	# Ways out from the end of each lane.
 	var turns: Array = []
+	# Height at each point, in a tunnel or on a viaduct. On the ground, none.
+	var deck: PackedFloat32Array
+	# How much traffic it is meant to have next to an avenue, and how fast it goes.
+	var share := 1.0
+	# For each lane, 1 if trucks may take it and 2 if buses may.
+	var long: PackedByteArray
+	var pace := 10.0
+
+	static func level(heights: PackedFloat32Array,k: float) -> float:
+		var i := clampi(int(k),0,heights.size()-2)
+		return lerpf(heights[i],heights[i+1],clampf(k-i,0,1))
+
+	# How many vehicles belong there, next to other streets: metres of its lanes this close
+	# to a place, fewer where the street is a quiet one.
+	func worth(p: Vector2,reach: float) -> float:
+		var every := maxi(1,int(REACH/step))
+		var inside := 0
+		for i in range(every/2,points.size(),every):
+			inside += int(points[i].distance_squared_to(p)<reach*reach)
+		return minf(length,inside*every*step)*lanes.size()*share
+	const REACH := 12.0
+
+	# Height of the road, or NAN on the ground, which soil.gd knows.
+	func rise(distance: float) -> float:
+		return NAN if deck.is_empty() else level(deck,distance/step)
+
+	# The road under a place of it, that far to the right of its middle.
+	func ground(distance: float,right := 0.0) -> Vector3:
+		var u := heading(distance)
+		var p := at(distance)+Vector2(-u.y,u.x)*right
+		return Soil.ground(p) if deck.is_empty() else Vector3(p.x,rise(distance),p.y)
 
 	func at(distance: float) -> Vector2:
 		var k := clampf(distance/step,0,points.size()-1.001)
@@ -66,6 +101,13 @@ class Turn:
 	# Angle, positive to the right.
 	var angle: float
 	var cars: Array = []
+	# Height at each point, when it leads into a tunnel or onto a viaduct, or out of it.
+	var deck := PackedFloat32Array()
+	# May a truck take it, and a bus: 1 or 0, or -1 before anyone asked. See wide_enough().
+	var wide := PackedInt32Array([-1,-1])
+
+	func rise(distance: float) -> float:
+		return NAN if deck.is_empty() else Way.level(deck,clampf(distance/length,0,1)*(points.size()-1))
 
 	func cap(distance: float) -> float:
 		return caps[int(clampf(distance/length,0,0.9999)*(points.size()-1))]
@@ -98,6 +140,10 @@ class Loop:
 	var paths: Array
 	# Index along the loop to the crossing that starts there.
 	var gates := {}
+	# The same to the grounds that people can go into, as (ground, node), and to the
+	# doors of shops, as places on the wall.
+	var openings := {}
+	var shops := {}
 
 	func inward(k: int) -> Vector2:
 		var n := points.size()
@@ -114,6 +160,41 @@ class Crossing:
 	var light: int
 	# Who waits in each of the eight places, four on each side.
 	var waiting: Array = []
+
+# Where people walk away from the sidewalks: a square or, with `shared`, a roadway that
+# they share with the vehicles. See grounds.gd.
+class Ground:
+	var id: int
+	var title: String
+	var shared: bool
+	var nodes: PackedVector2Array
+	# (node, loop, index) for each way in.
+	var doors: Array[Vector3i] = []
+	var links: PackedInt32Array
+	# On a roadway, the strip of each node: from one to another there is a lane to cross.
+	var strips: PackedByteArray
+	var star: AStar2D
+
+	func route(from: int,to: int) -> PackedInt64Array:
+		if not star:
+			star = AStar2D.new()
+			star.reserve_space(nodes.size())
+			for i in nodes.size():
+				star.add_point(i,nodes[i])
+			for i in range(0,links.size(),2):
+				star.connect_points(links[i],links[i+1])
+		return star.get_id_path(from,to)
+
+	# The closest points to a place, the nearest first.
+	func closest(at: Vector2,several := 1) -> Array:
+		var best := []
+		for i in nodes.size():
+			var d := nodes[i].distance_squared_to(at)
+			if best.size()<several or d<best[-1][0]:
+				best.append([d,i])
+				best.sort_custom(func(p,q): return p[0]<q[0])
+				best.resize(mini(best.size(),several))
+		return best.map(func(e): return e[1])
 
 class Spot:
 	var id: int
@@ -142,11 +223,20 @@ class Spot:
 		var z := Vector3(cos(turn),0,-sin(turn)).cross(up).normalized()
 		return Transform3D(Basis(up.cross(z),up,z),foot+up*(tall/2+0.015))
 
+# Room that a parked vehicle takes, from the kerb, and what the last lane needs.
+const BAY := 1.2
+const BESIDE := 2.6
+# Shortest street where somebody parks.
+const PARKABLE := 40.0
+
 var ways: Array[Way] = []
 var knots: Array[Knot] = []
 var loops: Array[Loop] = []
 var crossings: Array[Crossing] = []
 var spots: Array[Spot] = []
+var grounds: Array[Ground] = []
+# Where cars have to stop for the jobs of now: nobody parks there. See work/market.gd.
+var stops := PackedVector2Array()
 var turns := {}
 var low: Vector2
 var wide: int
@@ -155,6 +245,11 @@ var kerbs: PackedByteArray
 var way_cells := {}
 var walk_cells := {}
 var spot_cells := {}
+# Where there are more people than elsewhere: for each square, [how many, places], and
+# each place is (ground, node, 0) or (loop, index, 1).
+var draws := {}
+# (loop, index) of the doors of shops in each square.
+var shop_cells := {}
 
 # --- where they come from ---------------------------------------------------
 
@@ -197,9 +292,53 @@ static func draw(tables: Object,space: PhysicsDirectSpaceState3D) -> Resource:
 	fresh.stamp = mark(tables)
 	var surveyor: RefCounted = load("res://world/surveyor.gd").new(space)
 	surveyor.spaces = all.get("SPACES",[])
+	surveyor.decks = all.get("DECKS",{})
 	fresh.data = surveyor.work(all.get("NODES",[]),all.get("EDGES",[]))
 	fresh.unfold()
+	if space:
+		fresh.climb(space)
+	fresh.open_lanes()
+	if space:
+		fresh.data.people = load("res://world/grounds.gd").new(space,fresh).work(all.get("PARKS",[]))
+		fresh.data.spots.append_array(fresh.data.people.company)
+		fresh.data.people.erase("company")
+		fresh.inhabit(fresh.data.people)
 	return fresh
+
+# Measures the ground between the streets and the ramps, where it is neither flat nor
+# as steep as the ramp. Phones cannot do it: they do not have the whole city.
+func climb(space: PhysicsDirectSpaceState3D) -> void:
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = 1
+	var found := {}
+	for w in ways:
+		if w.deck.is_empty():
+			continue
+		# In the middle of its lanes: where it meets a street the road leans to a side.
+		var middle: float = (w.lanes[0]+w.lanes[-1])/2
+		for i in w.deck.size():
+			var u := w.heading(i*w.step)
+			var p := w.points[i]+Vector2(-u.y,u.x)*middle
+			ray.from = Vector3(p.x,w.deck[i]+1.5,p.y)
+			ray.to = Vector3(p.x,w.deck[i]-1.5,p.y)
+			var hit := space.intersect_ray(ray)
+			if not hit.is_empty():
+				w.deck[i] = hit.position.y
+		data.ways[w.id][12] = w.deck
+	for w in ways:
+		for lane in w.lanes.size():
+			for t: Turn in ways_out(w,lane):
+				if t.deck.is_empty():
+					continue
+				for i in t.points.size():
+					var p := t.points[i]
+					ray.from = Vector3(p.x,t.deck[i]+1.5,p.y)
+					ray.to = Vector3(p.x,t.deck[i]-1.5,p.y)
+					var hit := space.intersect_ray(ray)
+					if not hit.is_empty():
+						t.deck[i] = hit.position.y
+				found[Vector3i(w.id,lane,t.to.id)] = t.deck
+	data.climbs = found
 
 func unfold() -> void:
 	if not ways.is_empty() or data.is_empty():
@@ -225,6 +364,12 @@ func unfold() -> void:
 		way.end = w[8]
 		way.light = w[9]
 		way.next = w[11]
+		way.deck = w[12]
+		way.share = w[13]
+		way.pace = w[14]
+		way.long = data.long[way.id] if data.has("long") else PackedByteArray()
+		if way.length>=PARKABLE and way.deck.is_empty() and way.right-BAY-way.lanes[-1]>=BESIDE:
+			way.bay = way.right-BAY
 		way.busy = not way.next.is_empty()
 		way.turns.resize(way.lanes.size())
 		ways.append(way)
@@ -283,11 +428,45 @@ func unfold() -> void:
 		spot.lean = Vector2(s[8],s[9])
 		spots.append(spot)
 		spot_cells.get_or_add(cell(spot.at,CELL),[]).append(spot)
+	if data.has("people"):
+		inhabit(data.people)
+
+func inhabit(people: Dictionary) -> void:
+	for g: Array in people.grounds:
+		var area := Ground.new()
+		area.id = grounds.size()
+		area.title = g[0]
+		area.shared = g[1]
+		area.nodes = g[2]
+		area.links = g[3]
+		area.strips = g[6]
+		for i in range(0,g[4].size(),3):
+			area.doors.append(Vector3i(g[4][i],g[4][i+1],g[4][i+2]))
+			loops[g[4][i+1]].openings[g[4][i+2]] = Vector2i(area.id,g[4][i])
+		grounds.append(area)
+		for i in area.nodes.size():
+			draw_to(area.nodes[i],Vector3i(area.id,i,0),g[5])
+	var list: PackedFloat32Array = people.shops
+	for i in range(0,list.size(),4):
+		var l := loops[int(list[i])]
+		var k := int(list[i+1])
+		l.shops[k] = Vector2(list[i+2],list[i+3])
+		shop_cells.get_or_add(cell(l.points[k],CELL),[]).append(Vector2i(l.id,k))
+	list = people.busy
+	for i in range(0,list.size(),3):
+		draw_to(loops[int(list[i])].points[int(list[i+1])],Vector3i(int(list[i]),int(list[i+1]),1),list[i+2])
+
+func draw_to(at: Vector2,place: Vector3i,many: float) -> void:
+	var square: Array = draws.get_or_add(cell(at,CELL),[0.0,[]])
+	square[0] += many
+	square[1].append(place)
 
 # The same map again, in another match: nobody is anywhere yet.
 func forget() -> void:
+	stops.clear()
 	for w in ways:
 		w.cars.clear()
+		w.parked.clear()
 	for t: Turn in turns.values():
 		t.cars.clear()
 	for k in knots:
@@ -409,11 +588,10 @@ func drive(from: Vector2,hops := 14) -> Curve3D:
 			var steps := ceili(w.length/3)
 			for k in steps:
 				var d := w.length*k/steps
-				var u := w.heading(d)
-				var p := w.at(d)+Vector2(-u.y,u.x)*lerpf(w.lanes[lane],w.lanes[leave.lane],smoothstep(0,1,float(k)/steps))
-				path.add_point(Soil.ground(p))
-			for p in leave.points:
-				path.add_point(Soil.ground(p))
+				path.add_point(w.ground(d,lerpf(w.lanes[lane],w.lanes[leave.lane],smoothstep(0,1,float(k)/steps))))
+			for k in leave.points.size():
+				var p := leave.points[k]
+				path.add_point(Soil.ground(p) if leave.deck.is_empty() else Vector3(p.x,leave.deck[k],p.y))
 		lane = leave.into
 	return path
 
@@ -441,6 +619,97 @@ func ways_out(w: Way,lane: int) -> Array:
 			break
 	w.turns[lane] = list
 	return list
+
+# Is that on the road of a tunnel or of a viaduct, or flying a little above it?
+func on_ramp(at: Vector3,below := 1.5,above := 6.0) -> bool:
+	var p := Vector2(at.x,at.z)
+	for w in ways:
+		if w.deck.is_empty() or w.points[w.points.size()/2].distance_to(p)>w.length/2+12:
+			continue
+		var near := 0
+		for i in w.points.size():
+			if w.points[i].distance_squared_to(p)<w.points[near].distance_squared_to(p):
+				near = i
+		if w.points[near].distance_to(p)<w.half+4 and at.y>w.deck[near]-below and at.y<w.deck[near]+above:
+			return true
+	return false
+
+# Does something this long go through a turn without brushing against those who wait at the
+# lines of the same junction, or have just left it? A bus cuts the corner by more than
+# anyone else.
+const LONG := 7.0
+const LENGTHS := [8.0,10.4]
+const WAITING := Vector2(2.5,9.0)
+func wide_enough(t: Turn,long: float) -> bool:
+	if long<LONG:
+		return true
+	var which := int(long>9)
+	if t.wide[which]<0:
+		t.wide[which] = int(sweep(t,Vector2(2.8,LENGTHS[which]+0.4)))
+	return t.wide[which]==1
+
+# May it be in this lane? Then there is a way out of it, and another out of the next.
+func leads_on(w: Way,lane: int,long: float) -> bool:
+	return long<LONG or w.long[lane]&(2 if long>9 else 1)!=0
+
+# Finds the lanes where trucks and buses may go for ever without a corner that is too
+# tight: all of them, less those with no way out, less those that only lead there...
+func open_lanes() -> void:
+	var lanes := []
+	for w in ways:
+		w.long = PackedByteArray()
+		w.long.resize(w.lanes.size())
+		w.long.fill(3)
+		for lane in w.lanes.size():
+			lanes.append([w,lane])
+	for which in LENGTHS.size():
+		var changed := true
+		while changed:
+			changed = false
+			for item: Array in lanes:
+				var w: Way = item[0]
+				if leads_on(w,item[1],LENGTHS[which]) and not ways_out(w,item[1]).any(func(t): return wide_enough(t,LENGTHS[which]) and leads_on(t.to,t.into,LENGTHS[which])):
+					w.long[item[1]] &= ~(1<<which)
+					changed = true
+	data.long = ways.map(func(w): return w.long)
+
+func sweep(t: Turn,size: Vector2) -> bool:
+	var line := PackedVector2Array()
+	var reach := int(size.y)
+	for i in range(-reach,0):
+		line.append(t.points[0]+t.from.heading(t.from.length)*i)
+	for i in ceili(t.length):
+		line.append(t.at(i))
+	for i in reach:
+		line.append(t.points[-1]+t.to.heading(0)*i)
+	var others := []
+	for w in knots[t.from.end].ways:
+		for lane in w.lanes.size():
+			if w!=t.from or lane!=t.lane:
+				var u := w.heading(w.length)
+				others.append(Transform2D(u,Vector2(-u.y,u.x),lane_end(w,lane,true)-u*WAITING.y/2))
+	for id in t.from.next:
+		var w := ways[id]
+		for lane in w.lanes.size():
+			if w!=t.to or lane!=t.into:
+				var u := w.heading(0)
+				others.append(Transform2D(u,Vector2(-u.y,u.x),lane_end(w,lane,false)+u*WAITING.y/2))
+	var axle := roundi(size.y*0.32)
+	for i in range(axle,line.size()-axle):
+		var u := (line[i+axle]-line[i-axle]).normalized()
+		var here := Transform2D(u,Vector2(-u.y,u.x),(line[i+axle]+line[i-axle])/2)
+		for car: Transform2D in others:
+			if here.origin.distance_squared_to(car.origin)<110 and overlap(here,size,car,WAITING):
+				return false
+	return true
+
+# Two rectangles, each with a frame and a size [across, along].
+static func overlap(a: Transform2D,size_a: Vector2,b: Transform2D,size_b: Vector2) -> bool:
+	var gap := b.origin-a.origin
+	for axis: Vector2 in [a.x,a.y,b.x,b.y]:
+		if absf(gap.dot(axis))*2>=absf(a.x.dot(axis))*size_a.y+absf(a.y.dot(axis))*size_a.x+absf(b.x.dot(axis))*size_b.y+absf(b.y.dot(axis))*size_b.x:
+			return false
+	return true
 
 # The lane where a turn ends, given where each of them starts.
 static func pick(p: Vector2,u: Vector2,lane: int,last: int,angle: float,ends: PackedVector2Array) -> int:
@@ -470,10 +739,16 @@ func turn(w: Way,lane: int,to: Way,into: int,angle: float) -> Turn:
 	t.to = to
 	t.into = into
 	t.angle = angle
-	t.points = steer(lane_end(w,lane,true),w.heading(w.length),lane_end(to,into,false),to.heading(0),kerb)
+	t.points = steer(lane_end(w,lane,true),w.heading(w.length),lane_end(to,into,false),to.heading(0),with_ramps(kerb,mouth(w,true),w.half,mouth(to,false),to.half))
 	t.length = 0
 	for i in t.points.size()-1:
 		t.length += t.points[i].distance_to(t.points[i+1])
+	if w.deck or to.deck:
+		t.deck = data.get("climbs",{}).get(Vector3i(w.id,lane,to.id),PackedFloat32Array())
+		if t.deck.size()!=t.points.size():
+			var from := w.ground(w.length,w.lanes[lane]).y
+			var onto := to.ground(0,to.lanes[into]).y
+			t.deck = PackedFloat32Array(range(t.points.size()).map(func(i): return lerpf(from,onto,float(i)/(t.points.size()-1))))
 	var step := t.length/(t.points.size()-1)
 	t.caps.resize(t.points.size())
 	t.caps.fill(12)
@@ -496,6 +771,29 @@ static func sharpest(line: PackedVector2Array) -> float:
 	for i in range(1,line.size()-1):
 		most = maxf(most,bend(line,i))
 	return most
+
+# The ground between two streets, when one of them or both are ramps: where their road
+# begins it is as good as asphalt. Each mouth is a direction, its right and a place.
+const LIP := 16.0
+static func with_ramps(shore: Callable,out: Variant,wide_out: float,into: Variant,wide_into: float) -> Callable:
+	if out==null and into==null:
+		return shore
+	return func(p: Vector2) -> float:
+		var least: float = shore.call(p)
+		for side: Array in [[out,wide_out],[into,wide_into]]:
+			if side[0]!=null:
+				var mouth: Transform2D = side[0]
+				var gap := p-mouth.origin
+				if absf(gap.dot(mouth.x))<LIP:
+					least = minf(least,absf(gap.dot(mouth.y))-side[1])
+		return least
+
+# Its end or its beginning, for a ramp, or null.
+static func mouth(w: Way,at_end: bool) -> Variant:
+	if w.deck.is_empty():
+		return null
+	var u := w.heading(w.length if at_end else 0.0)
+	return Transform2D(u,Vector2(-u.y,u.x),w.points[-1 if at_end else 0])
 
 # The curve that keeps farthest from the corners of the sidewalk: some turn at
 # once, others go on a little further and turn the wheel more.

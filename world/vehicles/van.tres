@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "van"
+model_id = "awbme_van"
 seats = 1
 room = 10
 mass = 1900.0
@@ -15,7 +16,7 @@ turn_slow = 1.75
 turn_fast = 0.84
 reply = 10.0
 slip = 2.2
-size = Vector3(2, 2.25, 5.2)
+size = Vector3(2.0, 2.15, 5.15)
 axle = 1.62
 wheel = 0.38
 paint = Color(0.95, 0.93, 0.87, 1)

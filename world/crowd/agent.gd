@@ -2,7 +2,7 @@ extends RefCounted
 # One person or animal. Positions are Vector2(x,z) on the ground plus a lift.
 enum Kind { PERSON, SEAT, DOG, CAT, BIRD }
 # The last three belong to the car: walking up to a door, getting in, getting out.
-enum Mode { WALK, STAND, GO, WAIT, CROSS, DODGE, SHOCK, PLAINT, RUN, FLY, LAND, PAUSE, AWAY, COME, IN, OUT }
+enum Mode { WALK, STAND, GO, WAIT, CROSS, DODGE, SHOCK, PLAINT, RUN, FLY, LAND, PAUSE, AWAY, ROAM, ACT, COME, IN, OUT }
 var id := 0
 var type := 0
 var look := 0
@@ -28,6 +28,15 @@ var along := 0.0
 var way := 1
 var lane := 0.0
 var want_lane := 0.0
+# Away from the sidewalks: the square or shared roadway it is in or -1, the points it
+# goes through and which is next, a little to its own side of them. Whether it leaves at
+# the last one, and whether it is crossing a lane of vehicles now.
+var ground := -1
+var path: PackedInt64Array
+var leg := 0
+var sway := Vector2.ZERO
+var leaving := false
+var wary := false
 var home := Vector2.ZERO
 var home_yaw := 0.0
 var home_clip := "idle"
@@ -46,21 +55,17 @@ var crossing: RefCounted
 var corner := -1
 # Last tick in which it was on a crossing.
 var crossed := -999
-var calm := 0.0
 var patience := 0.0
-# Ticks until which it is simulated in full, owes a complaint, has a shield.
+# Ticks until which it is simulated in full, owes a complaint; when it last chose where
+# to run to.
 var awake := 0
 var listed := false
 # Last tick in which it was simulated.
 var done := 0
 var grudge := 0
 var planned := -99
-var shielded := -1
 var last := Vector2.ZERO
-var cornered := false
 var road := false
-# Last step in which it was on the roadway.
-var walked := -9
 # Counts its own simulated steps, to spread the occasional checks.
 var beat := 0
 # Where it was when it was last put in the grid of the crowd, and its cell there.
@@ -87,7 +92,8 @@ var there := false
 var eager := false
 # Smaller than one only while getting in or out.
 var size := 1.0
-# Animation.
+# Animation. How they walk today: plainly, looking at a phone or carrying a bag.
+var gait := "walk"
 var clip := "idle"
 var first := 0
 var frames := 1
@@ -102,7 +108,10 @@ var old_frame := 0
 # Shared clock of the crowd, in seconds.
 static var now := 0.0
 
+# With a negative tempo a movement that happens once goes backwards.
 func play(title: String,tempo := 1.0) -> void:
+	if title=="walk":
+		title = gait
 	if clip==title and looped:
 		rhythm = tempo
 		return
@@ -128,6 +137,8 @@ func pose(lag := 1.0) -> int:
 	if stride>0:
 		return first+int(fposmod(frame if lag>=1 or began>=stamp else lerpf(prior_frame,frame,lag),frames))
 	var at := frame+(now-began)*rate*rhythm
+	if rhythm<0:
+		return first+maxi(frames-1+int(at),0)
 	return first+(int(fmod(at,frames)) if looped else mini(int(at),frames-1))
 
 func leap_ahead(time: float) -> void:
@@ -154,12 +165,13 @@ func settle(at: Vector2,facing: float,first_mode: Mode) -> void:
 	yaw = facing
 	home = at
 	home_yaw = facing
-	lift = 0; speed = 0; calm = 0; patience = 0; clock = 0; wander = 0
+	lift = 0; speed = 0; patience = 0; clock = 0; wander = 0
 	size = 1; there = false; eager = false
+	ground = -1
+	gait = "walk"
 	crossing = null
 	corner = -1
 	crossed = -999
-	cornered = false
 	planned = -99
 	awake = 0
 	done = 0

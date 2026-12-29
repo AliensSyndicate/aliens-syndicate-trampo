@@ -1,10 +1,12 @@
 extends Control
 # What everything drawn on the game screen has in common: the letters and the leaning
 # plates behind them.
-const INK := Color("111529")
-const GOLD := Color("ffcc36")
-const PALE := Color("b9c0d6")
-const RED := Color("ff5b45")
+const INK := Color("101319")
+const GOLD := Color("ffd426")
+const TEAL := Color("1ce8b5")
+const PAPER := Color("f8fafc")
+const PALE := Color("d5dde8")
+const RED := Color("ef3e36")
 # One for each seat of a match, the same in every phone.
 const CREW := [Color("ff6b5e"),Color("4aa8ff"),Color("62d66b"),Color("ffb02e"),Color("c77dff"),Color("2fd9c4"),Color("ff7ad9"),Color("b8e04a"),Color("a3adff"),Color("e8c39e")]
 var lang: RefCounted

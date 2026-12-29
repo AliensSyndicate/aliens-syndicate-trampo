@@ -38,7 +38,7 @@ func run() -> void:
 	var streets := Streets.open(load(Network.HERE))
 	Walks.streets = streets
 	market.settle_in(streets,root.world_3d,Walks.new())
-	market.random.seed = 7
+	market.random.seed = int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 11
 	market.told.connect(func(seat,what,job): heard.append([step,seat,what,job]))
 	for i in 10:
 		var d := Driver.new()

@@ -169,6 +169,10 @@ func offers_for(w: Worker) -> Array:
 
 func step(dt: float) -> void:
 	tick += 1
+	if tick%30==0:
+		streets.stops.clear()
+		for job: Job in open+workers.values().map(func(w): return w.job).filter(func(j): return j!=null):
+			streets.stops.append_array([job.from.road,job.to.road])
 	for job: Job in open.duplicate():
 		job.patience -= dt
 		if job.patience<=0:
@@ -246,16 +250,18 @@ func begin_at(way: Streets.Way,w: Worker) -> Stop:
 	if not stop or stop.place.distance_to(here)<near or crowded(stop.place):
 		return null
 	var nose := Vector2(-w.car.basis.z.x,-w.car.basis.z.z)
-	var trip := routes.find(routes.locate(here,nose),nose,[stop.way,stop.along])
+	var trip := routes.find(routes.locate(here,nose,w.car.position.y),nose,[stop.way,stop.along])
 	return stop if trip and trip.length<away*2.2 else null
 
 # A place where people can wait on the right-hand side of a street, or null.
 func place_on(way: Streets.Way) -> Stop:
-	if not way.busy or way.length<26 or way.title in NAMELESS:
+	if not way.busy or way.length<26 or way.title in NAMELESS or not way.deck.is_empty():
 		return null
 	var stop := Stop.new()
 	stop.way = way
 	stop.along = random.randf_range(11,way.length-11)
+	if way.parked.any(func(npc): return absf(npc.distance-stop.along)<9):
+		return null
 	var middle := way.at(stop.along)
 	var u := way.heading(stop.along)
 	var right := Vector2(-u.y,u.x)

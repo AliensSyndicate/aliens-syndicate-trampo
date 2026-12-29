@@ -22,6 +22,9 @@ def main():
         joints, bones, pieces, looks = ANIMALS[name]()
         size //= 2
     levels, page, scale = assemble(pieces, joints, bones, size)
+    if name in CAST and name != "wheels":
+        import props
+        props.add(levels, page, bones, max(.8, levels[0]["p"][:, 1].max() / 1.78))
     colours = np.array([[[hexa(c) for c in region] for region in look] for look in looks], dtype=np.float32)
     os.makedirs(out, exist_ok=True)
     with open(f"{out}/{name}.pickle", "wb") as f:

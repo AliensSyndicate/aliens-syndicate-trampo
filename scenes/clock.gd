@@ -35,5 +35,7 @@ func _process(_dt: float) -> void:
 func _draw() -> void:
 	var at := box()
 	var late: bool = shown<=LAST and net.phase==net.Phase.RUNNING
-	plate(at,Color(RED if late else INK,0.88))
-	text(at.position+Vector2(0,(TALL-font.get_height(38))/2),words(shown),38,Color.WHITE,WIDE,HORIZONTAL_ALIGNMENT_CENTER)
+	plate(at.grow_individual(2,2,2,2),PAPER)
+	plate(at,RED if late else INK)
+	plate(Rect2(at.position,Vector2(WIDE,6)),PAPER if late else GOLD)
+	text(at.position+Vector2(0,(TALL-font.get_height(38))/2+2),words(shown),38,PAPER,WIDE,HORIZONTAL_ALIGNMENT_CENTER)

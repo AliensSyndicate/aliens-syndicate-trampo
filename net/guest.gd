@@ -129,7 +129,9 @@ func body_of(id: int) -> Body:
 			npc = other
 			break
 	if npc.key[0]!=look[0] or npc.key[1]!=look[1]:
-		npc.become(look[0],look[1])
+		npc.become(look[0],look[1],id)
+	elif npc.fleet_entry.get("seed_id",-1)!=id:
+		npc.assign_fleet(id)
 	waiting.erase(npc)
 	npc.echo = Echo.new()
 	npc.echo.id = id
@@ -164,6 +166,7 @@ func on_lane(npc: Body,way: Streets.Way,lane: int,choice: int,head: int,distance
 	npc.target_offset = offset
 	npc.yaw = yaw
 	npc.cruise = cruise
+	npc.parked = cruise==0 and way.bay>0 and absf(way.lanes[lane]+offset-way.bay)<0.1
 	npc.tier = flow.level(npc)
 	e.owed = 0
 	advance(npc,ahead)

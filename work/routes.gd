@@ -3,6 +3,9 @@ extends RefCounted
 # same turns that the traffic uses, always in their direction: so it never goes
 # through a wall. Whoever drives is free to know better.
 const Streets = preload("../world/streets.gd")
+const Soil = preload("../world/soil.gd")
+# Closer than this in height, the two roads are taken for the same.
+const LEVEL := 1.5
 # What it costs, in metres, to turn the car around, and to stop on the other
 # side of the street.
 const TURN_BACK := 35.0
@@ -34,8 +37,9 @@ func _init(map: Streets) -> void:
 				net.connect_points(w.id*3+2,id*3,false)
 
 # The street somebody is on and how far along it: [way, metres], or [] when none
-# is close. Among the two directions of a street, the one they are facing.
-func locate(p: Vector2,nose := Vector2.ZERO) -> Array:
+# is close. Among the two directions of a street, the one they are facing. With their
+# height, the road they are really on, where one passes over another.
+func locate(p: Vector2,nose := Vector2.ZERO,high := NAN) -> Array:
 	var found := []
 	var best := INF
 	for reach: float in [40.0,110.0]:
@@ -54,6 +58,8 @@ func locate(p: Vector2,nose := Vector2.ZERO) -> Array:
 					least = d
 					near = i
 			var price := sqrt(least)+(1-nose.dot(w.heading(near*w.step)))*5
+			if not is_nan(high):
+				price += maxf(0,absf((Soil.expect(p.x,p.y) if w.deck.is_empty() else w.deck[near])-high)-LEVEL)*10
 			if price<best:
 				best = price
 				found = [w,near*w.step]

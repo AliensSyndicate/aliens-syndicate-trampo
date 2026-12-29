@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "sedan"
+model_id = "cosmo_mobil"
 seats = 4
 room = 3
 mass = 1200.0
@@ -15,7 +16,7 @@ turn_slow = 2.0
 turn_fast = 0.98
 reply = 14.0
 slip = 2.5
-size = Vector3(1.85, 1.5, 4.65)
+size = Vector3(1.84, 1.48, 4.35)
 axle = 1.42
 paint = Color(0.09, 0.55, 0.62, 1)
 cabin = Vector2(-0.95, 1.4)

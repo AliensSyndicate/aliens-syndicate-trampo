@@ -2,6 +2,8 @@ extends "screen.gd"
 # The screen of the match: what stands in each corner, what the fingers do and the menu.
 const Controls = preload("controls.gd")
 const Edges = preload("edges.gd")
+const Pedal = preload("pedal.gd")
+const Dash = preload("dash.gd")
 const Preferences = preload("../services/preferences.gd")
 const PEDALS := ["left","right","brake","nitro"]
 # Between two buttons of the same thumb, and how far past the middle of that gap
@@ -110,12 +112,12 @@ func add_pedals() -> void:
 		groups[i].mouse_filter = MOUSE_FILTER_IGNORE
 		pad.add_child(groups[i])
 	for key: String in PEDALS:
-		var b := button(key,func(): pass)
+		var b := Pedal.new()
+		b.kind = key
 		b.custom_minimum_size = Vector2(166,120)
-		b.add_theme_font_size_override("font_size",46 if key in ["left","right"] else 28)
-		b.reparent(groups[0])
 		b.mouse_filter = MOUSE_FILTER_IGNORE
 		b.focus_mode = FOCUS_NONE
+		groups[0].add_child(b)
 		buttons[key] = b
 
 # The pause, and over the map the way back to the street and the next kind of drawing.
@@ -125,6 +127,17 @@ func add_buttons() -> void:
 		b.custom_minimum_size = Vector2(PAUSE,PAUSE) if key=="pause" else Vector2(190,PAUSE)
 		b.add_theme_font_size_override("font_size",23)
 		b.focus_mode = FOCUS_NONE
+		var is_pause: bool = key=="pause"
+		for state in ["normal","hover","pressed","focus"]:
+			var style := StyleBoxFlat.new()
+			style.bg_color = (Color("ffd426") if state=="normal" else Color("ffe570")) if is_pause else (Color("f8fafc") if state=="normal" else Color("1ce8b5"))
+			style.border_color = Color("101319")
+			style.set_border_width_all(3)
+			style.skew = Vector2(0.1,0)
+			if state=="focus":
+				style.draw_center = false
+			b.add_theme_stylebox_override(state,style)
+			b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("101319"))
 		b.reparent(board)
 		buttons[key] = b
 	var b: Button = buttons.pause
@@ -132,7 +145,7 @@ func add_buttons() -> void:
 	# Buttons only follow the first finger, and that one is usually steering: see _input.
 	b.mouse_filter = MOUSE_FILTER_IGNORE
 	b.draw.connect(func():
-		var ink := Color("111529")
+		var ink := Color("101319")
 		var middle := b.size/2
 		if tour.paused or tour.menu:
 			b.draw_colored_polygon(PackedVector2Array([middle+Vector2(-10,-16),middle+Vector2(18,0),middle+Vector2(-10,16)]),ink)
@@ -418,12 +431,18 @@ func _process(_dt: float) -> void:
 	if inspection:
 		buttons.layer.visible = clean and tour.aerial
 		buttons.layer.text = name_of("roads")
-	buttons.brake.text = lang.msg("reverse" if tour.car.reversing else "brake")
 	pad.visible = tour.manual and not stopped
 	dash.visible = not (tour.aerial and stopped)
 	if tour.net:
 		banner.text = "" if results.visible or menu.visible or sheet else state_of(tour.net)
 	var timer: float = maxf(tour.car.boost,tour.car.cooldown)
-	buttons.nitro.text = lang.msg("nitro") if timer<=0 else lang.msg("seconds") % ceili(timer)
+	var fuel: float = Dash.left(tour.car)
 	for key: String in PEDALS:
-		buttons[key].modulate = Color("67edff") if tour.controls.has(key) or (key=="nitro" and tour.car.boost>0) else Color.WHITE
+		var is_firing: bool = key=="nitro" and tour.car.boost>0
+		buttons[key].sync(
+			tour.controls.has(key) or is_firing,
+			tour.car.reversing if key=="brake" else false,
+			is_firing,
+			fuel if key=="nitro" else 1.0,
+			(0 if timer<=0 else ceili(timer)) if key=="nitro" else 0
+		)
