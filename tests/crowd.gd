@@ -15,6 +15,8 @@ var traffic: Node
 var car: CharacterBody3D
 var cam: Camera3D
 var touches := {}
+# How the first contacts of a stretch came about, to be printed if there are any.
+var first := []
 var jumps := 0.0
 var speeds := {}
 var wildest := 0.0
@@ -97,6 +99,14 @@ func examine(places: Array) -> void:
 			boxes.append([npc.global_transform,npc.size,"wreck" if npc.loose else "traffic"])
 		for i in npc.fragments.size():
 			boxes.append([npc.fragments[i].global_transform,npc.parts[i].size*0.96,"debris"])
+	# Each square of 6 metres knows the boxes that may reach somebody in it.
+	var squares := {}
+	for box in boxes:
+		var x := floori(box[0].origin.x/6)
+		var z := floori(box[0].origin.z/6)
+		for u in range(x-1,x+2):
+			for v in range(z-1,z+2):
+				squares.get_or_add(Vector2i(u,v),[]).append(box)
 	for i in crowd.agents.size():
 		var a: Agent = crowd.agents[i]
 		# Getting in or out of the car they are inside of it on purpose.
@@ -109,11 +119,19 @@ func examine(places: Array) -> void:
 		if OS.has_environment("DETAIL") and move>0.6:
 			print("  step %.2f t%d %s #%d mode %d clip %s clock %.2f span %.2f awake %d | car %.1f m away v %.1f" % [move,crowd.tick,a.name,a.id,a.mode,a.clip,a.clock,a.span,a.awake-crowd.tick,Vector2(car.position.x,car.position.z).distance_to(a.place),car.speed])
 		jumps = maxf(jumps,move)
+		var close: Array = squares.get(Vector2i(floori(a.place.x/6),floori(a.place.y/6)),[])
+		if close.is_empty():
+			continue
 		var spot := Walks.ground(a.place)
-		for box in boxes:
+		for box in close:
 			if absf(box[0].origin.x-spot.x)<5.5 and absf(box[0].origin.z-spot.z)<5.5 and overlap(box[0],box[1],a):
 				var key := "%s x %s #%d" % [box[2],a.name,a.id]
 				touches[key] = touches.get(key,0)+1
+				if touches[key]==1 and touches.size()<4:
+					first.append("t%d %s mode %d at %s home %s awake %d road %s car %.0f m away" % [crowd.tick,key,a.mode,a.place,a.home,a.awake-crowd.tick,a.road,a.place.distance_to(crowd.focus)])
+					for npc: Body in traffic.vehicles:
+						if npc.position==box[0].origin and npc.way:
+							first.append("  #%d %s lane %d at %.1f of %.1f, %s tier %d turn %s sweeps %s kerb %.2f cruise %.1f, %d in its edge, %d on the road" % [npc.id,Body.Kind.keys()[npc.kind],npc.lane,npc.distance,npc.way.length,npc.position,npc.tier,npc.turn!=null,npc.sweeps,Walks.streets.kerb(Vector2(npc.position.x,npc.position.z)),npc.cruise,npc.edge.size(),npc.folks.size()])
 				if OS.has_environment("DETAIL"):
 					print("  t%d %s mode %d clip %s place %.2f %.2f lift %.2f awake %d | box %s vel %s | car %s v %.1f close %s" % [crowd.tick,key,a.mode,a.clip,a.place.x,a.place.y,a.lift,a.awake-crowd.tick,box[0].origin,box[1],car.position,car.velocity.length(),crowd.movers.any(func(m): return a in m.close)])
 
@@ -130,6 +148,9 @@ func examine(places: Array) -> void:
 func verdict(title: String) -> void:
 	check(wildest<45,"no vehicle shot off","%.1f m/s" % wildest)
 	wildest = 0
+	for line: String in first:
+		print("     "+line)
+	first.clear()
 	check(jumps<2,"nobody jumps from one place to another","%.2f m" % jumps)
 	check(touches.is_empty(),title,"touches %s | dodged %d rescued %d by %.2f m, held %d | longest step %.2f m" % [touches if touches.size()<6 else str(touches.size()),crowd.dodges,crowd.rescues,crowd.shift,crowd.holds,jumps])
 
@@ -225,7 +246,7 @@ func cornered() -> void:
 	current_scene.add_child(wall)
 	for title in ["wheels","grandma","boy","dog"]:
 		await begin(at(10.9,62),0,24)
-		var a: Agent = crowd.agents.filter(func(b): return b.name==title)[0]
+		var a: Agent = crowd.agents.filter(func(b): return b.name==title and b.mode!=Agent.Mode.AWAY)[0]
 		var own := [a.fixed,a.owner]
 		# Nobody else in between.
 		for b in crowd.agents:

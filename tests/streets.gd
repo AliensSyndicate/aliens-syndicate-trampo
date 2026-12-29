@@ -150,7 +150,7 @@ func places(s: Streets) -> void:
 	var asphalt := 0
 	for p in s.spots:
 		kinds[p.kind] = kinds.get(p.kind,0)+1
-		if p.kind<=Body.Kind.SIGNAL:
+		if p.kind<Body.SIZES.size():
 			walls += int(blocked(p.at,Vector2.UP,Vector3(0.3,2,0.3)))
 			asphalt += int(s.kerb(p.at)<0)
 	check(kinds.size()>=10,"furniture and scenes of every kind",kinds)

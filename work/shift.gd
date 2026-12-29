@@ -86,6 +86,8 @@ var deck: Array = []
 var served := 0
 var waited := 0.0
 var hailed := false
+# The ring was drawn on ground that was really there, not only on its plan.
+var level := false
 var warned := false
 var tick := 0
 var sight := PhysicsRayQueryParameters3D.new()
@@ -152,6 +154,7 @@ static func ring_mesh(middle: Vector2,tint: Color) -> ArrayMesh:
 func show_mark() -> void:
 	var stop := job.target()
 	mark.mesh = ring_mesh(stop.place,TINT[job.app])
+	level = tour.stream==null or tour.stream.solid(stop.place)
 	mark.visible = true
 	pin.mesh = pins[job.app]
 	pin.visible = true
@@ -248,6 +251,9 @@ func pursue(dt: float) -> void:
 	var here := Vector2(car.position.x,car.position.z)
 	var distance := here.distance_to(stop.place)
 	if job.state==State.COLLECT or job.state==State.DELIVER:
+		if not level and distance<250 and tour.stream.solid(stop.place):
+			mark.mesh = ring_mesh(stop.place,TINT[job.app])
+			level = true
 		follow()
 		expect(distance)
 		close = near(stop)

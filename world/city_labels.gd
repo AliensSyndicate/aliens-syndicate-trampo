@@ -25,21 +25,33 @@ func _ready() -> void:
 
 var last_cam_pos := Vector3.INF
 var last_cam_size := -1.0
+# Where the markers are: they never move.
+var places := PackedVector3Array()
+# Nothing was drawn the last time, and nothing has to be now.
+var blank := false
 
-func _physics_process(_dt: float) -> void:
+# Once for each picture, however many steps of the match it takes.
+func _process(_dt: float) -> void:
 	var overview_now: bool = tour.aerial and tour.paused and cam.size >= 1800.0
 	if overview_now and showing_overview and last_cam_pos == cam.position and is_equal_approx(last_cam_size,cam.size):
 		return
 	last_cam_pos = cam.position
 	last_cam_size = cam.size
-	queue_redraw()
 	if overview_now:
+		blank = false
+		queue_redraw()
 		return
+	if places.size()!=markers.size():
+		places.clear()
+		for marker in markers:
+			places.append(marker.global_position)
 	nearby.clear()
-	for marker in markers:
-		var at := marker.global_position
+	var here := car.global_position
+	for i in places.size():
+		var at := places[i]
+		var marker := markers[i]
 		if not tour.aerial:
-			if car.global_position.distance_squared_to(at)>STREET_REACH*STREET_REACH:
+			if here.distance_squared_to(at)>STREET_REACH*STREET_REACH:
 				continue
 			at += STREET_HEIGHT
 		if not cam.is_position_in_frustum(at):
@@ -49,6 +61,9 @@ func _physics_process(_dt: float) -> void:
 			if not cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 				continue
 		nearby.append(marker)
+	if not blank or not nearby.is_empty() or tour.aerial:
+		queue_redraw()
+	blank = nearby.is_empty() and not tour.aerial
 	nearby.sort_custom(closer)
 
 func closer(a: Marker3D,b: Marker3D) -> bool:

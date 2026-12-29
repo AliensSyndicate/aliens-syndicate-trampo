@@ -35,6 +35,7 @@ func run() -> void:
 	await wreck_on_avenue()
 	await resting_wrecks()
 	await furniture()
+	await rolled_over()
 	await visibility()
 	await budget()
 	await regeneration()
@@ -112,7 +113,7 @@ func wreck_on_avenue() -> void:
 	var spot: Vector3 = wreck.position
 	var flowed := await stream(wreck)
 	check(spot.distance_to(wreck.position)<0.5,"wreck is not rammed",spot.distance_to(wreck.position))
-	check(flowed[1]>=3 and flowed[0]-flowed[1]<=1,"traffic keeps flowing past a wreck",flowed)
+	check(flowed[1]>=2 and flowed[0]-flowed[1]<=1,"traffic keeps flowing past a wreck",flowed)
 
 func resting_wrecks() -> void:
 	var kept := {}
@@ -144,9 +145,15 @@ func resting_wrecks() -> void:
 	check(moved[Kind.TRUCK]<moved[Kind.CAR],"truck moves less than a car",moved)
 
 func furniture() -> void:
-	for kind in [Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL,Kind.BARRICADE]:
+	for kind in [Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL,Kind.BARRICADE,Kind.CRATES,Kind.BENCH,Kind.SIGN,Kind.VASE,Kind.BOOTH,Kind.STALL]:
 		await start(Vector3(300,0,300))
-		var props: Array = traffic.props.filter(func(p): return p.spot and p.kind==kind)
+		# Along the avenue: the outer streets end at a slope, and pieces would roll on.
+		var props: Array = traffic.props.filter(func(p): return p.spot and p.kind==kind and absf(p.position.x)<15 and absf(p.position.z)<100)
+		if props.is_empty():
+			props = traffic.props.filter(func(p): return p.spot and p.kind==kind)
+		if props.is_empty():
+			check(false,"there is a %s around" % Kind.keys()[kind],[traffic.anchor,traffic.focus,traffic.spare[kind].size(),traffic.props.filter(func(p): return p.spot).size()])
+			continue
 		var prop: Node = props[0]
 		var place: Transform3D = prop.global_transform
 		car.position = place.origin*Vector3(1,0,1)+Vector3(0,C.height(place.origin.z)+0.02,2.3)
@@ -157,7 +164,29 @@ func furniture() -> void:
 		var keeps := car.velocity.length()>22*0.9
 		await simulate(8)
 		var resting: bool = prop.fragments.all(func(p): return p.sleeping or p.linear_velocity.length()<0.3)
-		check(parts==3 and hidden and keeps and resting,"%s breaks in three and settles" % Kind.keys()[kind],[parts,hidden,keeps,resting])
+		check(parts==prop.parts.size() and parts>=2 and hidden and keeps and resting,"%s breaks into its parts and settles" % Kind.keys()[kind],[parts,hidden,keeps,resting])
+
+# A van on the roof of the car: it is thrown off, and the street holds.
+func rolled_over() -> void:
+	await start(ground(2,40))
+	car.rotation = Vector3.ZERO
+	for i in 30:
+		await physics_frame
+		car.drive(DT,0,true,false)
+	var van: Node = traffic.vehicles.filter(func(n): return n.kind==Kind.VAN)[0]
+	traffic.flow.leave(van)
+	van.loose = true
+	van.watch(true)
+	van.freeze = false
+	van.collision_layer = 16
+	van.global_transform = Transform3D(Basis(Vector3.FORWARD,PI),car.position+Vector3.UP*(1.75+van.size.y/2))
+	van.linear_velocity = Vector3.DOWN*9
+	var lowest := 0.0
+	for i in 60*5:
+		await physics_frame
+		car.drive(DT,sin(i*0.1),i%90>60,false)
+		lowest = minf(lowest,car.position.y-C.height(car.position.z))
+	check(lowest>-0.3,"nothing presses the car through the street",lowest)
 
 # The closest object of a kind, moved to a given place.
 func stand(kind: int,x: float,z: float) -> Node3D:

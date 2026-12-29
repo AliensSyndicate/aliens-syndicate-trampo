@@ -1,0 +1,4970 @@
+{
+  "projeto": "TRAMPO",
+  "estilo": "Stylized Urban Realism (ref. Ananta + Crazy Taxi World Tour)",
+  "resolucao_mobile": "512x512",
+  "total_materiais": 100,
+  "erros": [],
+  "materiais": [
+    {
+      "id": "ant_reboco_bege",
+      "nome_pt": "Reboco Antigo Bege",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Beige Wall 001",
+      "asset_id_original": "beige_wall_001",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/beige_wall_001",
+      "autor": "Dimitrios Savva, Rico Cilliers",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 16384x16384)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Mosteiro de São Bento",
+        "Rua Boa Vista"
+      ],
+      "tags": [
+        "historico",
+        "reboco",
+        "bege",
+        "centro"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_reboco_bege_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_reboco_bege_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_reboco_bege_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_reboco_bege.tres"
+      },
+      "qa": {
+        "seam_before": 0.0023,
+        "seam_after": 0.002,
+        "mean_luma_srgb": 0.565,
+        "mean_roughness": 0.84,
+        "mean_metallic": 0.002,
+        "alpha_coverage": 1.0,
+        "disk_kb": 630.7
+      }
+    },
+    {
+      "id": "ant_reboco_creme",
+      "nome_pt": "Reboco Creme Neoclássico",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Plastered Wall 02",
+      "asset_id_original": "plastered_wall_02",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/plastered_wall_02",
+      "autor": "Charlotte Baglioni",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Theatro Municipal",
+        "Pátio do Colégio"
+      ],
+      "tags": [
+        "historico",
+        "reboco",
+        "creme",
+        "neoclassico"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_reboco_creme_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_reboco_creme_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_reboco_creme_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_reboco_creme.tres"
+      },
+      "qa": {
+        "seam_before": 0.0179,
+        "seam_after": 0.0113,
+        "mean_luma_srgb": 0.704,
+        "mean_roughness": 0.82,
+        "mean_metallic": 0.002,
+        "alpha_coverage": 1.0,
+        "disk_kb": 910.2
+      }
+    },
+    {
+      "id": "ant_reboco_cinza",
+      "nome_pt": "Reboco Cinza Envelhecido",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Grey Plaster",
+      "asset_id_original": "grey_plaster",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/grey_plaster",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Rua Líbero Badaró",
+        "Centro Histórico"
+      ],
+      "tags": [
+        "historico",
+        "reboco",
+        "cinza"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_reboco_cinza_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_reboco_cinza_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_reboco_cinza_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_reboco_cinza.tres"
+      },
+      "qa": {
+        "seam_before": 0.046,
+        "seam_after": 0.0349,
+        "mean_luma_srgb": 0.549,
+        "mean_roughness": 0.858,
+        "mean_metallic": 0.019,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1220.7
+      }
+    },
+    {
+      "id": "ant_reboco_amarelado",
+      "nome_pt": "Reboco Ocre Amarelado",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Yellow Plaster",
+      "asset_id_original": "yellow_plaster",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/yellow_plaster",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Mercado Municipal",
+        "Rua Boa Vista"
+      ],
+      "tags": [
+        "historico",
+        "reboco",
+        "amarelo",
+        "ocre"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_reboco_amarelado_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_reboco_amarelado_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_reboco_amarelado_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_reboco_amarelado.tres"
+      },
+      "qa": {
+        "seam_before": 0.0156,
+        "seam_after": 0.0103,
+        "mean_luma_srgb": 0.494,
+        "mean_roughness": 0.856,
+        "mean_metallic": 0.004,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1015.4
+      }
+    },
+    {
+      "id": "ant_reboco_amarelo_desg",
+      "nome_pt": "Reboco Amarelo Desgastado",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Yellow Plaster 02",
+      "asset_id_original": "yellow_plaster_02",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/yellow_plaster_02",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Rua 25 de Março",
+        "Centro Histórico"
+      ],
+      "tags": [
+        "historico",
+        "reboco",
+        "amarelo",
+        "desgastado"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_reboco_amarelo_desg_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_reboco_amarelo_desg_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_reboco_amarelo_desg_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_reboco_amarelo_desg.tres"
+      },
+      "qa": {
+        "seam_before": 0.0116,
+        "seam_after": 0.0075,
+        "mean_luma_srgb": 0.378,
+        "mean_roughness": 0.836,
+        "mean_metallic": 0.004,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1212.0
+      }
+    },
+    {
+      "id": "ant_reboco_rosa_martinelli",
+      "nome_pt": "Reboco Rosa Martinelli",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Painted Plaster 001",
+      "asset_id_original": "PaintedPlaster001",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PaintedPlaster001",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Edifício Martinelli"
+      ],
+      "tags": [
+        "historico",
+        "reboco",
+        "rosa",
+        "art_deco"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Tonalidade ajustada para rosa-salmão pastel inspirado no Edifício Martinelli"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_reboco_rosa_martinelli_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_reboco_rosa_martinelli_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_reboco_rosa_martinelli_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_reboco_rosa_martinelli.tres"
+      },
+      "qa": {
+        "seam_before": 0.0217,
+        "seam_after": 0.01,
+        "mean_luma_srgb": 0.481,
+        "mean_roughness": 0.794,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 726.2
+      }
+    },
+    {
+      "id": "ant_reboco_azul_colonial",
+      "nome_pt": "Fachada Azul Histórica",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Blue Plaster Wall",
+      "asset_id_original": "blue_plaster_wall",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/blue_plaster_wall",
+      "autor": "Dimitrios Savva",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Centro Histórico",
+        "Liberdade"
+      ],
+      "tags": [
+        "historico",
+        "reboco",
+        "azul",
+        "sobrado"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_reboco_azul_colonial_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_reboco_azul_colonial_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_reboco_azul_colonial_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_reboco_azul_colonial.tres"
+      },
+      "qa": {
+        "seam_before": 0.0079,
+        "seam_after": 0.0052,
+        "mean_luma_srgb": 0.586,
+        "mean_roughness": 0.82,
+        "mean_metallic": 0.002,
+        "alpha_coverage": 1.0,
+        "disk_kb": 762.8
+      }
+    },
+    {
+      "id": "ant_reboco_branco_patio",
+      "nome_pt": "Cal Branca Colonial",
+      "categoria": "fachadas_antigas",
+      "nome_original": "White Plaster 02",
+      "asset_id_original": "white_plaster_02",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/white_plaster_02",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Pátio do Colégio",
+        "Mosteiro de São Bento"
+      ],
+      "tags": [
+        "historico",
+        "reboco",
+        "branco",
+        "cal"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_reboco_branco_patio_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_reboco_branco_patio_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_reboco_branco_patio_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_reboco_branco_patio.tres"
+      },
+      "qa": {
+        "seam_before": 0.0324,
+        "seam_after": 0.0219,
+        "mean_luma_srgb": 0.541,
+        "mean_roughness": 0.85,
+        "mean_metallic": 0.007,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1143.2
+      }
+    },
+    {
+      "id": "ant_reboco_quebrado_tijolo",
+      "nome_pt": "Reboco Descascado com Tijolo",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Rough Plaster Brick 02",
+      "asset_id_original": "rough_plaster_brick_02",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/rough_plaster_brick_02",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Bixiga",
+        "Centro Histórico"
+      ],
+      "tags": [
+        "historico",
+        "reboco",
+        "tijolo",
+        "desgastado"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_reboco_quebrado_tijolo_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_reboco_quebrado_tijolo_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_reboco_quebrado_tijolo_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_reboco_quebrado_tijolo.tres"
+      },
+      "qa": {
+        "seam_before": 0.0537,
+        "seam_after": 0.0433,
+        "mean_luma_srgb": 0.457,
+        "mean_roughness": 0.879,
+        "mean_metallic": 0.02,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1322.5
+      }
+    },
+    {
+      "id": "ant_tijolo_reboco_parcial",
+      "nome_pt": "Reboco Ocre sobre Tijolo",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Painted Plaster 007",
+      "asset_id_original": "PaintedPlaster007",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PaintedPlaster007",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Mercado Municipal",
+        "Rua 25 de Março"
+      ],
+      "tags": [
+        "historico",
+        "tijolo",
+        "reboco",
+        "ocre"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_tijolo_reboco_parcial_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_tijolo_reboco_parcial_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_tijolo_reboco_parcial_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_tijolo_reboco_parcial.tres"
+      },
+      "qa": {
+        "seam_before": 0.0282,
+        "seam_after": 0.0245,
+        "mean_luma_srgb": 0.557,
+        "mean_roughness": 0.859,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1290.8
+      }
+    },
+    {
+      "id": "ant_pedra_natural_travertino",
+      "nome_pt": "Pedra Travertino Bege",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Travertine 001",
+      "asset_id_original": "Travertine001",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Travertine001",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.2,
+      "marcos_sp": [
+        "Edifício Altino Arantes",
+        "Theatro Municipal"
+      ],
+      "tags": [
+        "historico",
+        "pedra",
+        "travertino",
+        "nobre"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_pedra_natural_travertino_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_pedra_natural_travertino_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_pedra_natural_travertino_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_pedra_natural_travertino.tres"
+      },
+      "qa": {
+        "seam_before": 0.0216,
+        "seam_after": 0.017,
+        "mean_luma_srgb": 0.609,
+        "mean_roughness": 0.58,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 649.7
+      }
+    },
+    {
+      "id": "ant_marmore_claro_moldura",
+      "nome_pt": "Mármore Claro de Moldura",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Marble 012",
+      "asset_id_original": "Marble012",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Marble012",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Theatro Municipal",
+        "Catedral da Sé"
+      ],
+      "tags": [
+        "historico",
+        "marmore",
+        "claro",
+        "moldura"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.45,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_marmore_claro_moldura_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_marmore_claro_moldura_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_marmore_claro_moldura_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_marmore_claro_moldura.tres"
+      },
+      "qa": {
+        "seam_before": 0.0335,
+        "seam_after": 0.0265,
+        "mean_luma_srgb": 0.682,
+        "mean_roughness": 0.265,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 690.6
+      }
+    },
+    {
+      "id": "ant_marmore_bege_base",
+      "nome_pt": "Mármore Bege Clássico",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Marble 020",
+      "asset_id_original": "Marble020",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Marble020",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Theatro Municipal",
+        "Edifício Altino Arantes"
+      ],
+      "tags": [
+        "historico",
+        "marmore",
+        "bege",
+        "base"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.45,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_marmore_bege_base_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_marmore_bege_base_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_marmore_bege_base_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_marmore_bege_base.tres"
+      },
+      "qa": {
+        "seam_before": 0.0188,
+        "seam_after": 0.0141,
+        "mean_luma_srgb": 0.648,
+        "mean_roughness": 0.325,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 461.9
+      }
+    },
+    {
+      "id": "ant_granito_se_altino",
+      "nome_pt": "Granito Monumental Cinza",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Granite Wall",
+      "asset_id_original": "granite_wall",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/granite_wall",
+      "autor": "Dimitrios Savva",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Catedral da Sé",
+        "Edifício Altino Arantes"
+      ],
+      "tags": [
+        "historico",
+        "granito",
+        "pedra",
+        "monumento"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_granito_se_altino_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_granito_se_altino_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_granito_se_altino_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_granito_se_altino.tres"
+      },
+      "qa": {
+        "seam_before": 0.0256,
+        "seam_after": 0.0192,
+        "mean_luma_srgb": 0.418,
+        "mean_roughness": 0.654,
+        "mean_metallic": 0.003,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1289.1
+      }
+    },
+    {
+      "id": "ant_moldura_estuque_ornamento",
+      "nome_pt": "Moldura e Estuque Ornamental",
+      "categoria": "fachadas_antigas",
+      "nome_original": "Patterned Plaster Wall",
+      "asset_id_original": "patterned_plaster_wall",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/patterned_plaster_wall",
+      "autor": "Amal Kumar",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.5,
+      "marcos_sp": [
+        "Theatro Municipal",
+        "Rua Líbero Badaró",
+        "Rua Boa Vista"
+      ],
+      "tags": [
+        "historico",
+        "moldura",
+        "estuque",
+        "ornamento"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_antigas/ant_moldura_estuque_ornamento_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_antigas/ant_moldura_estuque_ornamento_normal.png",
+        "orm": "res://world/materials/textures/fachadas_antigas/ant_moldura_estuque_ornamento_orm.png",
+        "tres": "res://world/materials/lib/fachadas_antigas/ant_moldura_estuque_ornamento.tres"
+      },
+      "qa": {
+        "seam_before": 0.0241,
+        "seam_after": 0.0187,
+        "mean_luma_srgb": 0.625,
+        "mean_roughness": 0.79,
+        "mean_metallic": 0.002,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1254.2
+      }
+    },
+    {
+      "id": "mod_torre_vidro_01",
+      "nome_pt": "Torre Cortina de Vidro Azul",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 001",
+      "asset_id_original": "Facade001",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade001",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 8.0,
+      "marcos_sp": [
+        "Avenida Paulista"
+      ],
+      "tags": [
+        "moderno",
+        "vidro",
+        "arranha_ceu",
+        "corporativo"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.6,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_01_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_01_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_01_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_torre_vidro_01.tres"
+      },
+      "qa": {
+        "seam_before": 0.0078,
+        "seam_after": 0.0046,
+        "mean_luma_srgb": 0.341,
+        "mean_roughness": 0.147,
+        "mean_metallic": 0.894,
+        "alpha_coverage": 1.0,
+        "disk_kb": 255.2
+      }
+    },
+    {
+      "id": "mod_torre_vidro_02",
+      "nome_pt": "Torre Cortina Cinza Azulada",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 002",
+      "asset_id_original": "Facade002",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade002",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 8.0,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Consolação"
+      ],
+      "tags": [
+        "moderno",
+        "vidro",
+        "escritorio"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.55,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_02_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_02_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_02_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_torre_vidro_02.tres"
+      },
+      "qa": {
+        "seam_before": 0.0267,
+        "seam_after": 0.018,
+        "mean_luma_srgb": 0.391,
+        "mean_roughness": 0.169,
+        "mean_metallic": 0.894,
+        "alpha_coverage": 1.0,
+        "disk_kb": 262.3
+      }
+    },
+    {
+      "id": "mod_torre_vidro_03",
+      "nome_pt": "Fachada Corporativa Escura",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 003",
+      "asset_id_original": "Facade003",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade003",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 8.0,
+      "marcos_sp": [
+        "Edifício da FIESP",
+        "Avenida Brigadeiro Luís Antônio"
+      ],
+      "tags": [
+        "moderno",
+        "vidro",
+        "corporativo"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.6,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_03_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_03_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_03_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_torre_vidro_03.tres"
+      },
+      "qa": {
+        "seam_before": 0.0458,
+        "seam_after": 0.0331,
+        "mean_luma_srgb": 0.517,
+        "mean_roughness": 0.147,
+        "mean_metallic": 0.894,
+        "alpha_coverage": 1.0,
+        "disk_kb": 275.3
+      }
+    },
+    {
+      "id": "mod_torre_vidro_04",
+      "nome_pt": "Fachada de Vidro Esverdeada",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 004",
+      "asset_id_original": "Facade004",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade004",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 8.0,
+      "marcos_sp": [
+        "Avenida Paulista"
+      ],
+      "tags": [
+        "moderno",
+        "vidro",
+        "verde"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.55,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_04_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_04_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_04_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_torre_vidro_04.tres"
+      },
+      "qa": {
+        "seam_before": 0.013,
+        "seam_after": 0.0085,
+        "mean_luma_srgb": 0.636,
+        "mean_roughness": 0.17,
+        "mean_metallic": 0.894,
+        "alpha_coverage": 1.0,
+        "disk_kb": 284.9
+      }
+    },
+    {
+      "id": "mod_torre_vidro_05",
+      "nome_pt": "Fachada Modular Clara",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 005",
+      "asset_id_original": "Facade005",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade005",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 8.0,
+      "marcos_sp": [
+        "Conjunto Nacional",
+        "Avenida São Luís"
+      ],
+      "tags": [
+        "moderno",
+        "modular",
+        "claro"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.45,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_05_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_05_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_05_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_torre_vidro_05.tres"
+      },
+      "qa": {
+        "seam_before": 0.0273,
+        "seam_after": 0.0186,
+        "mean_luma_srgb": 0.347,
+        "mean_roughness": 0.22,
+        "mean_metallic": 0.871,
+        "alpha_coverage": 1.0,
+        "disk_kb": 332.7
+      }
+    },
+    {
+      "id": "mod_torre_vidro_06",
+      "nome_pt": "Fachada Corporativa em Grade",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 006",
+      "asset_id_original": "Facade006",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade006",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 8.0,
+      "marcos_sp": [
+        "República",
+        "Vale do Anhangabaú"
+      ],
+      "tags": [
+        "moderno",
+        "grade",
+        "escritorio"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.45,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_06_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_06_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_torre_vidro_06_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_torre_vidro_06.tres"
+      },
+      "qa": {
+        "seam_before": 0.0044,
+        "seam_after": 0.0033,
+        "mean_luma_srgb": 0.514,
+        "mean_roughness": 0.264,
+        "mean_metallic": 0.698,
+        "alpha_coverage": 1.0,
+        "disk_kb": 265.8
+      }
+    },
+    {
+      "id": "mod_grade_cinza_18a",
+      "nome_pt": "Arranha-Céu Grade Horizontal A",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 018 A",
+      "asset_id_original": "Facade018A",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade018A",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 10.0,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "República"
+      ],
+      "tags": [
+        "moderno",
+        "arranha_ceu",
+        "horizontal"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.35,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_18a_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_18a_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_18a_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_grade_cinza_18a.tres"
+      },
+      "qa": {
+        "seam_before": 0.0134,
+        "seam_after": 0.0115,
+        "mean_luma_srgb": 0.445,
+        "mean_roughness": 0.369,
+        "mean_metallic": 0.518,
+        "alpha_coverage": 1.0,
+        "disk_kb": 526.4
+      }
+    },
+    {
+      "id": "mod_grade_cinza_18b",
+      "nome_pt": "Arranha-Céu Grade Horizontal B",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 018 B",
+      "asset_id_original": "Facade018B",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade018B",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 10.0,
+      "marcos_sp": [
+        "Avenida Paulista"
+      ],
+      "tags": [
+        "moderno",
+        "arranha_ceu",
+        "horizontal"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.35,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_18b_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_18b_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_18b_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_grade_cinza_18b.tres"
+      },
+      "qa": {
+        "seam_before": 0.0139,
+        "seam_after": 0.0119,
+        "mean_luma_srgb": 0.553,
+        "mean_roughness": 0.369,
+        "mean_metallic": 0.518,
+        "alpha_coverage": 1.0,
+        "disk_kb": 563.2
+      }
+    },
+    {
+      "id": "mod_grade_cinza_19a",
+      "nome_pt": "Edifício Residencial Moderno A",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 019 A",
+      "asset_id_original": "Facade019A",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade019A",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 10.0,
+      "marcos_sp": [
+        "Bela Vista",
+        "Consolação"
+      ],
+      "tags": [
+        "moderno",
+        "residencial",
+        "janelas"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_19a_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_19a_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_19a_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_grade_cinza_19a.tres"
+      },
+      "qa": {
+        "seam_before": 0.0138,
+        "seam_after": 0.0111,
+        "mean_luma_srgb": 0.391,
+        "mean_roughness": 0.427,
+        "mean_metallic": 0.518,
+        "alpha_coverage": 1.0,
+        "disk_kb": 526.7
+      }
+    },
+    {
+      "id": "mod_grade_cinza_19b",
+      "nome_pt": "Edifício Residencial Moderno B",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 019 B",
+      "asset_id_original": "Facade019B",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade019B",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 10.0,
+      "marcos_sp": [
+        "Bela Vista",
+        "Liberdade"
+      ],
+      "tags": [
+        "moderno",
+        "residencial",
+        "janelas"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_19b_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_19b_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_19b_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_grade_cinza_19b.tres"
+      },
+      "qa": {
+        "seam_before": 0.0147,
+        "seam_after": 0.0119,
+        "mean_luma_srgb": 0.478,
+        "mean_roughness": 0.427,
+        "mean_metallic": 0.518,
+        "alpha_coverage": 1.0,
+        "disk_kb": 556.7
+      }
+    },
+    {
+      "id": "mod_grade_cinza_20a",
+      "nome_pt": "Fachada de Brises e Caixilhos",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 020 A",
+      "asset_id_original": "Facade020A",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade020A",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 10.0,
+      "marcos_sp": [
+        "Edifício Copan",
+        "Edifício Itália"
+      ],
+      "tags": [
+        "moderno",
+        "brise",
+        "iconico"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_20a_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_20a_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_grade_cinza_20a_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_grade_cinza_20a.tres"
+      },
+      "qa": {
+        "seam_before": 0.0156,
+        "seam_after": 0.0126,
+        "mean_luma_srgb": 0.405,
+        "mean_roughness": 0.463,
+        "mean_metallic": 0.518,
+        "alpha_coverage": 1.0,
+        "disk_kb": 551.7
+      }
+    },
+    {
+      "id": "mod_escritorio_21a",
+      "nome_pt": "Escritórios Vidro e Grafite",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 021 A",
+      "asset_id_original": "Facade021A",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade021A",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 9.0,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Avenida Nove de Julho"
+      ],
+      "tags": [
+        "moderno",
+        "vidro",
+        "grafite"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.55,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_escritorio_21a_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_escritorio_21a_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_escritorio_21a_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_escritorio_21a.tres"
+      },
+      "qa": {
+        "seam_before": 0.0145,
+        "seam_after": 0.0118,
+        "mean_luma_srgb": 0.419,
+        "mean_roughness": 0.292,
+        "mean_metallic": 0.246,
+        "alpha_coverage": 1.0,
+        "disk_kb": 378.0
+      }
+    },
+    {
+      "id": "mod_escritorio_22a",
+      "nome_pt": "Corporativo Contemporâneo",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Facade 022 A",
+      "asset_id_original": "Facade022A",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade022A",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 9.0,
+      "marcos_sp": [
+        "Avenida Paulista"
+      ],
+      "tags": [
+        "moderno",
+        "vidro",
+        "contemporaneo"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.55,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_escritorio_22a_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_escritorio_22a_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_escritorio_22a_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_escritorio_22a.tres"
+      },
+      "qa": {
+        "seam_before": 0.0278,
+        "seam_after": 0.0234,
+        "mean_luma_srgb": 0.353,
+        "mean_roughness": 0.262,
+        "mean_metallic": 0.383,
+        "alpha_coverage": 1.0,
+        "disk_kb": 554.6
+      }
+    },
+    {
+      "id": "mod_painel_concreto",
+      "nome_pt": "Painel Concreto Arquitetônico",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Concrete Tile Facade",
+      "asset_id_original": "concrete_tile_facade",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/concrete_tile_facade",
+      "autor": "Charlotte Baglioni",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 5.0,
+      "marcos_sp": [
+        "MASP",
+        "Galeria do Rock"
+      ],
+      "tags": [
+        "moderno",
+        "concreto",
+        "painel",
+        "brutalista"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_painel_concreto_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_painel_concreto_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_painel_concreto_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_painel_concreto.tres"
+      },
+      "qa": {
+        "seam_before": 0.0105,
+        "seam_after": 0.0087,
+        "mean_luma_srgb": 0.27,
+        "mean_roughness": 0.79,
+        "mean_metallic": 0.008,
+        "alpha_coverage": 1.0,
+        "disk_kb": 869.5
+      }
+    },
+    {
+      "id": "mod_pastilha_retangular",
+      "nome_pt": "Pastilha Cerâmica Retangular",
+      "categoria": "fachadas_modernas",
+      "nome_original": "Rectangular Facade Tiles",
+      "asset_id_original": "rectangular_facade_tiles",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/rectangular_facade_tiles",
+      "autor": "Charlotte Baglioni",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Avenida São Luís",
+        "República"
+      ],
+      "tags": [
+        "moderno",
+        "pastilha",
+        "ceramica"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.3,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_modernas/mod_pastilha_retangular_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_modernas/mod_pastilha_retangular_normal.png",
+        "orm": "res://world/materials/textures/fachadas_modernas/mod_pastilha_retangular_orm.png",
+        "tres": "res://world/materials/lib/fachadas_modernas/mod_pastilha_retangular.tres"
+      },
+      "qa": {
+        "seam_before": 0.0075,
+        "seam_after": 0.0065,
+        "mean_luma_srgb": 0.368,
+        "mean_roughness": 0.485,
+        "mean_metallic": 0.005,
+        "alpha_coverage": 1.0,
+        "disk_kb": 714.6
+      }
+    },
+    {
+      "id": "com_porta_aco_pintada",
+      "nome_pt": "Porta de Aço Comercial Pintada",
+      "categoria": "fachadas_comerciais",
+      "nome_original": "Painted Metal Shutter",
+      "asset_id_original": "painted_metal_shutter",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/painted_metal_shutter",
+      "autor": "Dario Barresi, Rico Cilliers, Charlotte Baglioni",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Rua 25 de Março",
+        "Santa Ifigênia"
+      ],
+      "tags": [
+        "comercial",
+        "porta_aco",
+        "metal",
+        "terreo"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_comerciais/com_porta_aco_pintada_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_comerciais/com_porta_aco_pintada_normal.png",
+        "orm": "res://world/materials/textures/fachadas_comerciais/com_porta_aco_pintada_orm.png",
+        "tres": "res://world/materials/lib/fachadas_comerciais/com_porta_aco_pintada.tres"
+      },
+      "qa": {
+        "seam_before": 0.0095,
+        "seam_after": 0.0074,
+        "mean_luma_srgb": 0.536,
+        "mean_roughness": 0.438,
+        "mean_metallic": 0.468,
+        "alpha_coverage": 1.0,
+        "disk_kb": 819.3
+      }
+    },
+    {
+      "id": "com_porta_aco_desg",
+      "nome_pt": "Porta de Aço Desgastada",
+      "categoria": "fachadas_comerciais",
+      "nome_original": "Worn Shutter",
+      "asset_id_original": "worn_shutter",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/worn_shutter",
+      "autor": "Dimitrios Savva",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Rua 25 de Março",
+        "Centro Histórico"
+      ],
+      "tags": [
+        "comercial",
+        "porta_aco",
+        "desgastada"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_comerciais/com_porta_aco_desg_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_comerciais/com_porta_aco_desg_normal.png",
+        "orm": "res://world/materials/textures/fachadas_comerciais/com_porta_aco_desg_orm.png",
+        "tres": "res://world/materials/lib/fachadas_comerciais/com_porta_aco_desg.tres"
+      },
+      "qa": {
+        "seam_before": 0.0267,
+        "seam_after": 0.0194,
+        "mean_luma_srgb": 0.288,
+        "mean_roughness": 0.615,
+        "mean_metallic": 0.383,
+        "alpha_coverage": 1.0,
+        "disk_kb": 624.7
+      }
+    },
+    {
+      "id": "com_chapa_ondulada_azul",
+      "nome_pt": "Chapa Ondulada Azul",
+      "categoria": "fachadas_comerciais",
+      "nome_original": "Corrugated Steel 007 A",
+      "asset_id_original": "CorrugatedSteel007A",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/CorrugatedSteel007A",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Mercado Municipal",
+        "Terminal Parque Dom Pedro II"
+      ],
+      "tags": [
+        "comercial",
+        "chapa",
+        "azul",
+        "marquise"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_comerciais/com_chapa_ondulada_azul_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_comerciais/com_chapa_ondulada_azul_normal.png",
+        "orm": "res://world/materials/textures/fachadas_comerciais/com_chapa_ondulada_azul_orm.png",
+        "tres": "res://world/materials/lib/fachadas_comerciais/com_chapa_ondulada_azul.tres"
+      },
+      "qa": {
+        "seam_before": 0.0024,
+        "seam_after": 0.0018,
+        "mean_luma_srgb": 0.646,
+        "mean_roughness": 0.43,
+        "mean_metallic": 0.468,
+        "alpha_coverage": 1.0,
+        "disk_kb": 668.7
+      }
+    },
+    {
+      "id": "com_chapa_ondulada_verm",
+      "nome_pt": "Chapa Ondulada Vermelha",
+      "categoria": "fachadas_comerciais",
+      "nome_original": "Corrugated Steel 002",
+      "asset_id_original": "CorrugatedSteel002",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/CorrugatedSteel002",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Rua 25 de Março",
+        "Bixiga"
+      ],
+      "tags": [
+        "comercial",
+        "chapa",
+        "vermelho",
+        "toldo"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_comerciais/com_chapa_ondulada_verm_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_comerciais/com_chapa_ondulada_verm_normal.png",
+        "orm": "res://world/materials/textures/fachadas_comerciais/com_chapa_ondulada_verm_orm.png",
+        "tres": "res://world/materials/lib/fachadas_comerciais/com_chapa_ondulada_verm.tres"
+      },
+      "qa": {
+        "seam_before": 0.0091,
+        "seam_after": 0.007,
+        "mean_luma_srgb": 0.423,
+        "mean_roughness": 0.446,
+        "mean_metallic": 0.383,
+        "alpha_coverage": 1.0,
+        "disk_kb": 744.1
+      }
+    },
+    {
+      "id": "com_reboco_amarelo_loja",
+      "nome_pt": "Pintura Comercial Amarela",
+      "categoria": "fachadas_comerciais",
+      "nome_original": "Painted Plaster 004",
+      "asset_id_original": "PaintedPlaster004",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PaintedPlaster004",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Rua 25 de Março",
+        "Liberdade"
+      ],
+      "tags": [
+        "comercial",
+        "pintura",
+        "amarelo",
+        "loja"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_comerciais/com_reboco_amarelo_loja_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_comerciais/com_reboco_amarelo_loja_normal.png",
+        "orm": "res://world/materials/textures/fachadas_comerciais/com_reboco_amarelo_loja_orm.png",
+        "tres": "res://world/materials/lib/fachadas_comerciais/com_reboco_amarelo_loja.tres"
+      },
+      "qa": {
+        "seam_before": 0.0152,
+        "seam_after": 0.0103,
+        "mean_luma_srgb": 0.65,
+        "mean_roughness": 0.773,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 791.2
+      }
+    },
+    {
+      "id": "com_reboco_laranja_loja",
+      "nome_pt": "Pintura Comercial Laranja",
+      "categoria": "fachadas_comerciais",
+      "nome_original": "Painted Plaster 005",
+      "asset_id_original": "PaintedPlaster005",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PaintedPlaster005",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Bixiga",
+        "República"
+      ],
+      "tags": [
+        "comercial",
+        "pintura",
+        "laranja",
+        "restaurante"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_comerciais/com_reboco_laranja_loja_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_comerciais/com_reboco_laranja_loja_normal.png",
+        "orm": "res://world/materials/textures/fachadas_comerciais/com_reboco_laranja_loja_orm.png",
+        "tres": "res://world/materials/lib/fachadas_comerciais/com_reboco_laranja_loja.tres"
+      },
+      "qa": {
+        "seam_before": 0.0191,
+        "seam_after": 0.0097,
+        "mean_luma_srgb": 0.6,
+        "mean_roughness": 0.76,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 725.3
+      }
+    },
+    {
+      "id": "com_reboco_verde_loja",
+      "nome_pt": "Pintura Comercial Verde",
+      "categoria": "fachadas_comerciais",
+      "nome_original": "Painted Plaster 003",
+      "asset_id_original": "PaintedPlaster003",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PaintedPlaster003",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Rua Augusta",
+        "Centro Histórico"
+      ],
+      "tags": [
+        "comercial",
+        "pintura",
+        "verde",
+        "banca"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_comerciais/com_reboco_verde_loja_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_comerciais/com_reboco_verde_loja_normal.png",
+        "orm": "res://world/materials/textures/fachadas_comerciais/com_reboco_verde_loja_orm.png",
+        "tres": "res://world/materials/lib/fachadas_comerciais/com_reboco_verde_loja.tres"
+      },
+      "qa": {
+        "seam_before": 0.0184,
+        "seam_after": 0.0125,
+        "mean_luma_srgb": 0.469,
+        "mean_roughness": 0.766,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 778.0
+      }
+    },
+    {
+      "id": "com_reboco_azul_loja",
+      "nome_pt": "Pintura Comercial Azul",
+      "categoria": "fachadas_comerciais",
+      "nome_original": "Painted Plaster 002",
+      "asset_id_original": "PaintedPlaster002",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PaintedPlaster002",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Santa Ifigênia",
+        "Galeria do Rock"
+      ],
+      "tags": [
+        "comercial",
+        "pintura",
+        "azul",
+        "loja"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_comerciais/com_reboco_azul_loja_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_comerciais/com_reboco_azul_loja_normal.png",
+        "orm": "res://world/materials/textures/fachadas_comerciais/com_reboco_azul_loja_orm.png",
+        "tres": "res://world/materials/lib/fachadas_comerciais/com_reboco_azul_loja.tres"
+      },
+      "qa": {
+        "seam_before": 0.0128,
+        "seam_after": 0.0089,
+        "mean_luma_srgb": 0.513,
+        "mean_roughness": 0.75,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 775.3
+      }
+    },
+    {
+      "id": "com_pastilha_ceramica_02",
+      "nome_pt": "Pastilha de Térreo Comercial",
+      "categoria": "fachadas_comerciais",
+      "nome_original": "Rectangular Facade Tiles 02",
+      "asset_id_original": "rectangular_facade_tiles_02",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/rectangular_facade_tiles_02",
+      "autor": "Charlotte Baglioni",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Galeria do Rock",
+        "República"
+      ],
+      "tags": [
+        "comercial",
+        "pastilha",
+        "galeria"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.35,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_comerciais/com_pastilha_ceramica_02_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_comerciais/com_pastilha_ceramica_02_normal.png",
+        "orm": "res://world/materials/textures/fachadas_comerciais/com_pastilha_ceramica_02_orm.png",
+        "tres": "res://world/materials/lib/fachadas_comerciais/com_pastilha_ceramica_02.tres"
+      },
+      "qa": {
+        "seam_before": 0.1296,
+        "seam_after": 0.1187,
+        "mean_luma_srgb": 0.394,
+        "mean_roughness": 0.413,
+        "mean_metallic": 0.01,
+        "alpha_coverage": 1.0,
+        "disk_kb": 907.5
+      }
+    },
+    {
+      "id": "com_tijolo_pintado_azul",
+      "nome_pt": "Tijolo Pintado de Café",
+      "categoria": "fachadas_comerciais",
+      "nome_original": "Painted Bricks 001",
+      "asset_id_original": "PaintedBricks001",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PaintedBricks001",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Rua Augusta",
+        "Bixiga"
+      ],
+      "tags": [
+        "comercial",
+        "tijolo",
+        "pintado",
+        "cafe"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/fachadas_comerciais/com_tijolo_pintado_azul_albedo.png",
+        "normal": "res://world/materials/textures/fachadas_comerciais/com_tijolo_pintado_azul_normal.png",
+        "orm": "res://world/materials/textures/fachadas_comerciais/com_tijolo_pintado_azul_orm.png",
+        "tres": "res://world/materials/lib/fachadas_comerciais/com_tijolo_pintado_azul.tres"
+      },
+      "qa": {
+        "seam_before": 0.0075,
+        "seam_after": 0.0062,
+        "mean_luma_srgb": 0.335,
+        "mean_roughness": 0.775,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 656.6
+      }
+    },
+    {
+      "id": "asf_urbano_escuro",
+      "nome_pt": "Asfalto Urbano Escuro",
+      "categoria": "asfalto",
+      "nome_original": "Asphalt 015",
+      "asset_id_original": "Asphalt015",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Asphalt015",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 5.0,
+      "marcos_sp": [
+        "Avenida Nove de Julho",
+        "Avenida São João"
+      ],
+      "tags": [
+        "asfalto",
+        "via",
+        "principal"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Harmonização suave de emendas (0.072 -> 0.043)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/asfalto/asf_urbano_escuro_albedo.png",
+        "normal": "res://world/materials/textures/asfalto/asf_urbano_escuro_normal.png",
+        "orm": "res://world/materials/textures/asfalto/asf_urbano_escuro_orm.png",
+        "tres": "res://world/materials/lib/asfalto/asf_urbano_escuro.tres"
+      },
+      "qa": {
+        "seam_before": 0.0718,
+        "seam_after": 0.0428,
+        "mean_luma_srgb": 0.49,
+        "mean_roughness": 0.811,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1274.7
+      }
+    },
+    {
+      "id": "asf_avenida_limpo",
+      "nome_pt": "Asfalto Novo de Avenida",
+      "categoria": "asfalto",
+      "nome_original": "Asphalt 010",
+      "asset_id_original": "Asphalt010",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Asphalt010",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 5.0,
+      "marcos_sp": [
+        "Avenida Paulista"
+      ],
+      "tags": [
+        "asfalto",
+        "avenida",
+        "limpo"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/asfalto/asf_avenida_limpo_albedo.png",
+        "normal": "res://world/materials/textures/asfalto/asf_avenida_limpo_normal.png",
+        "orm": "res://world/materials/textures/asfalto/asf_avenida_limpo_orm.png",
+        "tres": "res://world/materials/lib/asfalto/asf_avenida_limpo.tres"
+      },
+      "qa": {
+        "seam_before": 0.0211,
+        "seam_after": 0.0125,
+        "mean_luma_srgb": 0.311,
+        "mean_roughness": 0.797,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 960.6
+      }
+    },
+    {
+      "id": "asf_rachado_desgastado",
+      "nome_pt": "Asfalto com Rachaduras Seladas",
+      "categoria": "asfalto",
+      "nome_original": "Asphalt 012",
+      "asset_id_original": "Asphalt012",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Asphalt012",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 5.0,
+      "marcos_sp": [
+        "Rua da Consolação",
+        "Avenida Ipiranga"
+      ],
+      "tags": [
+        "asfalto",
+        "rachado",
+        "desgastado"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/asfalto/asf_rachado_desgastado_albedo.png",
+        "normal": "res://world/materials/textures/asfalto/asf_rachado_desgastado_normal.png",
+        "orm": "res://world/materials/textures/asfalto/asf_rachado_desgastado_orm.png",
+        "tres": "res://world/materials/lib/asfalto/asf_rachado_desgastado.tres"
+      },
+      "qa": {
+        "seam_before": 0.0263,
+        "seam_after": 0.0178,
+        "mean_luma_srgb": 0.324,
+        "mean_roughness": 0.828,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1034.8
+      }
+    },
+    {
+      "id": "asf_remendado_aspero",
+      "nome_pt": "Asfalto Áspero Centro",
+      "categoria": "asfalto",
+      "nome_original": "Asphalt 02",
+      "asset_id_original": "asphalt_02",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/asphalt_02",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 5.0,
+      "marcos_sp": [
+        "Centro Histórico",
+        "Rua Boa Vista"
+      ],
+      "tags": [
+        "asfalto",
+        "aspero",
+        "centro"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Harmonização suave de emendas (0.058 -> 0.031)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/asfalto/asf_remendado_aspero_albedo.png",
+        "normal": "res://world/materials/textures/asfalto/asf_remendado_aspero_normal.png",
+        "orm": "res://world/materials/textures/asfalto/asf_remendado_aspero_orm.png",
+        "tres": "res://world/materials/lib/asfalto/asf_remendado_aspero.tres"
+      },
+      "qa": {
+        "seam_before": 0.0583,
+        "seam_after": 0.0308,
+        "mean_luma_srgb": 0.401,
+        "mean_roughness": 0.875,
+        "mean_metallic": 0.014,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1458.0
+      }
+    },
+    {
+      "id": "asf_claro_pista",
+      "nome_pt": "Asfalto Cinza Claro",
+      "categoria": "asfalto",
+      "nome_original": "Asphalt 031",
+      "asset_id_original": "Asphalt031",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Asphalt031",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 5.0,
+      "marcos_sp": [
+        "Ligação Leste-Oeste",
+        "Avenida Prestes Maia"
+      ],
+      "tags": [
+        "asfalto",
+        "claro",
+        "corredor"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Harmonização suave de emendas (0.060 -> 0.034)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/asfalto/asf_claro_pista_albedo.png",
+        "normal": "res://world/materials/textures/asfalto/asf_claro_pista_normal.png",
+        "orm": "res://world/materials/textures/asfalto/asf_claro_pista_orm.png",
+        "tres": "res://world/materials/lib/asfalto/asf_claro_pista.tres"
+      },
+      "qa": {
+        "seam_before": 0.0599,
+        "seam_after": 0.0341,
+        "mean_luma_srgb": 0.492,
+        "mean_roughness": 0.829,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1143.2
+      }
+    },
+    {
+      "id": "cal_xadrez_paulista",
+      "nome_pt": "Calçada Paulista Xadrez",
+      "categoria": "calcadas",
+      "nome_original": "Checkered Pavement Tiles",
+      "asset_id_original": "checkered_pavement_tiles",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/checkered_pavement_tiles",
+      "autor": "Amal Kumar",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 16384x16384)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.2,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Centro Histórico"
+      ],
+      "tags": [
+        "calcada",
+        "paulista",
+        "xadrez",
+        "iconico"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/calcadas/cal_xadrez_paulista_albedo.png",
+        "normal": "res://world/materials/textures/calcadas/cal_xadrez_paulista_normal.png",
+        "orm": "res://world/materials/textures/calcadas/cal_xadrez_paulista_orm.png",
+        "tres": "res://world/materials/lib/calcadas/cal_xadrez_paulista.tres"
+      },
+      "qa": {
+        "seam_before": 0.0495,
+        "seam_after": 0.042,
+        "mean_luma_srgb": 0.33,
+        "mean_roughness": 0.75,
+        "mean_metallic": 0.003,
+        "alpha_coverage": 1.0,
+        "disk_kb": 692.2
+      }
+    },
+    {
+      "id": "cal_concreto_retangular",
+      "nome_pt": "Placas de Concreto Retangular",
+      "categoria": "calcadas",
+      "nome_original": "Paving Stones 144",
+      "asset_id_original": "PavingStones144",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PavingStones144",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.2,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Praça da República"
+      ],
+      "tags": [
+        "calcada",
+        "concreto",
+        "moderna"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/calcadas/cal_concreto_retangular_albedo.png",
+        "normal": "res://world/materials/textures/calcadas/cal_concreto_retangular_normal.png",
+        "orm": "res://world/materials/textures/calcadas/cal_concreto_retangular_orm.png",
+        "tres": "res://world/materials/lib/calcadas/cal_concreto_retangular.tres"
+      },
+      "qa": {
+        "seam_before": 0.1347,
+        "seam_after": 0.1212,
+        "mean_luma_srgb": 0.613,
+        "mean_roughness": 0.755,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1215.7
+      }
+    },
+    {
+      "id": "cal_intertravado_paver",
+      "nome_pt": "Piso Intertravado Paver",
+      "categoria": "calcadas",
+      "nome_original": "Paving Stones 081",
+      "asset_id_original": "PavingStones081",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PavingStones081",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Vale do Anhangabaú",
+        "Praça Roosevelt"
+      ],
+      "tags": [
+        "calcada",
+        "paver",
+        "praca"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/calcadas/cal_intertravado_paver_albedo.png",
+        "normal": "res://world/materials/textures/calcadas/cal_intertravado_paver_normal.png",
+        "orm": "res://world/materials/textures/calcadas/cal_intertravado_paver_orm.png",
+        "tres": "res://world/materials/lib/calcadas/cal_intertravado_paver.tres"
+      },
+      "qa": {
+        "seam_before": 0.0467,
+        "seam_after": 0.0361,
+        "mean_luma_srgb": 0.524,
+        "mean_roughness": 0.814,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1080.0
+      }
+    },
+    {
+      "id": "cal_pedra_pequena_cinza",
+      "nome_pt": "Pedra Pequena Cinza",
+      "categoria": "calcadas",
+      "nome_original": "Paving Stones 143",
+      "asset_id_original": "PavingStones143",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PavingStones143",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Centro Histórico",
+        "Rua Direita"
+      ],
+      "tags": [
+        "calcada",
+        "pedra",
+        "centro"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/calcadas/cal_pedra_pequena_cinza_albedo.png",
+        "normal": "res://world/materials/textures/calcadas/cal_pedra_pequena_cinza_normal.png",
+        "orm": "res://world/materials/textures/calcadas/cal_pedra_pequena_cinza_orm.png",
+        "tres": "res://world/materials/lib/calcadas/cal_pedra_pequena_cinza.tres"
+      },
+      "qa": {
+        "seam_before": 0.0518,
+        "seam_after": 0.0428,
+        "mean_luma_srgb": 0.577,
+        "mean_roughness": 0.782,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1354.5
+      }
+    },
+    {
+      "id": "cal_pedra_portuguesa_arcos",
+      "nome_pt": "Pedra Portuguesa em Arcos",
+      "categoria": "calcadas",
+      "nome_original": "Paving Stones 150",
+      "asset_id_original": "PavingStones150",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PavingStones150",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Praça da Sé",
+        "Praça do Patriarca",
+        "Vale do Anhangabaú"
+      ],
+      "tags": [
+        "calcada",
+        "portuguesa",
+        "historico"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/calcadas/cal_pedra_portuguesa_arcos_albedo.png",
+        "normal": "res://world/materials/textures/calcadas/cal_pedra_portuguesa_arcos_normal.png",
+        "orm": "res://world/materials/textures/calcadas/cal_pedra_portuguesa_arcos_orm.png",
+        "tres": "res://world/materials/lib/calcadas/cal_pedra_portuguesa_arcos.tres"
+      },
+      "qa": {
+        "seam_before": 0.0404,
+        "seam_after": 0.0316,
+        "mean_luma_srgb": 0.471,
+        "mean_roughness": 0.792,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1298.9
+      }
+    },
+    {
+      "id": "cal_concreto_hexagonal",
+      "nome_pt": "Ladrilho Hexagonal Urbano",
+      "categoria": "calcadas",
+      "nome_original": "Hexagonal Concrete Paving",
+      "asset_id_original": "hexagonal_concrete_paving",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/hexagonal_concrete_paving",
+      "autor": "Stephan Seeliger",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Parque Trianon",
+        "Praça Dom Orione"
+      ],
+      "tags": [
+        "calcada",
+        "hexagonal",
+        "parque"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/calcadas/cal_concreto_hexagonal_albedo.png",
+        "normal": "res://world/materials/textures/calcadas/cal_concreto_hexagonal_normal.png",
+        "orm": "res://world/materials/textures/calcadas/cal_concreto_hexagonal_orm.png",
+        "tres": "res://world/materials/lib/calcadas/cal_concreto_hexagonal.tres"
+      },
+      "qa": {
+        "seam_before": 0.0345,
+        "seam_after": 0.0272,
+        "mean_luma_srgb": 0.62,
+        "mean_roughness": 0.773,
+        "mean_metallic": 0.006,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1110.7
+      }
+    },
+    {
+      "id": "cal_tatil_alerta",
+      "nome_pt": "Piso Tátil Alerta Amarelo",
+      "categoria": "calcadas",
+      "nome_original": "Tactile Paving 002",
+      "asset_id_original": "TactilePaving002",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/TactilePaving002",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 1.2,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Metrô Sé",
+        "Metrô Consolação"
+      ],
+      "tags": [
+        "calcada",
+        "tatil",
+        "alerta",
+        "acessibilidade"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Tonalidade ajustada para amarelo padrão de sinalização tátil brasileira"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/calcadas/cal_tatil_alerta_albedo.png",
+        "normal": "res://world/materials/textures/calcadas/cal_tatil_alerta_normal.png",
+        "orm": "res://world/materials/textures/calcadas/cal_tatil_alerta_orm.png",
+        "tres": "res://world/materials/lib/calcadas/cal_tatil_alerta.tres"
+      },
+      "qa": {
+        "seam_before": 0.0347,
+        "seam_after": 0.0216,
+        "mean_luma_srgb": 0.671,
+        "mean_roughness": 0.647,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 687.2
+      }
+    },
+    {
+      "id": "cal_tatil_direcional",
+      "nome_pt": "Piso Tátil Direcional",
+      "categoria": "calcadas",
+      "nome_original": "Tactile Paving 004",
+      "asset_id_original": "TactilePaving004",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/TactilePaving004",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 1.2,
+      "marcos_sp": [
+        "Metrô Trianon-MASP",
+        "Metrô República"
+      ],
+      "tags": [
+        "calcada",
+        "tatil",
+        "direcional",
+        "metro"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Tonalidade ajustada para amarelo padrão de sinalização tátil brasileira"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/calcadas/cal_tatil_direcional_albedo.png",
+        "normal": "res://world/materials/textures/calcadas/cal_tatil_direcional_normal.png",
+        "orm": "res://world/materials/textures/calcadas/cal_tatil_direcional_orm.png",
+        "tres": "res://world/materials/lib/calcadas/cal_tatil_direcional.tres"
+      },
+      "qa": {
+        "seam_before": 0.0202,
+        "seam_after": 0.013,
+        "mean_luma_srgb": 0.564,
+        "mean_roughness": 0.643,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 676.8
+      }
+    },
+    {
+      "id": "con_aparente_liso",
+      "nome_pt": "Concreto Aparente Liso",
+      "categoria": "concreto",
+      "nome_original": "Brushed Concrete ",
+      "asset_id_original": "brushed_concrete",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/brushed_concrete",
+      "autor": "Dario Barresi, Dimitrios Savva",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "MASP",
+        "Viaduto do Chá"
+      ],
+      "tags": [
+        "concreto",
+        "aparente",
+        "pilar"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/concreto/con_aparente_liso_albedo.png",
+        "normal": "res://world/materials/textures/concreto/con_aparente_liso_normal.png",
+        "orm": "res://world/materials/textures/concreto/con_aparente_liso_orm.png",
+        "tres": "res://world/materials/lib/concreto/con_aparente_liso.tres"
+      },
+      "qa": {
+        "seam_before": 0.0231,
+        "seam_after": 0.0149,
+        "mean_luma_srgb": 0.419,
+        "mean_roughness": 0.788,
+        "mean_metallic": 0.005,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1132.9
+      }
+    },
+    {
+      "id": "con_estrutural_viaduto",
+      "nome_pt": "Concreto Estrutural Viaduto",
+      "categoria": "concreto",
+      "nome_original": "Concrete 030",
+      "asset_id_original": "Concrete030",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Concrete030",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Viaduto Santa Ifigênia",
+        "Viaduto Nove de Julho",
+        "Ligação Leste-Oeste"
+      ],
+      "tags": [
+        "concreto",
+        "viaduto",
+        "estrutural"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/concreto/con_estrutural_viaduto_albedo.png",
+        "normal": "res://world/materials/textures/concreto/con_estrutural_viaduto_normal.png",
+        "orm": "res://world/materials/textures/concreto/con_estrutural_viaduto_orm.png",
+        "tres": "res://world/materials/lib/concreto/con_estrutural_viaduto.tres"
+      },
+      "qa": {
+        "seam_before": 0.0117,
+        "seam_after": 0.0077,
+        "mean_luma_srgb": 0.413,
+        "mean_roughness": 0.848,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1006.8
+      }
+    },
+    {
+      "id": "con_brutalista_placa",
+      "nome_pt": "Placa Concreto Brutalista",
+      "categoria": "concreto",
+      "nome_original": "Concrete Slab Wall",
+      "asset_id_original": "concrete_slab_wall",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/concrete_slab_wall",
+      "autor": "Dimitrios Savva",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.5,
+      "marcos_sp": [
+        "Túnel Nove de Julho",
+        "Edifício da FIESP"
+      ],
+      "tags": [
+        "concreto",
+        "brutalista",
+        "placa"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/concreto/con_brutalista_placa_albedo.png",
+        "normal": "res://world/materials/textures/concreto/con_brutalista_placa_normal.png",
+        "orm": "res://world/materials/textures/concreto/con_brutalista_placa_orm.png",
+        "tres": "res://world/materials/lib/concreto/con_brutalista_placa.tres"
+      },
+      "qa": {
+        "seam_before": 0.011,
+        "seam_after": 0.0074,
+        "mean_luma_srgb": 0.65,
+        "mean_roughness": 0.827,
+        "mean_metallic": 0.002,
+        "alpha_coverage": 1.0,
+        "disk_kb": 907.1
+      }
+    },
+    {
+      "id": "con_muro_blocos",
+      "nome_pt": "Bloco de Concreto Estrutural",
+      "categoria": "concreto",
+      "nome_original": "Concrete Block Wall",
+      "asset_id_original": "concrete_block_wall",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/concrete_block_wall",
+      "autor": "Charlotte Baglioni",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Terminal Bandeira",
+        "Terminal Parque Dom Pedro II"
+      ],
+      "tags": [
+        "concreto",
+        "bloco",
+        "muro"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/concreto/con_muro_blocos_albedo.png",
+        "normal": "res://world/materials/textures/concreto/con_muro_blocos_normal.png",
+        "orm": "res://world/materials/textures/concreto/con_muro_blocos_orm.png",
+        "tres": "res://world/materials/lib/concreto/con_muro_blocos.tres"
+      },
+      "qa": {
+        "seam_before": 0.0282,
+        "seam_after": 0.019,
+        "mean_luma_srgb": 0.287,
+        "mean_roughness": 0.865,
+        "mean_metallic": 0.002,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1136.8
+      }
+    },
+    {
+      "id": "con_desgastado_tunel",
+      "nome_pt": "Concreto Escurecido Túnel",
+      "categoria": "concreto",
+      "nome_original": "Dirty Concrete",
+      "asset_id_original": "dirty_concrete",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/dirty_concrete",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Túnel São João Paulo II",
+        "Túnel Nove de Julho"
+      ],
+      "tags": [
+        "concreto",
+        "tunel",
+        "desgastado"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/concreto/con_desgastado_tunel_albedo.png",
+        "normal": "res://world/materials/textures/concreto/con_desgastado_tunel_normal.png",
+        "orm": "res://world/materials/textures/concreto/con_desgastado_tunel_orm.png",
+        "tres": "res://world/materials/lib/concreto/con_desgastado_tunel.tres"
+      },
+      "qa": {
+        "seam_before": 0.0349,
+        "seam_after": 0.0259,
+        "mean_luma_srgb": 0.55,
+        "mean_roughness": 0.837,
+        "mean_metallic": 0.004,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1273.5
+      }
+    },
+    {
+      "id": "con_lascado_urbano",
+      "nome_pt": "Concreto Lascado de Rampa",
+      "categoria": "concreto",
+      "nome_original": "Chipped Concrete",
+      "asset_id_original": "chipped_concrete",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/chipped_concrete",
+      "autor": "Amal Kumar",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Viaduto Jaceguai",
+        "Ladeira Porto Geral"
+      ],
+      "tags": [
+        "concreto",
+        "lascado",
+        "rampa"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/concreto/con_lascado_urbano_albedo.png",
+        "normal": "res://world/materials/textures/concreto/con_lascado_urbano_normal.png",
+        "orm": "res://world/materials/textures/concreto/con_lascado_urbano_orm.png",
+        "tres": "res://world/materials/lib/concreto/con_lascado_urbano.tres"
+      },
+      "qa": {
+        "seam_before": 0.0194,
+        "seam_after": 0.0147,
+        "mean_luma_srgb": 0.526,
+        "mean_roughness": 0.855,
+        "mean_metallic": 0.003,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1109.1
+      }
+    },
+    {
+      "id": "con_cinza_medio",
+      "nome_pt": "Concreto Cinza Médio",
+      "categoria": "concreto",
+      "nome_original": "Concrete 019",
+      "asset_id_original": "Concrete019",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Concrete019",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Praça Roosevelt",
+        "Centro Histórico"
+      ],
+      "tags": [
+        "concreto",
+        "modular",
+        "medio"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/concreto/con_cinza_medio_albedo.png",
+        "normal": "res://world/materials/textures/concreto/con_cinza_medio_normal.png",
+        "orm": "res://world/materials/textures/concreto/con_cinza_medio_orm.png",
+        "tres": "res://world/materials/lib/concreto/con_cinza_medio.tres"
+      },
+      "qa": {
+        "seam_before": 0.0132,
+        "seam_after": 0.0086,
+        "mean_luma_srgb": 0.503,
+        "mean_roughness": 0.831,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 939.9
+      }
+    },
+    {
+      "id": "con_cinza_claro",
+      "nome_pt": "Concreto Claro de Mureta",
+      "categoria": "concreto",
+      "nome_original": "Concrete 012",
+      "asset_id_original": "Concrete012",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Concrete012",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Vale do Anhangabaú",
+        "Avenida Paulista"
+      ],
+      "tags": [
+        "concreto",
+        "claro",
+        "mureta"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/concreto/con_cinza_claro_albedo.png",
+        "normal": "res://world/materials/textures/concreto/con_cinza_claro_normal.png",
+        "orm": "res://world/materials/textures/concreto/con_cinza_claro_orm.png",
+        "tres": "res://world/materials/lib/concreto/con_cinza_claro.tres"
+      },
+      "qa": {
+        "seam_before": 0.0226,
+        "seam_after": 0.0151,
+        "mean_luma_srgb": 0.516,
+        "mean_roughness": 0.757,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1079.9
+      }
+    },
+    {
+      "id": "tij_vermelho_mercadao",
+      "nome_pt": "Tijolo Vermelho Aparente",
+      "categoria": "tijolos",
+      "nome_original": "Bricks 059",
+      "asset_id_original": "Bricks059",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Bricks059",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Mercado Municipal",
+        "Estação da Luz",
+        "Pinacoteca"
+      ],
+      "tags": [
+        "tijolo",
+        "vermelho",
+        "historico"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/tijolos/tij_vermelho_mercadao_albedo.png",
+        "normal": "res://world/materials/textures/tijolos/tij_vermelho_mercadao_normal.png",
+        "orm": "res://world/materials/textures/tijolos/tij_vermelho_mercadao_orm.png",
+        "tres": "res://world/materials/lib/tijolos/tij_vermelho_mercadao.tres"
+      },
+      "qa": {
+        "seam_before": 0.039,
+        "seam_after": 0.0331,
+        "mean_luma_srgb": 0.505,
+        "mean_roughness": 0.834,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1127.6
+      }
+    },
+    {
+      "id": "tij_laranja_moderno",
+      "nome_pt": "Tijolo Laranja Limpo",
+      "categoria": "tijolos",
+      "nome_original": "Bricks 051",
+      "asset_id_original": "Bricks051",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Bricks051",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Bela Vista",
+        "Avenida Paulista"
+      ],
+      "tags": [
+        "tijolo",
+        "laranja",
+        "moderno"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/tijolos/tij_laranja_moderno_albedo.png",
+        "normal": "res://world/materials/textures/tijolos/tij_laranja_moderno_normal.png",
+        "orm": "res://world/materials/textures/tijolos/tij_laranja_moderno_orm.png",
+        "tres": "res://world/materials/lib/tijolos/tij_laranja_moderno.tres"
+      },
+      "qa": {
+        "seam_before": 0.0209,
+        "seam_after": 0.017,
+        "mean_luma_srgb": 0.497,
+        "mean_roughness": 0.811,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 964.3
+      }
+    },
+    {
+      "id": "tij_bege_historico",
+      "nome_pt": "Tijolo Bege Histórico",
+      "categoria": "tijolos",
+      "nome_original": "Bricks 075 A",
+      "asset_id_original": "Bricks075A",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Bricks075A",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Estação da Luz",
+        "Mosteiro de São Bento"
+      ],
+      "tags": [
+        "tijolo",
+        "bege",
+        "historico"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/tijolos/tij_bege_historico_albedo.png",
+        "normal": "res://world/materials/textures/tijolos/tij_bege_historico_normal.png",
+        "orm": "res://world/materials/textures/tijolos/tij_bege_historico_orm.png",
+        "tres": "res://world/materials/lib/tijolos/tij_bege_historico.tres"
+      },
+      "qa": {
+        "seam_before": 0.0399,
+        "seam_after": 0.0319,
+        "mean_luma_srgb": 0.535,
+        "mean_roughness": 0.837,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1412.4
+      }
+    },
+    {
+      "id": "tij_escuro_industrial",
+      "nome_pt": "Tijolo Escuro Industrial",
+      "categoria": "tijolos",
+      "nome_original": "Bricks 085",
+      "asset_id_original": "Bricks085",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Bricks085",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Rua 25 de Março",
+        "Luz"
+      ],
+      "tags": [
+        "tijolo",
+        "escuro",
+        "industrial"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/tijolos/tij_escuro_industrial_albedo.png",
+        "normal": "res://world/materials/textures/tijolos/tij_escuro_industrial_normal.png",
+        "orm": "res://world/materials/textures/tijolos/tij_escuro_industrial_orm.png",
+        "tres": "res://world/materials/lib/tijolos/tij_escuro_industrial.tres"
+      },
+      "qa": {
+        "seam_before": 0.0299,
+        "seam_after": 0.0243,
+        "mean_luma_srgb": 0.517,
+        "mean_roughness": 0.86,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1124.1
+      }
+    },
+    {
+      "id": "tij_antigo_desgastado",
+      "nome_pt": "Tijolo Antigo Desgastado",
+      "categoria": "tijolos",
+      "nome_original": "Bricks 097",
+      "asset_id_original": "Bricks097",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Bricks097",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Bixiga",
+        "Centro Histórico"
+      ],
+      "tags": [
+        "tijolo",
+        "antigo",
+        "desgastado"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/tijolos/tij_antigo_desgastado_albedo.png",
+        "normal": "res://world/materials/textures/tijolos/tij_antigo_desgastado_normal.png",
+        "orm": "res://world/materials/textures/tijolos/tij_antigo_desgastado_orm.png",
+        "tres": "res://world/materials/lib/tijolos/tij_antigo_desgastado.tres"
+      },
+      "qa": {
+        "seam_before": 0.0423,
+        "seam_after": 0.035,
+        "mean_luma_srgb": 0.468,
+        "mean_roughness": 0.867,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1261.1
+      }
+    },
+    {
+      "id": "tij_pintado_branco",
+      "nome_pt": "Tijolo Pintado de Branco",
+      "categoria": "tijolos",
+      "nome_original": "Painted Bricks 004",
+      "asset_id_original": "PaintedBricks004",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PaintedBricks004",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Rua Augusta",
+        "Liberdade"
+      ],
+      "tags": [
+        "tijolo",
+        "branco",
+        "pintado"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/tijolos/tij_pintado_branco_albedo.png",
+        "normal": "res://world/materials/textures/tijolos/tij_pintado_branco_normal.png",
+        "orm": "res://world/materials/textures/tijolos/tij_pintado_branco_orm.png",
+        "tres": "res://world/materials/lib/tijolos/tij_pintado_branco.tres"
+      },
+      "qa": {
+        "seam_before": 0.0016,
+        "seam_after": 0.0013,
+        "mean_luma_srgb": 0.641,
+        "mean_roughness": 0.774,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 794.6
+      }
+    },
+    {
+      "id": "vid_cortina_azul_espelhado",
+      "nome_pt": "Vidro Cortina Azul Reflexivo",
+      "categoria": "vidros",
+      "nome_original": "Facade 021 B",
+      "asset_id_original": "Facade021B",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade021B",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 6.0,
+      "marcos_sp": [
+        "Avenida Paulista"
+      ],
+      "tags": [
+        "vidro",
+        "reflexivo",
+        "azul"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.85,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Configurado como vidro opaco estilizado para desempenho mobile (GDD 6.2)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/vidros/vid_cortina_azul_espelhado_albedo.png",
+        "normal": "res://world/materials/textures/vidros/vid_cortina_azul_espelhado_normal.png",
+        "orm": "res://world/materials/textures/vidros/vid_cortina_azul_espelhado_orm.png",
+        "tres": "res://world/materials/lib/vidros/vid_cortina_azul_espelhado.tres"
+      },
+      "qa": {
+        "seam_before": 0.0145,
+        "seam_after": 0.0115,
+        "mean_luma_srgb": 0.394,
+        "mean_roughness": 0.166,
+        "mean_metallic": 0.419,
+        "alpha_coverage": 1.0,
+        "disk_kb": 319.9
+      }
+    },
+    {
+      "id": "vid_cortina_verde_agua",
+      "nome_pt": "Vidro Verde-Água Corporativo",
+      "categoria": "vidros",
+      "nome_original": "Facade 022 B",
+      "asset_id_original": "Facade022B",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade022B",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 6.0,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Avenida Brigadeiro Luís Antônio"
+      ],
+      "tags": [
+        "vidro",
+        "verde",
+        "corporativo"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.85,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Configurado como vidro opaco estilizado para desempenho mobile (GDD 6.2)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/vidros/vid_cortina_verde_agua_albedo.png",
+        "normal": "res://world/materials/textures/vidros/vid_cortina_verde_agua_normal.png",
+        "orm": "res://world/materials/textures/vidros/vid_cortina_verde_agua_orm.png",
+        "tres": "res://world/materials/lib/vidros/vid_cortina_verde_agua.tres"
+      },
+      "qa": {
+        "seam_before": 0.0278,
+        "seam_after": 0.0226,
+        "mean_luma_srgb": 0.346,
+        "mean_roughness": 0.14,
+        "mean_metallic": 0.525,
+        "alpha_coverage": 1.0,
+        "disk_kb": 521.1
+      }
+    },
+    {
+      "id": "vid_cortina_grafite",
+      "nome_pt": "Vidro Fumê Grafite",
+      "categoria": "vidros",
+      "nome_original": "Facade 023 B",
+      "asset_id_original": "Facade023B",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade023B",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 6.0,
+      "marcos_sp": [
+        "Edifício da FIESP",
+        "Avenida Nove de Julho"
+      ],
+      "tags": [
+        "vidro",
+        "fume",
+        "grafite"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.88,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Configurado como vidro opaco estilizado para desempenho mobile (GDD 6.2)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/vidros/vid_cortina_grafite_albedo.png",
+        "normal": "res://world/materials/textures/vidros/vid_cortina_grafite_normal.png",
+        "orm": "res://world/materials/textures/vidros/vid_cortina_grafite_orm.png",
+        "tres": "res://world/materials/lib/vidros/vid_cortina_grafite.tres"
+      },
+      "qa": {
+        "seam_before": 0.0186,
+        "seam_after": 0.0137,
+        "mean_luma_srgb": 0.283,
+        "mean_roughness": 0.106,
+        "mean_metallic": 0.466,
+        "alpha_coverage": 1.0,
+        "disk_kb": 306.6
+      }
+    },
+    {
+      "id": "vid_modulo_luminoso",
+      "nome_pt": "Vidro Modular com Reflexo Claro",
+      "categoria": "vidros",
+      "nome_original": "Facade 024 B",
+      "asset_id_original": "Facade024B",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade024B",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 6.0,
+      "marcos_sp": [
+        "Conjunto Nacional",
+        "República"
+      ],
+      "tags": [
+        "vidro",
+        "modular",
+        "claro"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.8,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Configurado como vidro opaco estilizado para desempenho mobile (GDD 6.2)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/vidros/vid_modulo_luminoso_albedo.png",
+        "normal": "res://world/materials/textures/vidros/vid_modulo_luminoso_normal.png",
+        "orm": "res://world/materials/textures/vidros/vid_modulo_luminoso_orm.png",
+        "tres": "res://world/materials/lib/vidros/vid_modulo_luminoso.tres"
+      },
+      "qa": {
+        "seam_before": 0.0021,
+        "seam_after": 0.0016,
+        "mean_luma_srgb": 0.309,
+        "mean_roughness": 0.222,
+        "mean_metallic": 0.501,
+        "alpha_coverage": 1.0,
+        "disk_kb": 273.3
+      }
+    },
+    {
+      "id": "vid_vitrine_comercial",
+      "nome_pt": "Vitrine Escura de Loja",
+      "categoria": "vidros",
+      "nome_original": "Facade 025 B",
+      "asset_id_original": "Facade025B",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Facade025B",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 4.0,
+      "marcos_sp": [
+        "Galeria do Rock",
+        "Rua Augusta",
+        "Avenida Paulista"
+      ],
+      "tags": [
+        "vidro",
+        "vitrine",
+        "comercial"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.88,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Configurado como vidro opaco estilizado para desempenho mobile (GDD 6.2)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/vidros/vid_vitrine_comercial_albedo.png",
+        "normal": "res://world/materials/textures/vidros/vid_vitrine_comercial_normal.png",
+        "orm": "res://world/materials/textures/vidros/vid_vitrine_comercial_orm.png",
+        "tres": "res://world/materials/lib/vidros/vid_vitrine_comercial.tres"
+      },
+      "qa": {
+        "seam_before": 0.0097,
+        "seam_after": 0.0073,
+        "mean_luma_srgb": 0.308,
+        "mean_roughness": 0.137,
+        "mean_metallic": 0.554,
+        "alpha_coverage": 1.0,
+        "disk_kb": 501.0
+      }
+    },
+    {
+      "id": "met_aco_escovado",
+      "nome_pt": "Aço Escovado Urbano",
+      "categoria": "metais",
+      "nome_original": "Metal 009",
+      "asset_id_original": "Metal009",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Metal009",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "MASP"
+      ],
+      "tags": [
+        "metal",
+        "aco",
+        "escovado"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/metais/met_aco_escovado_albedo.png",
+        "normal": "res://world/materials/textures/metais/met_aco_escovado_normal.png",
+        "orm": "res://world/materials/textures/metais/met_aco_escovado_orm.png",
+        "tres": "res://world/materials/lib/metais/met_aco_escovado.tres"
+      },
+      "qa": {
+        "seam_before": 0.0098,
+        "seam_after": 0.007,
+        "mean_luma_srgb": 0.588,
+        "mean_roughness": 0.329,
+        "mean_metallic": 1.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 503.8
+      }
+    },
+    {
+      "id": "met_aluminio_liso",
+      "nome_pt": "Alumínio de Postes e Placas",
+      "categoria": "metais",
+      "nome_original": "Metal 032",
+      "asset_id_original": "Metal032",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Metal032",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Centro Histórico"
+      ],
+      "tags": [
+        "metal",
+        "aluminio",
+        "poste"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/metais/met_aluminio_liso_albedo.png",
+        "normal": "res://world/materials/textures/metais/met_aluminio_liso_normal.png",
+        "orm": "res://world/materials/textures/metais/met_aluminio_liso_orm.png",
+        "tres": "res://world/materials/lib/metais/met_aluminio_liso.tres"
+      },
+      "qa": {
+        "seam_before": 0.0044,
+        "seam_after": 0.0026,
+        "mean_luma_srgb": 0.545,
+        "mean_roughness": 0.333,
+        "mean_metallic": 1.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 415.0
+      }
+    },
+    {
+      "id": "met_ferro_preto_fosco",
+      "nome_pt": "Ferro Pintado Preto Histórico",
+      "categoria": "metais",
+      "nome_original": "Metal 029",
+      "asset_id_original": "Metal029",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Metal029",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Viaduto Santa Ifigênia",
+        "Theatro Municipal",
+        "Praça da Sé"
+      ],
+      "tags": [
+        "metal",
+        "ferro",
+        "preto",
+        "grade"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/metais/met_ferro_preto_fosco_albedo.png",
+        "normal": "res://world/materials/textures/metais/met_ferro_preto_fosco_normal.png",
+        "orm": "res://world/materials/textures/metais/met_ferro_preto_fosco_orm.png",
+        "tres": "res://world/materials/lib/metais/met_ferro_preto_fosco.tres"
+      },
+      "qa": {
+        "seam_before": 0.0132,
+        "seam_after": 0.0082,
+        "mean_luma_srgb": 0.228,
+        "mean_roughness": 0.438,
+        "mean_metallic": 1.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 761.3
+      }
+    },
+    {
+      "id": "met_bronze_dourado",
+      "nome_pt": "Bronze Dourado Ornamental",
+      "categoria": "metais",
+      "nome_original": "Metal 007",
+      "asset_id_original": "Metal007",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Metal007",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Theatro Municipal",
+        "Catedral da Sé"
+      ],
+      "tags": [
+        "metal",
+        "bronze",
+        "dourado",
+        "historico"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/metais/met_bronze_dourado_albedo.png",
+        "normal": "res://world/materials/textures/metais/met_bronze_dourado_normal.png",
+        "orm": "res://world/materials/textures/metais/met_bronze_dourado_orm.png",
+        "tres": "res://world/materials/lib/metais/met_bronze_dourado.tres"
+      },
+      "qa": {
+        "seam_before": 0.0166,
+        "seam_after": 0.0131,
+        "mean_luma_srgb": 0.614,
+        "mean_roughness": 0.297,
+        "mean_metallic": 0.999,
+        "alpha_coverage": 1.0,
+        "disk_kb": 735.4
+      }
+    },
+    {
+      "id": "met_chapa_industrial",
+      "nome_pt": "Chapa Metálica Riscada",
+      "categoria": "metais",
+      "nome_original": "Metal 038",
+      "asset_id_original": "Metal038",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Metal038",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.5,
+      "marcos_sp": [
+        "Terminal Bandeira",
+        "Mercado Municipal"
+      ],
+      "tags": [
+        "metal",
+        "industrial",
+        "chapa"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/metais/met_chapa_industrial_albedo.png",
+        "normal": "res://world/materials/textures/metais/met_chapa_industrial_normal.png",
+        "orm": "res://world/materials/textures/metais/met_chapa_industrial_orm.png",
+        "tres": "res://world/materials/lib/metais/met_chapa_industrial.tres"
+      },
+      "qa": {
+        "seam_before": 0.0056,
+        "seam_after": 0.0041,
+        "mean_luma_srgb": 0.415,
+        "mean_roughness": 0.433,
+        "mean_metallic": 0.997,
+        "alpha_coverage": 1.0,
+        "disk_kb": 733.5
+      }
+    },
+    {
+      "id": "gra_parque_densa",
+      "nome_pt": "Grama Densa de Parque",
+      "categoria": "grama",
+      "nome_original": "Grass 001",
+      "asset_id_original": "Grass001",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Grass001",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Parque Trianon",
+        "Vale do Anhangabaú"
+      ],
+      "tags": [
+        "grama",
+        "parque",
+        "densa"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/grama/gra_parque_densa_albedo.png",
+        "normal": "res://world/materials/textures/grama/gra_parque_densa_normal.png",
+        "orm": "res://world/materials/textures/grama/gra_parque_densa_orm.png",
+        "tres": "res://world/materials/lib/grama/gra_parque_densa.tres"
+      },
+      "qa": {
+        "seam_before": 0.0326,
+        "seam_after": 0.0234,
+        "mean_luma_srgb": 0.371,
+        "mean_roughness": 0.849,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1513.2
+      }
+    },
+    {
+      "id": "gra_jardim_viva",
+      "nome_pt": "Grama Vibrante de Praça",
+      "categoria": "grama",
+      "nome_original": "Grass 004",
+      "asset_id_original": "Grass004",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Grass004",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Praça da Sé",
+        "Praça da República",
+        "Praça Roosevelt"
+      ],
+      "tags": [
+        "grama",
+        "praca",
+        "viva"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Harmonização suave de emendas (0.059 -> 0.038)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/grama/gra_jardim_viva_albedo.png",
+        "normal": "res://world/materials/textures/grama/gra_jardim_viva_normal.png",
+        "orm": "res://world/materials/textures/grama/gra_jardim_viva_orm.png",
+        "tres": "res://world/materials/lib/grama/gra_jardim_viva.tres"
+      },
+      "qa": {
+        "seam_before": 0.0595,
+        "seam_after": 0.0385,
+        "mean_luma_srgb": 0.438,
+        "mean_roughness": 0.843,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1584.1
+      }
+    },
+    {
+      "id": "gra_curta_aparada",
+      "nome_pt": "Grama Aparada de Canteiro",
+      "categoria": "grama",
+      "nome_original": "Grass 005",
+      "asset_id_original": "Grass005",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Grass005",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Mirante 9 de Julho"
+      ],
+      "tags": [
+        "grama",
+        "canteiro",
+        "curta"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/grama/gra_curta_aparada_albedo.png",
+        "normal": "res://world/materials/textures/grama/gra_curta_aparada_normal.png",
+        "orm": "res://world/materials/textures/grama/gra_curta_aparada_orm.png",
+        "tres": "res://world/materials/lib/grama/gra_curta_aparada.tres"
+      },
+      "qa": {
+        "seam_before": 0.043,
+        "seam_after": 0.0323,
+        "mean_luma_srgb": 0.491,
+        "mean_roughness": 0.842,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1508.6
+      }
+    },
+    {
+      "id": "gra_mista_musgo",
+      "nome_pt": "Grama com Folhas Caídas",
+      "categoria": "grama",
+      "nome_original": "Leafy Grass",
+      "asset_id_original": "leafy_grass",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/leafy_grass",
+      "autor": "Charlotte Baglioni",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Parque Trianon",
+        "Praça Dom Orione"
+      ],
+      "tags": [
+        "grama",
+        "folhas",
+        "sombra"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/grama/gra_mista_musgo_albedo.png",
+        "normal": "res://world/materials/textures/grama/gra_mista_musgo_normal.png",
+        "orm": "res://world/materials/textures/grama/gra_mista_musgo_orm.png",
+        "tres": "res://world/materials/lib/grama/gra_mista_musgo.tres"
+      },
+      "qa": {
+        "seam_before": 0.0486,
+        "seam_after": 0.0404,
+        "mean_luma_srgb": 0.548,
+        "mean_roughness": 0.868,
+        "mean_metallic": 0.008,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1630.4
+      }
+    },
+    {
+      "id": "tro_tipuana_marrom",
+      "nome_pt": "Casca Marrom Tipuana",
+      "categoria": "troncos",
+      "nome_original": "Bark Brown 01",
+      "asset_id_original": "bark_brown_01",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/bark_brown_01",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Praça da República"
+      ],
+      "tags": [
+        "tronco",
+        "casca",
+        "marrom",
+        "arvore"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/troncos/tro_tipuana_marrom_albedo.png",
+        "normal": "res://world/materials/textures/troncos/tro_tipuana_marrom_normal.png",
+        "orm": "res://world/materials/textures/troncos/tro_tipuana_marrom_orm.png",
+        "tres": "res://world/materials/lib/troncos/tro_tipuana_marrom.tres"
+      },
+      "qa": {
+        "seam_before": 0.0424,
+        "seam_after": 0.0315,
+        "mean_luma_srgb": 0.42,
+        "mean_roughness": 0.863,
+        "mean_metallic": 0.009,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1535.4
+      }
+    },
+    {
+      "id": "tro_platano_manchado",
+      "nome_pt": "Casca Clara Plátano",
+      "categoria": "troncos",
+      "nome_original": "Bark Platanus",
+      "asset_id_original": "bark_platanus",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/bark_platanus",
+      "autor": "Dimitrios Savva",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Parque Trianon",
+        "Praça Dom Orione"
+      ],
+      "tags": [
+        "tronco",
+        "casca",
+        "clara",
+        "platano"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/troncos/tro_platano_manchado_albedo.png",
+        "normal": "res://world/materials/textures/troncos/tro_platano_manchado_normal.png",
+        "orm": "res://world/materials/textures/troncos/tro_platano_manchado_orm.png",
+        "tres": "res://world/materials/lib/troncos/tro_platano_manchado.tres"
+      },
+      "qa": {
+        "seam_before": 0.0327,
+        "seam_after": 0.0238,
+        "mean_luma_srgb": 0.326,
+        "mean_roughness": 0.86,
+        "mean_metallic": 0.003,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1269.4
+      }
+    },
+    {
+      "id": "tro_eucalipto_liso",
+      "nome_pt": "Casca Descascada Eucalipto",
+      "categoria": "troncos",
+      "nome_original": "Eucalyptus Bark",
+      "asset_id_original": "eucalyptus_bark",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/eucalyptus_bark",
+      "autor": "Charlotte Baglioni",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Parque Trianon"
+      ],
+      "tags": [
+        "tronco",
+        "eucalipto",
+        "clara"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/troncos/tro_eucalipto_liso_albedo.png",
+        "normal": "res://world/materials/textures/troncos/tro_eucalipto_liso_normal.png",
+        "orm": "res://world/materials/textures/troncos/tro_eucalipto_liso_orm.png",
+        "tres": "res://world/materials/lib/troncos/tro_eucalipto_liso.tres"
+      },
+      "qa": {
+        "seam_before": 0.0201,
+        "seam_after": 0.0137,
+        "mean_luma_srgb": 0.315,
+        "mean_roughness": 0.84,
+        "mean_metallic": 0.007,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1286.0
+      }
+    },
+    {
+      "id": "tro_palmeira_imperial",
+      "nome_pt": "Tronco de Palmeira Imperial",
+      "categoria": "troncos",
+      "nome_original": "Palm Bark",
+      "asset_id_original": "palm_bark",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/palm_bark",
+      "autor": "Charlotte Baglioni",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 1.8,
+      "marcos_sp": [
+        "Catedral da Sé",
+        "Pátio do Colégio",
+        "Parque Trianon"
+      ],
+      "tags": [
+        "tronco",
+        "palmeira",
+        "tropical"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/troncos/tro_palmeira_imperial_albedo.png",
+        "normal": "res://world/materials/textures/troncos/tro_palmeira_imperial_normal.png",
+        "orm": "res://world/materials/textures/troncos/tro_palmeira_imperial_orm.png",
+        "tres": "res://world/materials/lib/troncos/tro_palmeira_imperial.tres"
+      },
+      "qa": {
+        "seam_before": 0.0163,
+        "seam_after": 0.0117,
+        "mean_luma_srgb": 0.358,
+        "mean_roughness": 0.88,
+        "mean_metallic": 0.004,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1193.9
+      }
+    },
+    {
+      "id": "tro_casca_escura_musgo",
+      "nome_pt": "Casca Escura com Musgo",
+      "categoria": "troncos",
+      "nome_original": "Bark 008",
+      "asset_id_original": "Bark008",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Bark008",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Parque Trianon",
+        "Praça da Sé"
+      ],
+      "tags": [
+        "tronco",
+        "musgo",
+        "antigo"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/troncos/tro_casca_escura_musgo_albedo.png",
+        "normal": "res://world/materials/textures/troncos/tro_casca_escura_musgo_normal.png",
+        "orm": "res://world/materials/textures/troncos/tro_casca_escura_musgo_orm.png",
+        "tres": "res://world/materials/lib/troncos/tro_casca_escura_musgo.tres"
+      },
+      "qa": {
+        "seam_before": 0.041,
+        "seam_after": 0.0324,
+        "mean_luma_srgb": 0.507,
+        "mean_roughness": 0.856,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1417.7
+      }
+    },
+    {
+      "id": "fol_copa_verde_densa",
+      "nome_pt": "Folhagem de Copa Densa",
+      "categoria": "folhagens",
+      "nome_original": "Leaf Set 009",
+      "asset_id_original": "LeafSet009",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/LeafSet009",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Parque Trianon",
+        "Praça da República"
+      ],
+      "tags": [
+        "folhagem",
+        "copa",
+        "alpha",
+        "atlas"
+      ],
+      "alpha_cutout": true,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Máscara alpha embutida no albedo RGBA com dilatação de borda anti-halo"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/folhagens/fol_copa_verde_densa_albedo.png",
+        "normal": "res://world/materials/textures/folhagens/fol_copa_verde_densa_normal.png",
+        "orm": "res://world/materials/textures/folhagens/fol_copa_verde_densa_orm.png",
+        "tres": "res://world/materials/lib/folhagens/fol_copa_verde_densa.tres"
+      },
+      "qa": {
+        "seam_before": 0.0,
+        "seam_after": 0.0,
+        "mean_luma_srgb": 0.354,
+        "mean_roughness": 0.535,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 0.441,
+        "disk_kb": 728.3
+      }
+    },
+    {
+      "id": "fol_copa_verde_viva",
+      "nome_pt": "Folhagem Tropical Viva",
+      "categoria": "folhagens",
+      "nome_original": "Leaf Set 010",
+      "asset_id_original": "LeafSet010",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/LeafSet010",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Praça da Sé"
+      ],
+      "tags": [
+        "folhagem",
+        "tropical",
+        "alpha",
+        "atlas"
+      ],
+      "alpha_cutout": true,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Máscara alpha embutida no albedo RGBA com dilatação de borda anti-halo"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/folhagens/fol_copa_verde_viva_albedo.png",
+        "normal": "res://world/materials/textures/folhagens/fol_copa_verde_viva_normal.png",
+        "orm": "res://world/materials/textures/folhagens/fol_copa_verde_viva_orm.png",
+        "tres": "res://world/materials/lib/folhagens/fol_copa_verde_viva.tres"
+      },
+      "qa": {
+        "seam_before": 0.0,
+        "seam_after": 0.0,
+        "mean_luma_srgb": 0.267,
+        "mean_roughness": 0.59,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 0.236,
+        "disk_kb": 376.9
+      }
+    },
+    {
+      "id": "fol_copa_primavera",
+      "nome_pt": "Folhagem Verde Clara",
+      "categoria": "folhagens",
+      "nome_original": "Leaf Set 014",
+      "asset_id_original": "LeafSet014",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/LeafSet014",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Vale do Anhangabaú",
+        "Praça Dom Orione"
+      ],
+      "tags": [
+        "folhagem",
+        "clara",
+        "alpha",
+        "atlas"
+      ],
+      "alpha_cutout": true,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Máscara alpha embutida no albedo RGBA com dilatação de borda anti-halo"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/folhagens/fol_copa_primavera_albedo.png",
+        "normal": "res://world/materials/textures/folhagens/fol_copa_primavera_normal.png",
+        "orm": "res://world/materials/textures/folhagens/fol_copa_primavera_orm.png",
+        "tres": "res://world/materials/lib/folhagens/fol_copa_primavera.tres"
+      },
+      "qa": {
+        "seam_before": 0.0,
+        "seam_after": 0.0,
+        "mean_luma_srgb": 0.639,
+        "mean_roughness": 0.673,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 0.324,
+        "disk_kb": 498.5
+      }
+    },
+    {
+      "id": "fol_trepadeira_hera",
+      "nome_pt": "Trepadeira e Jardim Vertical",
+      "categoria": "folhagens",
+      "nome_original": "Leaf Set 017",
+      "asset_id_original": "LeafSet017",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/LeafSet017",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Mirante 9 de Julho"
+      ],
+      "tags": [
+        "folhagem",
+        "hera",
+        "vertical",
+        "alpha"
+      ],
+      "alpha_cutout": true,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Máscara alpha embutida no albedo RGBA com dilatação de borda anti-halo"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/folhagens/fol_trepadeira_hera_albedo.png",
+        "normal": "res://world/materials/textures/folhagens/fol_trepadeira_hera_normal.png",
+        "orm": "res://world/materials/textures/folhagens/fol_trepadeira_hera_orm.png",
+        "tres": "res://world/materials/lib/folhagens/fol_trepadeira_hera.tres"
+      },
+      "qa": {
+        "seam_before": 0.0,
+        "seam_after": 0.0,
+        "mean_luma_srgb": 0.531,
+        "mean_roughness": 0.558,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 0.347,
+        "disk_kb": 586.0
+      }
+    },
+    {
+      "id": "fol_arbusto_jardim",
+      "nome_pt": "Arbusto e Grama de Canteiro",
+      "categoria": "folhagens",
+      "nome_original": "Foliage 001",
+      "asset_id_original": "Foliage001",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/Foliage001",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 2.0,
+      "marcos_sp": [
+        "Praça da Liberdade",
+        "Parque Trianon"
+      ],
+      "tags": [
+        "folhagem",
+        "arbusto",
+        "canteiro",
+        "alpha"
+      ],
+      "alpha_cutout": true,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Máscara alpha embutida no albedo RGBA com dilatação de borda anti-halo"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/folhagens/fol_arbusto_jardim_albedo.png",
+        "normal": "res://world/materials/textures/folhagens/fol_arbusto_jardim_normal.png",
+        "orm": "res://world/materials/textures/folhagens/fol_arbusto_jardim_orm.png",
+        "tres": "res://world/materials/lib/folhagens/fol_arbusto_jardim.tres"
+      },
+      "qa": {
+        "seam_before": 0.0,
+        "seam_after": 0.0,
+        "mean_luma_srgb": 0.423,
+        "mean_roughness": 0.585,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 0.144,
+        "disk_kb": 515.1
+      }
+    },
+    {
+      "id": "ter_roxa_brasileira",
+      "nome_pt": "Terra Vermelha Laterita",
+      "categoria": "terra",
+      "nome_original": "Red Laterite Soil Stones",
+      "asset_id_original": "red_laterite_soil_stones",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/red_laterite_soil_stones",
+      "autor": "Amal Kumar",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Parque Trianon",
+        "Bela Vista"
+      ],
+      "tags": [
+        "terra",
+        "vermelha",
+        "brasileira",
+        "laterita"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/terra/ter_roxa_brasileira_albedo.png",
+        "normal": "res://world/materials/textures/terra/ter_roxa_brasileira_normal.png",
+        "orm": "res://world/materials/textures/terra/ter_roxa_brasileira_orm.png",
+        "tres": "res://world/materials/lib/terra/ter_roxa_brasileira.tres"
+      },
+      "qa": {
+        "seam_before": 0.0208,
+        "seam_after": 0.0177,
+        "mean_luma_srgb": 0.321,
+        "mean_roughness": 0.889,
+        "mean_metallic": 0.009,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1553.7
+      }
+    },
+    {
+      "id": "ter_canteiro_parque",
+      "nome_pt": "Terra Compactada de Parque",
+      "categoria": "terra",
+      "nome_original": "Park Dirt",
+      "asset_id_original": "park_dirt",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/park_dirt",
+      "autor": "Christopher Melani",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Parque Trianon",
+        "Praça da República"
+      ],
+      "tags": [
+        "terra",
+        "parque",
+        "compactada"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/terra/ter_canteiro_parque_albedo.png",
+        "normal": "res://world/materials/textures/terra/ter_canteiro_parque_normal.png",
+        "orm": "res://world/materials/textures/terra/ter_canteiro_parque_orm.png",
+        "tres": "res://world/materials/lib/terra/ter_canteiro_parque.tres"
+      },
+      "qa": {
+        "seam_before": 0.0441,
+        "seam_after": 0.0332,
+        "mean_luma_srgb": 0.439,
+        "mean_roughness": 0.897,
+        "mean_metallic": 0.008,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1467.8
+      }
+    },
+    {
+      "id": "ter_marrom_seca",
+      "nome_pt": "Terra Seca de Canteiro",
+      "categoria": "terra",
+      "nome_original": "Brown Mud Dry",
+      "asset_id_original": "brown_mud_dry",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/brown_mud_dry",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Avenida Paulista",
+        "Centro Histórico"
+      ],
+      "tags": [
+        "terra",
+        "seca",
+        "canteiro"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Harmonização suave de emendas (0.080 -> 0.043)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/terra/ter_marrom_seca_albedo.png",
+        "normal": "res://world/materials/textures/terra/ter_marrom_seca_normal.png",
+        "orm": "res://world/materials/textures/terra/ter_marrom_seca_orm.png",
+        "tres": "res://world/materials/lib/terra/ter_marrom_seca.tres"
+      },
+      "qa": {
+        "seam_before": 0.0798,
+        "seam_after": 0.0426,
+        "mean_luma_srgb": 0.417,
+        "mean_roughness": 0.868,
+        "mean_metallic": 0.009,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1675.5
+      }
+    },
+    {
+      "id": "ter_trilha_pedrinhas",
+      "nome_pt": "Trilha de Terra e Pedrisco",
+      "categoria": "terra",
+      "nome_original": "Stony Dirt Path",
+      "asset_id_original": "stony_dirt_path",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/stony_dirt_path",
+      "autor": "eye-candy.xyz",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.5,
+      "marcos_sp": [
+        "Parque Trianon",
+        "Praça Dom Orione"
+      ],
+      "tags": [
+        "terra",
+        "trilha",
+        "pedrisco"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)",
+        "Harmonização suave de emendas (0.070 -> 0.042)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/terra/ter_trilha_pedrinhas_albedo.png",
+        "normal": "res://world/materials/textures/terra/ter_trilha_pedrinhas_normal.png",
+        "orm": "res://world/materials/textures/terra/ter_trilha_pedrinhas_orm.png",
+        "tres": "res://world/materials/lib/terra/ter_trilha_pedrinhas.tres"
+      },
+      "qa": {
+        "seam_before": 0.0702,
+        "seam_after": 0.0423,
+        "mean_luma_srgb": 0.278,
+        "mean_roughness": 0.88,
+        "mean_metallic": 0.005,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1445.8
+      }
+    },
+    {
+      "id": "ped_paralelepipedo_historico",
+      "nome_pt": "Paralelepípedo Histórico Cinza",
+      "categoria": "pedras_paralelepipedos",
+      "nome_original": "Cobblestone 01",
+      "asset_id_original": "cobblestone_01",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/cobblestone_01",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Centro Histórico",
+        "Bixiga",
+        "Ladeira Porto Geral"
+      ],
+      "tags": [
+        "pedra",
+        "paralelepipedo",
+        "historico"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/pedras_paralelepipedos/ped_paralelepipedo_historico_albedo.png",
+        "normal": "res://world/materials/textures/pedras_paralelepipedos/ped_paralelepipedo_historico_normal.png",
+        "orm": "res://world/materials/textures/pedras_paralelepipedos/ped_paralelepipedo_historico_orm.png",
+        "tres": "res://world/materials/lib/pedras_paralelepipedos/ped_paralelepipedo_historico.tres"
+      },
+      "qa": {
+        "seam_before": 0.0162,
+        "seam_after": 0.012,
+        "mean_luma_srgb": 0.441,
+        "mean_roughness": 0.826,
+        "mean_metallic": 0.01,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1200.8
+      }
+    },
+    {
+      "id": "ped_paralelepipedo_colorido",
+      "nome_pt": "Paralelepípedo Tons Naturais",
+      "categoria": "pedras_paralelepipedos",
+      "nome_original": "Cobblestone Color",
+      "asset_id_original": "cobblestone_color",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/cobblestone_color",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Bixiga",
+        "Rua Treze de Maio"
+      ],
+      "tags": [
+        "pedra",
+        "paralelepipedo",
+        "natural"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/pedras_paralelepipedos/ped_paralelepipedo_colorido_albedo.png",
+        "normal": "res://world/materials/textures/pedras_paralelepipedos/ped_paralelepipedo_colorido_normal.png",
+        "orm": "res://world/materials/textures/pedras_paralelepipedos/ped_paralelepipedo_colorido_orm.png",
+        "tres": "res://world/materials/lib/pedras_paralelepipedos/ped_paralelepipedo_colorido.tres"
+      },
+      "qa": {
+        "seam_before": 0.0491,
+        "seam_after": 0.0392,
+        "mean_luma_srgb": 0.598,
+        "mean_roughness": 0.766,
+        "mean_metallic": 0.004,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1294.8
+      }
+    },
+    {
+      "id": "ped_paralelepipedo_largo",
+      "nome_pt": "Pedra Larga de Praça",
+      "categoria": "pedras_paralelepipedos",
+      "nome_original": "Cobblestone Large 01",
+      "asset_id_original": "cobblestone_large_01",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/cobblestone_large_01",
+      "autor": "Rob Tuytel",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.2,
+      "marcos_sp": [
+        "Pátio do Colégio",
+        "Largo São Francisco"
+      ],
+      "tags": [
+        "pedra",
+        "praca",
+        "historico"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/pedras_paralelepipedos/ped_paralelepipedo_largo_albedo.png",
+        "normal": "res://world/materials/textures/pedras_paralelepipedos/ped_paralelepipedo_largo_normal.png",
+        "orm": "res://world/materials/textures/pedras_paralelepipedos/ped_paralelepipedo_largo_orm.png",
+        "tres": "res://world/materials/lib/pedras_paralelepipedos/ped_paralelepipedo_largo.tres"
+      },
+      "qa": {
+        "seam_before": 0.0377,
+        "seam_after": 0.0304,
+        "mean_luma_srgb": 0.529,
+        "mean_roughness": 0.821,
+        "mean_metallic": 0.011,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1449.7
+      }
+    },
+    {
+      "id": "ped_granito_polido_praca",
+      "nome_pt": "Granito Polido de Praça",
+      "categoria": "pedras_paralelepipedos",
+      "nome_original": "Granite Tile",
+      "asset_id_original": "granite_tile",
+      "biblioteca": "Poly Haven",
+      "url_original": "https://polyhaven.com/a/granite_tile",
+      "autor": "Charlotte Baglioni",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024 (max 8192x8192)",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Praça do Patriarca",
+        "Praça da Sé",
+        "Avenida Paulista"
+      ],
+      "tags": [
+        "pedra",
+        "granito",
+        "polido",
+        "praca"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.25,
+      "modificacoes": [
+        "Redimensionado de 1k para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/pedras_paralelepipedos/ped_granito_polido_praca_albedo.png",
+        "normal": "res://world/materials/textures/pedras_paralelepipedos/ped_granito_polido_praca_normal.png",
+        "orm": "res://world/materials/textures/pedras_paralelepipedos/ped_granito_polido_praca_orm.png",
+        "tres": "res://world/materials/lib/pedras_paralelepipedos/ped_granito_polido_praca.tres"
+      },
+      "qa": {
+        "seam_before": 0.0261,
+        "seam_after": 0.0182,
+        "mean_luma_srgb": 0.341,
+        "mean_roughness": 0.449,
+        "mean_metallic": 0.005,
+        "alpha_coverage": 1.0,
+        "disk_kb": 928.5
+      }
+    },
+    {
+      "id": "ped_calcada_historica",
+      "nome_pt": "Pedra Urbana Escura",
+      "categoria": "pedras_paralelepipedos",
+      "nome_original": "Paving Stones 142",
+      "asset_id_original": "PavingStones142",
+      "biblioteca": "ambientCG",
+      "url_original": "https://ambientcg.com/a/PavingStones142",
+      "autor": "Lennart Demes (ambientCG)",
+      "licenca": "CC0 1.0 Universal",
+      "uso_comercial": true,
+      "atribuicao_obrigatoria": false,
+      "resolucao_original": "1024x1024",
+      "resolucao_utilizada": "512x512",
+      "escala_m": 3.0,
+      "marcos_sp": [
+        "Mosteiro de São Bento",
+        "Catedral da Sé"
+      ],
+      "tags": [
+        "pedra",
+        "urbana",
+        "escura",
+        "historico"
+      ],
+      "alpha_cutout": false,
+      "clearcoat": 0.0,
+      "modificacoes": [
+        "Redimensionado de 1K-JPG para 512x512 PNG",
+        "Filtro bilateral periódico (redução de ruído fotográfico)",
+        "Grading Stylized Urban Realism (saturação e elevação de sombras)",
+        "Normal map OpenGL (+Y) normalizado",
+        "Empacotamento ORM (R=AO, G=Roughness, B=Metallic)"
+      ],
+      "arquivos": {
+        "albedo": "res://world/materials/textures/pedras_paralelepipedos/ped_calcada_historica_albedo.png",
+        "normal": "res://world/materials/textures/pedras_paralelepipedos/ped_calcada_historica_normal.png",
+        "orm": "res://world/materials/textures/pedras_paralelepipedos/ped_calcada_historica_orm.png",
+        "tres": "res://world/materials/lib/pedras_paralelepipedos/ped_calcada_historica.tres"
+      },
+      "qa": {
+        "seam_before": 0.0613,
+        "seam_after": 0.0506,
+        "mean_luma_srgb": 0.503,
+        "mean_roughness": 0.753,
+        "mean_metallic": 0.0,
+        "alpha_coverage": 1.0,
+        "disk_kb": 1283.1
+      }
+    }
+  ]
+}

@@ -187,6 +187,8 @@ Todo asset deve ter escala métrica, pivô correto, materiais padronizados, vari
 2. Intermediária: geometria reduzida e materiais compartilhados. Poucos objetos pequenos ativos.
 3. Distante: silhuetas, blocos consolidados, árvores simplificadas e fachadas sem física detalhada.
 
+**Implementado (28/12/2026):** as três camadas existem, com distâncias por categoria em world/view/ranges.tres e por perfil gráfico. Ver a seção 20.5.
+
 Usar LOD de malha, HLOD por grupo de quarteirão, instanciamento e ocultação por objetos opacos relevantes. Não unir a cidade inteira em uma única malha, pois isso prejudica o streaming, a ocultação e a manutenção. Evitar milhares de materiais quase idênticos.
 
 ### 5.4 Topografia e estradas
@@ -224,7 +226,7 @@ Configuração recomendada: dia ensolarado ou parcialmente nublado, inicialmente
 - Ambiente e céu para iluminar as áreas de sombra, sem preto absoluto.
 - Verificar LightmapGI por setor para arquitetura estática e probes para veículos e personagens, considerando memória e transições de streaming.
 - Reflexos aproximados por cubemaps/probes no veículo e em superfícies selecionadas.
-- Sombras simplificadas sob veículos e pedestres, como fallback quando a qualidade dinâmica for reduzida.
+- Sombras simplificadas sob veículos e pedestres, como fallback quando a qualidade dinâmica for reduzida. **Implementado:** a sombra real vai até a distância do perfil (0 a 110 m) e além dela cada veículo tem a sua mancha simples. Ver a seção 20.5.
 - Névoa de distância sutil para dar profundidade ao skyline sem esconder a via.
 - Fumaça de pneus, poeira, faíscas, estilhaços e rastros de nitro com duração e número limitados.
 - Se houver iluminação noturna futuramente, usar um perfil separado; não tornar ciclo dia/noite obrigatório para a primeira versão.
@@ -379,6 +381,8 @@ Cada prop destrutível tem três representações obrigatórias: impostor distan
 
 O servidor da partida mantém identificador, setor, estado e revisão de cada prop alterado. Todos os jogadores relevantes recebem o mesmo evento de quebra; fragmentos cosméticos são simulados localmente. Obstáculos que afetam a circulação têm estado físico coerente com a autoridade do servidor. Jogadores que chegam depois recebem o estado atual do setor. Regenerar somente após ausência de todos os jogadores na região e na margem de visibilidade durante intervalo configurável, inicialmente 30 segundos. Reiniciar a contagem se alguém retornar. Não restaurar diante de jogadores, nem sobre veículos; invalidar eventos antigos por revisão. A regeneração vale dentro da mesma partida; nova partida inicia com cenário intacto. Estado de destruição é temporário e não pertence ao Firebase/SQLite de perfil.
 
+**Implementado (28/12/2026):** world/ruins.gd registra identificador, setor, estado e revisão de cada prop quebrado, ignora eventos com revisão antiga e entrega o estado de um setor a quem chega depois. O lugar fica vazio de perto e de longe, e o objeto só volta após 30 s sem nenhum jogador a menos de 60 m, fora da vista e com o lugar livre. Falta ligar o registro à rede, que ainda não existe. Fragmentos: no máximo 45 ao mesmo tempo e 4 quebras por passo, repouso forçado após 20 s ou a mais de 120 m do jogador mais próximo, e desenho até 120 m.
+
 ### 11.2 Orçamento de caos
 
 Limitar por frame os eventos de quebra, corpos em movimento e efeitos. Priorizar contato próximo ao jogador e à câmera, com secundários tratados visualmente. Colisão em cadeia continua válida dentro do orçamento. Ao atingir o teto, degradar fragmentos e efeitos, NÃO remover o tráfego principal ou reduzir automaticamente a vantagem do jogador; colisões continuam funcionais com representação mais simples.
@@ -404,6 +408,20 @@ Trânsito pode ser cinemático enquanto segue normalmente sua faixa, evitando si
 ### 12.3 Densidade adaptativa sem esvaziar a cidade
 
 Usar zonas de interesse da câmera e do jogador. Priorizar tráfego denso nas vias visíveis e conectadas, manter corredores livres de forma natural e preservar circulação fora da tela em simulação simplificada. O spawn deve ser fora do campo visual, respeitando espaço, direção, colisão e a projeção de movimento. Despawn nunca perto de uma colisão visível.
+
+**Implementado (28/12/2026):** a simulação tem três níveis pela distância ao jogador mais próximo (world/tiers.gd). Até 40 m, todos os passos. Até 110 m, um passo em cada 2 e um terço das decisões. Além disso, um passo em cada 6 e um sexto das decisões. O nível nunca depende do que está na tela, para que todos os aparelhos e o servidor cheguem ao mesmo resultado.
+
+**Densidade triplicada (28/12/2026):** São Paulo tem trânsito caótico e calçada cheia, e o jogo passou a ter o triplo de tudo em volta do jogador. As quantidades são iguais em todos os perfis gráficos, porque mudam a partida.
+
+| Em volta do jogador | Antes | Agora |
+|---|---|---|
+| Veículos | 40 | 120 |
+| Pessoas (Paulista, centro, República, Sé) | 111, 127, 120, 135 | 314, 413, 369, 415 |
+| Animais (mesmos lugares) | 24, 67, 26, 48 | 98, 182, 173, 186 |
+| Objetos com física (mesmos lugares) | 22, 54, 49, 51 | 83, 177, 144, 150 |
+| Lugares de objetos no mapa inteiro | 3.568 | 11.270 |
+
+Entraram sete objetos novos que quebram ou tombam: lixeira, caixotes de feira, banco, placa, vaso, orelhão e barraca de camelô, com vendedor e cliente. A calçada recebe algo a cada quatro metros, sem ocupar travessias nem fechar a passagem. Com tanta gente na rua, a velocidade média do trânsito na Paulista caiu de 5,0 para 4,3 m/s, e as filas ficaram maiores. Nenhum veículo fica parado para sempre.
 
 Proposta de teste inicial no vertical slice: comparar cenários de 30, 60 e 100 veículos visíveis/ativos em diferentes níveis de simulação, medindo separadamente carros detalhados e fluxos simplificados. Esses números são cargas de teste, não promessa de desempenho ou limite final. A versão final deve definir densidade por via e dispositivos, depois dos testes. Em hardware limitado, simplificar geometria, frequência da IA e partículas antes de deixar São Paulo deserta.
 
@@ -552,6 +570,8 @@ Definições de veículos, objetos destrutíveis, zonas e missões devem ser Res
 
 O mapa de 4 km² usa 100 setores de 200 m de lado, um arquivo por setor, gerados conforme a seção 4.4. Manter a continuidade de viadutos e segmentos de rota entre setores. Carregar recursos em background e instanciar em lotes; processamento de scene tree e recursos GPU respeita as restrições da engine. Antecipar o carregamento pela velocidade do veículo, não apenas pelo raio fixo. Com nitro, o jogador precisa ter estrada carregada antes de chegar nela.
 
+**Implementado (28/12/2026):** ver a seção 20.5.
+
 Evitar carregar todos os interiores e props. O grafo de ruas e os dados essenciais de serviço podem ficar leves e disponíveis separadamente das malhas. Em multiplayer, a área ativa considera jogadores distantes e a arquitetura do servidor.
 
 ### 20.3 Renderização e simulação
@@ -570,6 +590,176 @@ Evitar carregar todos os interiores e props. O grafo de ruas e os dados essencia
 Meta proposta: 60 FPS nos dispositivos de teste definidos como alvo, com perfil de 30 FPS estáveis quando necessário e sem mudanças nas regras de jogo. Um frame a 60 FPS tem aproximadamente 16,7 ms; a 30 FPS, 33,3 ms. Avaliar percentis e travadas, não somente média.
 
 Orçamento final de RAM/VRAM, polígonos, draw calls e NPCs depende dos aparelhos alvo ainda não escolhidos. Rodar sessões completas de dez minutos sob calor, com trânsito e destruição repetida. Testar pico de destruição, salto, mudança de setor, cruzamentos e congestão com todos os efeitos. Ajustar custo visual antes de sacrificar o pilar de densidade. Não aprovar aparência apenas pelo editor em desktop.
+
+### 20.5 Renderização do mundo aberto: decisões, parâmetros e medições
+
+**Definido e implementado em 28/12/2026.** A cidade inteira existe como mundo jogável, e cada aparelho processa e desenha só o que precisa.
+
+#### Decisões técnicas
+
+| Tema | Decisão | Motivo |
+|---|---|---|
+| Setores | 200 m, os mesmos 100 arquivos do mapa. Na memória a 300 m de cada jogador, chão sólido a 280 m, visual completo até a distância do perfil, 4 s de antecedência na direção do movimento e 70 m de folga para soltar | O trânsito vive até 215 m e precisa de chão. Com nitro são 31 m/s, ou 125 m de antecedência |
+| Entrada de um setor | Leitura em segundo plano e encaixe em dois passos, primeiro o chão e depois os prédios. Quem precisa ser sólido passa na frente. A forma de colisão vai direto no corpo físico, sem CollisionShape3D | Tudo no mesmo passo causava engasgo, e o nó de colisão sozinho custava até 13 ms por setor |
+| Física igual em todos os perfis | Um perfil que vê mais longe tem mais setores na memória, mas nunca mais corpos na física | Com corpos a mais, a mesma partida se separava por 1 cm depois de 11 s |
+| Cidade distante | Uma malha por setor, sempre na memória, com o material dos prédios próximos, o chão pintado com a cor média das texturas das ruas e as paredes sem divisão por andar além de 800 m | Sempre há cidade para ver, mesmo se a leitura atrasar |
+| Troca entre perto e longe | Faixas de visibilidade da engine com a mesma caixa nas duas versões | Uma termina exatamente onde a outra começa. O renderizador Mobile não faz transição gradual, então há margem de 10 m contra oscilação |
+| Corte pela câmera | Só o da engine. O trânsito, os props e a cidade são objetos separados por setor | Não há verificação própria por quadro. A exceção é a multidão, desenhada em lotes por modelo, que já fazia a sua |
+| Oclusão | Ocludores nativos das paredes, dos túneis e das estruturas permanentes, 60 cm para dentro. Props, veículos e vegetação não escondem nada | A margem evita sumir com algo ainda visível na borda |
+| LOD de veículos | LOD de malha nativo com 4 níveis do mesmo sólido. Rodas de 12 e 6 lados, quadradas e nenhuma | Mesma silhueta em todos os níveis |
+| LOD de pessoas e animais | 3 níveis com o mesmo esqueleto. Um quarto nível por redução automática foi testado e recusado | Deformava a silhueta e a multidão pesa pouco no quadro |
+| Props | Modelo até 75 m, cartão até 100 m e modelo leve em MultiMesh por setor além disso | Além de 100 m não têm corpo físico |
+| Simulação | Três níveis por distância. Regras como “fora da vista” usam o campo da câmera, nunca o que a engine desenhou | O resultado não pode mudar com o perfil ou com a oclusão |
+
+#### Parâmetros configuráveis
+
+| Onde | O que controla |
+|---|---|
+| world/view/profiles/*.tres | Um arquivo por perfil. Resolução interna, distância de desenho, distância do setor completo, multiplicador de LOD, tamanho de textura, filtro anisotrópico, sombras (distância, tamanho, divisões, suavidade), reflexos, partículas, densidade e alcance da decoração, atmosfera e oclusão |
+| world/view/ranges.tres | Distâncias de LOD por categoria |
+| world/view/stream.gd | Raio do chão, folga, antecedência e ritmo de carga |
+| world/tiers.gd | Distâncias e ritmo dos níveis de simulação e limites dos fragmentos |
+| world/traffic.gd | Prazo e distância de regeneração |
+
+| | Baixo | Médio | Alto | Ultra |
+|---|---|---|---|---|
+| Resolução interna (parte de cada lado da tela) | 60% | 75% | 90% | 100% |
+| Distância de desenho da cidade | 1000 m | 1300 m | 1600 m | 2400 m |
+| Setor completo até | 260 m | 320 m | 400 m | 520 m |
+| Multiplicador das distâncias de LOD | 0,7 | 0,85 | 1 | 1,3 |
+| Maior textura | 512 px | 1024 px | 2048 px | 2048 px |
+| Filtro anisotrópico | não | não | 2x | 4x |
+| Sombra real até | só a sombra simples | 50 m | 80 m | 110 m |
+| Mapa de sombra e divisões | – | 1024 px, 1, duras | 2048 px, 2, duras | 4096 px, 2, suaves |
+| Reflexos | nenhum | nenhum | céu desfocado | céu mais nítido |
+| Partículas | 40% | 70% | 100% | 100% |
+| Decoração distante | 60% até 220 m | 80% até 300 m | 100% até 400 m | 100% até 560 m |
+| Atmosfera | névoa simples | névoa simples | névoa com a cor do céu | névoa com a cor do céu e brilho do sol |
+
+Alcance de veículos (215 m), pessoas (115 m) e obstáculos com corpo (100 m) é regra da partida e não muda com o perfil. A suíte view_play compara a mesma partida no Baixo e no Ultra.
+
+#### Medições
+
+Todas no Galaxy S10 (SM-G973F, Mali-G76, Android 12) por USB, em 28/12/2026, com `tests/phone.sh bench`. O carro faz sempre o mesmo percurso, com trânsito e pedestres. A base oscila cerca de 2 FPS entre uma passada e outra, então diferenças menores que isso não contam. “Ciclos” são milhões de ciclos de GPU por quadro. É a medida mais firme, porque o aparelho muda a frequência sozinho.
+
+**Perfis**, média dos nove lugares críticos:
+
+| Perfil | FPS | Quadro p95 | GPU | CPU | Ciclos | Chamadas | Triângulos |
+|---|---|---|---|---|---|---|---|
+| Baixo | 38 | 43 ms | 13,6 ms | 17,7 ms | 2,5 | 105 | 48 mil |
+| Médio (padrão) | 31 | 53 ms | 21,2 ms | 21,0 ms | 3,8 | 130 | 67 mil |
+| Alto | 27 | 65 ms | 26,4 ms | 24,1 ms | 6,5 | 135 | 85 mil |
+| Ultra | 31 | 55 ms | 24,6 ms | 20,8 ms | 9,2 | 151 | 99 mil |
+
+O Ultra fez mais quadros que o Alto porque, com mais carga, o S10 dobrou a frequência da GPU (397 contra 180 MHz no Médio). Gasta 2,4 vezes mais trabalho por quadro que o Médio e deve esquentar mais. Uma sessão longa sob calor ainda não foi medida.
+
+**Médio por lugar:** Paulista 32 FPS, centro estreito 31, cruzamento 30, túnel 31, viaduto 32, ponto alto 35, nitro 30, batidas em série 30, giro de câmera 31.
+
+**Antes e depois**, média dos nove lugares:
+
+| | Antes deste trabalho, sem texturas | Depois, no Médio, já com texturas |
+|---|---|---|
+| FPS | 30 | 31 |
+| Quadro p95 | 59 ms | 53 ms |
+| Triângulos | 156 mil | 67 mil |
+| Chamadas de desenho | 160 | 130 |
+| Memória RAM | 189 MB | 156 a 168 MB |
+| Entrada no jogo logo após instalar | 4,6 s | 4,0 s, e 5,8 s com a luz e o asfalto finais |
+
+As texturas da cidade entraram no mesmo dia e custam cerca de 1 milhão de ciclos por quadro. Antes delas, o Médio fazia de 34 a 38 FPS na Paulista.
+
+**Cada técnica no Médio** (Paulista, centro e ponto alto), comparando o jogo com e sem ela:
+
+| Técnica | Sem | Com | Leitura |
+|---|---|---|---|
+| Oclusão | 162 chamadas, 90 mil triângulos, 4,3 ciclos | 119, 65 mil, 4,05 | Poupa cerca de 6% da GPU, sem custo de CPU que se consiga medir. Ligada em todos os perfis |
+| Cidade distante simplificada | 128 chamadas, 91 mil triângulos | 119, 65 mil | Poupa triângulos e memória, quase nada de GPU |
+| LOD de malha | 68 mil triângulos | 65 mil | Ganho pequeno: os modelos ainda são simples. Vai pesar com os modelos finais |
+| Uma divisão de sombra, no lugar de quatro | 92 mil triângulos, 4,3 ciclos | 65 mil, 4,05 | Vale a pena |
+| Sombra real | 3,1 ciclos, 35 FPS | 4,05 ciclos, 30 a 32 FPS | É o recurso visual mais caro, junto com as texturas |
+| Resolução interna de 75%, no lugar de 100% | 5,6 ciclos | 4,05 | O ajuste que mais alivia a GPU |
+| Reflexo do céu | 3,9 ciclos | 4,5 | Só no Alto e no Ultra |
+| Texturas da cidade | 3,0 ciclos, 36 FPS | 3,9, 33 FPS | Ler só as texturas de cada superfície poupou 12% da GPU, com a mesma imagem |
+| Níveis de simulação do trânsito | 32 FPS | 33 FPS | Dentro da margem de erro |
+| Decoração em MultiMesh | 111 chamadas | 119 chamadas | Desenhar os objetos distantes custa 8 chamadas e nenhum tempo mensurável |
+| Névoa | 3,7 ciclos | 3,9 ciclos | Quase de graça |
+
+Fila de 3 quadros e outros modos de sincronização com a tela não mudaram nada. Uma linha de execução só para o desenho piorou o p95 de 54 para 60 ms e não foi adotada.
+
+**Setores**, com nitro a 31 m/s em tempo real, quatro percursos: nenhuma espera por chão. O encaixe mais lento de uma parte de setor levou 6,8 ms, e o do chão caiu de 13 para 1,3 ms.
+
+**Processador: física, trânsito e pedestres.** Com menos de 60 quadros por segundo, cada quadro repete o passo da partida 2 ou 3 vezes, então tudo o que está dentro do passo pesa em dobro. Medido no computador na mesma viagem, com 2,5 passos por quadro, em milésimos de ms por quadro:
+
+| Lugar | Antes, média | Depois, média | Antes, p95 | Depois, p95 |
+|---|---|---|---|---|
+| Paulista | 2380 | 1900 | 3520 | 2620 |
+| Centro estreito | 3270 | 2300 | 5040 | 3370 |
+| Cruzamento | 2170 | 1800 | 2910 | 2400 |
+| Viaduto | 2390 | 1960 | 3510 | 2960 |
+
+O que mudou, sem mudar nenhuma regra:
+
+- **Carro do jogador:** uma cápsula deitada no lugar de três esferas com o mesmo contorno. A engine compara cada forma com cada triângulo em volta. O movimento custava 440 µs por passo no centro estreito e passou a 175 µs. Repetindo movimentos gravados em oito lugares, a posição muda 0,3 mm em média, e em 80 ruas o carro percorre a mesma distância sem tranco. A cápsula encontra um pouco mais o falso teto que a engine às vezes vê na emenda de dois triângulos (3 vezes em 33 mil passos, contra nenhuma), e a correção que já existia no carro resolve.
+- **Veículo parado** não refaz posição nem apoio no chão, e a lista de quebrados só é refeita quando algo quebra ou é consertado.
+- **Uma vez por quadro, e não por passo:** manchas de sombra, rótulos da cidade e acompanhamento das vozes no som.
+- **Buscas menores:** objetos e grupos de pessoas são filtrados antes de ordenar, e a altura do chão é lida com uma consulta a menos.
+- **Idioma do aparelho:** perguntado uma vez por segundo, e não a cada texto de cada quadro.
+
+A mesma viagem, com colisões, dá a mesma posição de todos os veículos e pessoas ao centímetro em 76 momentos comparados, antes e depois. A exceção é a cápsula, comparada à parte.
+
+#### Triplo de veículos, pessoas e objetos
+
+Depois desse ganho, a densidade triplicou (seção 12.1). Sem compensação, o custo por quadro quase dobraria. O que o trouxe de volta:
+
+- **Longe, em turnos:** o veículo distante anda e decide de vez em quando, com o tempo acumulado, e se apoia no chão por um ponto em vez de dois.
+- **Pessoas distantes** dão passos de 0,67 s, desenhados como deslize contínuo.
+- **Busca por quadrados do mapa:** cada pessoa e cada veículo só procura quem está por perto, em vez de percorrer todos.
+- **Desenho:** quem está atrás da câmera ou de lado sai da conta antes de qualquer cálculo.
+
+Tempo por quadro no computador, em microssegundos, no ritmo do celular (2,5 passos por quadro):
+
+| Lugar | Antes do ganho, densidade antiga | Agora, com o triplo |
+|---|---|---|
+| Paulista | 2.500 | 3.140 |
+| Centro estreito | 3.420 | 3.680 |
+| Cruzamento | 2.280 | 2.870 |
+| Viaduto | 2.480 | 2.840 |
+
+Em média, 18% a mais do que a versão com um terço da densidade.
+
+No S10, no mesmo aparelho e na mesma hora, com o percurso de medição (`tests/phone.sh bench`):
+
+| Perfil Médio | Densidade antiga | Triplo |
+|---|---|---|
+| FPS, média dos cinco lugares | 30,3 | 29,7 |
+| Paulista | 30,4 | 31,1 |
+| Centro estreito | 29,9 | 30,2 |
+| Cruzamento da Ipiranga | 29,5 | 27,5 |
+| Viaduto do Chá | 31,4 | 28,9 |
+| Paulista com nitro | 30,4 | 31,0 |
+| Quadro, p95 | 57,4 ms | 56,7 ms |
+| CPU por quadro | 20,3 ms | 21,7 ms |
+| Chamadas de desenho | 139 | 203 |
+
+No perfil Baixo, o triplo dá 34,9 FPS em média, de 33,6 a 36,4 conforme o lugar.
+
+O calor pesa mais que a densidade. Depois de quase três horas de testes seguidos, com a bateria a 41 °C, o Baixo caiu para 24 FPS na Paulista com nitro. Dois minutos de descanso o levaram de volta a 36.
+
+O trânsito denso revelou um defeito antigo: um veículo capotado sobre o hatch o empurrava através do asfalto, e o carro voltava ao ponto de partida. Agora a rua segura o carro e o veículo é lançado para fora.
+
+Revelou também que os bandos de pombos fugiam conforme o som das buzinas, que segue os quadros desenhados: a mesma partida podia dar resultados diferentes em dois aparelhos. A simulação passou a decidir quando batidas e buzinas espantam os bandos. O som só acompanha.
+
+#### Limitações
+
+- **O ganho do processador e a densidade triplicada foram medidos juntos no S10**, não um de cada vez. Se um aparelho mais fraco não aguentar, as quantidades são constantes no topo de world/traffic.gd e world/crowd/crowd.gd.
+- **A meta de 60 FPS não foi atingida no S10.** No percurso de medição, o Médio fica perto de 31 FPS e o Baixo, de 38. A CPU gasta cerca de 21 ms por quadro, com dois passos de física em cada um, e limita tanto quanto a GPU. O jogo é exportado com o modelo de depuração da engine, em que os scripts rodam mais devagar. Quanto se ganha com o modelo de lançamento ainda não foi medido.
+- Numa vista da Rua São Bento, a oclusão deixa de desenhar um prédio muito distante, quase apagado na névoa: 87 × 40 pixels. A verificação `view_look` acusa. A engine testa a oclusão numa imagem de baixa resolução e pode perder uma fresta desse tamanho.
+- Só um Android foi medido. Não há aparelho iOS nem preset de exportação para ele.
+- Ainda não há partida em rede. A mesma partida deu o mesmo resultado no Baixo e no Ultra, mas a física da engine não repete capotagens com exatidão: o servidor terá de enviar a posição dos destroços.
+- A opção de partículas de cada perfil ainda não tem efeito, porque o jogo não tem partículas. Não há iluminação pré-calculada.
+- Os prédios são caixas provisórias. Os números precisam ser refeitos com os modelos finais.
+- A cidade distante é um arquivo gerado. Precisa ser refeita com `tools/view.gd` quando mudarem o mapa, as texturas ou o shader das ruas. O jogo avisa no log.
+- A luz e o asfalto finais entraram depois da medição dos perfis. Uma medição curta na Paulista e no centro, já com o asfalto final, deu de 29 a 31 FPS no Médio e 37 no Baixo. Jogando normalmente na Paulista, na versão final e com o aparelho já aquecido por horas de teste, o Médio ficou entre 23 e 26 FPS, com quedas a 17. A diferença para o percurso de medição ainda não foi explicada.
 
 ## 21. Pipeline de produção e uso de IA
 

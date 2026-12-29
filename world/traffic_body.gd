@@ -1,20 +1,25 @@
 extends RigidBody3D
 const Mesher = preload("mesher.gd")
+const Ranges = preload("view/ranges.gd")
+const Tiers = preload("tiers.gd")
 
-enum Kind { BIKE, CAR, VAN, TRUCK, CONE, BARRICADE, POLE, TREE, CART, SIGNAL }
+enum Kind { BIKE, CAR, VAN, TRUCK, CONE, BARRICADE, POLE, TREE, CART, SIGNAL, BIN, CRATES, BENCH, SIGN, VASE, BOOTH, STALL }
 const SIZES := [Vector3(0.7,1.1,2),Vector3(1.8,1.45,4.1),Vector3(2,2.3,5.4),Vector3(2.4,3.1,8),Vector3(0.5,0.75,0.5),Vector3(2.4,1.1,0.55),
-	Vector3(0.3,6.4,0.3),Vector3(0.45,5.7,0.45),Vector3(1.9,2.4,1.1),Vector3(0.3,6.8,0.3)]
-const MASSES := [190.0,1100.0,2100.0,5400.0,6.0,24.0,160.0,220.0,150.0,260.0]
+	Vector3(0.3,6.4,0.3),Vector3(0.45,5.7,0.45),Vector3(1.9,2.4,1.1),Vector3(0.3,6.8,0.3),
+	Vector3(0.55,1,0.55),Vector3(1.1,1.3,0.6),Vector3(1.7,0.9,0.55),Vector3(0.7,2.6,0.14),Vector3(0.8,1.3,0.8),Vector3(0.9,2.2,0.8),Vector3(1.9,2.3,1.3)]
+const MASSES := [190.0,1100.0,2100.0,5400.0,6.0,24.0,160.0,220.0,150.0,260.0,
+	14.0,30.0,60.0,22.0,70.0,80.0,90.0]
 # Kinds that swap to pre-cut sections when hit.
-const FRAGILE := [Kind.BARRICADE,Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL]
-# Beyond this distance props are drawn as billboards.
-const FAR := 75.0
+const FRAGILE := [Kind.BARRICADE,Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL,Kind.CRATES,Kind.BENCH,Kind.SIGN,Kind.VASE,Kind.BOOTH,Kind.STALL]
 # Cards of these kinds keep their heading, since their arms point to the road.
-const FIXED := [Kind.BARRICADE,Kind.POLE,Kind.SIGNAL]
+const FIXED := [Kind.BARRICADE,Kind.POLE,Kind.SIGNAL,Kind.BENCH,Kind.SIGN]
 const BLACK := Color("192337")
 const GLASS := Color("25425c")
 const ORANGE := Color("ff6614")
 const STEEL := Color("4b5566")
+const WOOD := Color("a8743f")
+const STONE := Color("a9a59b")
+const LEAVES := Color("3f8f52")
 static var library := {}
 static var rolling: PhysicsMaterial
 var kind: int
@@ -44,7 +49,37 @@ var detour := 0.0
 var room := INF
 var target_speed := 10.0
 var motion := Vector3.ZERO
-var loose := false
+var loose := false:
+	set(value):
+		if loose!=value:
+			loose = value
+			turnover += 1
+# How many times any of them broke or was repaired: with the same number, the list
+# of the broken ones is the same.
+static var turnover := 0
+# Level of detail of the present step, see tiers.gd.
+var tier := 0
+# Its number, which tells the steps that are its turn, the last of them, and how far
+# it went in that one.
+var id := 0
+var done := 0
+var stride := 0.0
+# Step before which it does not look again for a way around what blocks it.
+var stuck := 0
+# Seconds since the move before that.
+var lapse := 1.0/60
+# As people see it: does it turn close to the kerb, and who is about on the roadway.
+var sweeps := false
+# Where it was when that was last worked out.
+var glanced := Vector3.INF
+var folks: Array = []
+var edge: Array = []
+var guide: RefCounted
+# Where along the lane next_slot was worked out, and whether the body lies as the
+# ground does: until it moves, there is nothing to work out again.
+var seat := INF
+var berth := INF
+var lies := false
 var fragments: Array[RigidBody3D] = []
 var unseen := 0.0
 # Where a loose vehicle was one step ago.
@@ -53,10 +88,11 @@ var spots: Array[Transform3D] = []
 # Where each piece was a second ago.
 var anchors: Array[Vector3] = []
 var settling := 0.0
+# Seconds since it broke.
+var age := 0.0
 var original: Transform3D
 var size: Vector3
 var next_slot := Transform3D.IDENTITY
-var detector := VisibleOnScreenNotifier3D.new()
 var model := MeshInstance3D.new()
 var key: Array
 var distant := false
@@ -80,8 +116,6 @@ func setup(type: int,paint: Color) -> void:
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
 	add_child(collider)
-	detector.aabb = AABB(-size*0.5,size)
-	add_child(detector)
 	key = [kind,paint]
 	if not library.has(key):
 		library[key] = build(kind,paint)
@@ -103,11 +137,23 @@ func stand_in(on: bool,viewer := Vector3.ZERO) -> void:
 	model.mesh = look.card if on else look.whole
 	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
+# Up to how many metres it is the model that is drawn and not the card.
+func modelled() -> float:
+	var ranges: Ranges = Ranges.open()
+	return ranges.tree[0] if kind==Kind.TREE else (ranges.post[0] if kind in FIXED else ranges.small[0])
+
 # One intact mesh, plus the same geometry cut into sections for breakable kinds.
 static func build(type: int,paint: Color) -> Dictionary:
 	var lift: Vector3 = Vector3.UP*SIZES[type].y/2
 	var whole := Mesher.new()
+	var simpler := []
 	var cut := []
+	# Vehicles are always the same solid model, with fewer and fewer faces. What is
+	# farther than the reach of the player is drawn without the ends of its posts.
+	if type<=Kind.TRUCK:
+		for level in [1,2,3]:
+			simpler.append(outline(type,paint,level))
+	var lean := outline(type,paint,1).commit() if type>Kind.TRUCK else null
 	for section in sections(type,paint):
 		var bounds := AABB(section[0][0],Vector3.ZERO)
 		for piece in section:
@@ -123,7 +169,25 @@ static func build(type: int,paint: Color) -> Dictionary:
 					target[0].box(piece[0]-target[1],piece[1],piece[2])
 		if type in FRAGILE:
 			cut.append({mesh=part.commit(),center=center-lift,size=bounds.size})
-	return {whole=whole.commit(),parts=cut,card=picture(type,paint) if type>Kind.TRUCK else null}
+	return {whole=whole.commit(simpler,Ranges.open().vehicle),parts=cut,card=picture(type,paint) if type>Kind.TRUCK else null,lean=lean}
+
+# The same boxes with less detail. 1: wheels with six sides, thin posts without ends.
+# 2: square wheels and no small pieces. 3: no wheels.
+static func outline(type: int,paint: Color,level: int) -> Mesher:
+	var lift: Vector3 = Vector3.UP*SIZES[type].y/2
+	var tool := Mesher.new()
+	for section in sections(type,paint):
+		for piece in section:
+			var at: Vector3 = piece[0]-lift
+			var body: Vector3 = piece[1]
+			if piece.size()>3:
+				if level==1:
+					tool.drum(at,body.y/2,body.x,piece[2],6)
+				elif level==2:
+					tool.box(at,body*Vector3(1,0.92,0.92),piece[2])
+			elif level==1 or body.x*body.y*body.z>0.03:
+				tool.box(at,body,piece[2],type<=Kind.TRUCK or body.x>0.3)
+	return tool
 
 # Distant stand-in: the front view of the very same boxes as coloured panels.
 # No texture or transparency, so thin posts never flicker away.
@@ -180,6 +244,43 @@ static func sections(type: int,paint: Color) -> Array:
 				[[Vector3(0,3.4,0),Vector3(0.19,6.8,0.19),BLACK]],
 				[[Vector3(-2.3,6.7,0),Vector3(4.8,0.17,0.17),BLACK]],
 				[[Vector3(-4.4,5.68,0),Vector3(0.86,2.12,0.43),BLACK]]]
+		Kind.BIN:
+			return [[[Vector3(0,0.43,0),Vector3(0.48,0.86,0.48),Color("2f7d4f")],[Vector3(0,0.66,0),Vector3(0.5,0.12,0.5),Color.WHITE],[Vector3(0,0.93,0),Vector3(w,0.14,l),Color("1f4f36")]]]
+		Kind.CRATES:
+			# Fruit from the street market, a crate for each part.
+			for crate: Array in [[-0.28,0.0,Color("f08a24")],[0.28,0.0,Color("d8433a")],[-0.05,0.43,Color("6fae4e")],[0.02,0.86,Color("f2c230")]]:
+				list.append([[Vector3(crate[0],crate[1]+0.19,0),Vector3(0.53,0.38,l),WOOD],[Vector3(crate[0],crate[1]+0.39,0),Vector3(0.45,0.08,l-0.1),crate[2]]])
+			return list
+		Kind.BENCH:
+			return [
+				[[Vector3(-0.65,0.21,0),Vector3(0.14,0.42,0.48),STONE]],
+				[[Vector3(0.65,0.21,0),Vector3(0.14,0.42,0.48),STONE]],
+				[[Vector3(0,0.46,0),Vector3(w,0.08,l),WOOD],[Vector3(0,0.74,0.23),Vector3(w,0.32,0.07),WOOD]]]
+		Kind.SIGN:
+			return [
+				[[Vector3(0,1.3,0.03),Vector3(0.08,2.6,0.08),STEEL]],
+				[[Vector3(0,2.2,-0.04),Vector3(w,0.7,0.05),Color("1f5fa8")],[Vector3(0,2.2,-0.065),Vector3(0.5,0.12,0.01),Color.WHITE]]]
+		Kind.VASE:
+			return [
+				[[Vector3(-0.2,0.3,0),Vector3(0.4,0.6,l),STONE]],
+				[[Vector3(0.2,0.3,0),Vector3(0.4,0.6,l),STONE]],
+				[[Vector3(0,0.62,0),Vector3(0.66,0.06,0.66),Color("4c382b")],[Vector3(0,0.97,0),Vector3(0.68,0.66,0.68),LEAVES]]]
+		Kind.BOOTH:
+			# The egg of the public telephones.
+			var shell := Color("e8762c")
+			return [
+				[[Vector3(0,0.85,0.1),Vector3(0.12,1.7,0.12),STEEL]],
+				[[Vector3(0,1.65,0.32),Vector3(0.78,0.9,0.1),shell],[Vector3(0,2.12,0),Vector3(0.8,0.16,0.72),shell],[Vector3(-0.4,1.65,0.02),Vector3(0.1,0.9,0.66),shell],[Vector3(0.4,1.65,0.02),Vector3(0.1,0.9,0.66),shell],[Vector3(0,1.55,0.2),Vector3(0.26,0.42,0.16),BLACK]]]
+		Kind.STALL:
+			# A street vendor: a table with a cloth, goods and a parasol.
+			for side in [-1,1]:
+				list.append([Vector3(side*0.75,0.37,0),Vector3(0.08,0.74,0.7),BLACK])
+			list.append([Vector3(0,0.78,0),Vector3(1.8,0.12,0.95),Color("2874ce")])
+			var goods := []
+			for i in 6:
+				goods.append([Vector3(-0.68+i*0.27,0.95,0.12 if i%2 else -0.16),Vector3(0.22,0.22,0.34),[Color("f2c230"),Color("d8433a"),Color("f3ead2"),Color("6fae4e")][i%4]])
+			return [list,goods,
+				[[Vector3(0,1.5,0.35),Vector3(0.06,1.4,0.06),STEEL],[Vector3(0,2.18,0),Vector3(w,0.12,l),Color("f2c230")],[Vector3(0,2.26,0),Vector3(0.9,0.08,0.7),Color("158887")]]]
 		Kind.BIKE:
 			list.append([Vector3(0,0.61,0),Vector3(0.58,0.45,1.35),paint])
 			list.append([Vector3(0,0.9,0.22),Vector3(0.45,0.15,0.82),BLACK])
@@ -280,6 +381,7 @@ func break_apart(impact: Vector3) -> void:
 	collision_layer = 0
 	collision_mask = 0
 	model.hide()
+	age = 0
 	var direction := flat(impact)
 	var lateral := direction.cross(Vector3.UP)
 	var speed := minf(impact.length(),14)
@@ -301,6 +403,7 @@ func break_apart(impact: Vector3) -> void:
 		piece.add_child(collider)
 		var visual := MeshInstance3D.new()
 		visual.mesh = part.mesh
+		visual.visibility_range_end = Ranges.open().fragment[0]
 		piece.add_child(visual)
 		# The base is swept aside and the top lags behind and topples. A canopy is
 		# as wide as the car, so it is tossed up and over the chase camera.
@@ -319,15 +422,48 @@ func break_apart(impact: Vector3) -> void:
 		anchors.append(piece.position)
 	get_parent().broke.emit(self)
 
+# One step along the lane, as far and as fast as flow.gd last decided. Here, and not
+# there, because a script reads its own things much faster than those of others.
+# True when a stretch may have ended, for flow.gd to say what comes next.
+func roll(dt: float) -> bool:
+	# While squeezing past the clock waits, unless it got stuck and must try again.
+	if detour>0 and (cruise>2 or still>1.5):
+		detour = maxf(0,detour-dt)
+	still = still+dt if cruise<0.2 else 0.0
+	var desired := minf(target_speed,sqrt(8.0*room))
+	if desired!=cruise:
+		cruise = move_toward(cruise,desired,dt*(3.0 if desired>cruise else (5.0 if desired>cruise-2 else 9.0)))
+	var travel := minf(room,cruise*dt)
+	stride = travel
+	if travel<=0:
+		# Stopped, as so many are at the lights: nothing else changes.
+		return false
+	room -= travel
+	distance += travel
+	if offset!=target_offset or yaw!=0:
+		# Sharper steering is allowed only when squeezing past an obstacle slowly.
+		var slope := lerpf(0.6,0.16,clampf((cruise-3)/5,0,1)) if detour>0 else 0.16
+		var before := offset
+		offset = move_toward(before,target_offset,travel*slope)
+		if travel>0.001:
+			yaw = move_toward(yaw,atan2(offset-before,travel),dt*1.2)
+	return turn!=null or pass_through!=null or committed
+
 # Caught between two walls a piece trembles for ever and goes nowhere: let it rest.
+# So does what has been rolling about for long, and what nobody is near to.
 func calm(dt: float) -> void:
+	age += dt
 	settling += dt
 	if settling<1:
 		return
 	settling = 0
 	for i in fragments.size():
 		var piece := fragments[i]
-		if not piece.sleeping and piece.linear_velocity.length()<1 and piece.position.distance_to(anchors[i])<0.06:
+		if piece.sleeping:
+			continue
+		var pace := piece.linear_velocity.length()
+		var gone := Tiers.away(Vector2(piece.position.x,piece.position.z))>Tiers.DEBRIS
+		if pace<1 and piece.position.distance_to(anchors[i])<0.06 or pace<2 and (gone or age>Tiers.TIRED) or age>Tiers.TIRED*2:
 			piece.sleeping = true
 		anchors[i] = piece.position
 

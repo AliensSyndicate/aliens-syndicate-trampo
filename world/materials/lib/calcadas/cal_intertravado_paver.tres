@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/calcadas/cal_intertravado_paver_albedo.png" id="1_6vjev"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/calcadas/cal_intertravado_paver_orm.png" id="2_tc7jp"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/calcadas/cal_intertravado_paver_normal.png" id="3_f84er"]
+
+[resource]
+resource_name = "cal_intertravado_paver"
+albedo_texture = ExtResource("1_6vjev")
+metallic = 1.0
+metallic_texture = ExtResource("2_tc7jp")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_tc7jp")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_f84er")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_tc7jp")
+uv1_scale = Vector3(0.33333334, 0.33333334, 1)
+texture_filter = 5

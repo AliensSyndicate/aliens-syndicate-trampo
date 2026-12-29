@@ -1,0 +1,24 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/pedras_paralelepipedos/ped_granito_polido_praca_albedo.png" id="1_6sh7g"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/pedras_paralelepipedos/ped_granito_polido_praca_orm.png" id="2_3xorr"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/pedras_paralelepipedos/ped_granito_polido_praca_normal.png" id="3_p04jl"]
+
+[resource]
+resource_name = "ped_granito_polido_praca"
+albedo_texture = ExtResource("1_6sh7g")
+metallic = 1.0
+metallic_texture = ExtResource("2_3xorr")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_3xorr")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_p04jl")
+clearcoat_enabled = true
+clearcoat = 0.25
+clearcoat_roughness = 0.12
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_3xorr")
+uv1_scale = Vector3(0.33333334, 0.33333334, 1)
+texture_filter = 5

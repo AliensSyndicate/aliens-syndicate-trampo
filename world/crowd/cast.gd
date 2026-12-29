@@ -3,14 +3,20 @@ extends Node3D
 # all with the same material, plus one for the soft shadows.
 const Agent = preload("agent.gd")
 const Soil = preload("../soil.gd")
-const NEAR := 11.0
-const MID := 30.0
+const Ranges = preload("../view/ranges.gd")
+const Profile = preload("../view/profile.gd")
+# People are drawn up to here in every graphics profile: who appears where, and who
+# can be seen, is part of the match.
 const RANGE := 115.0
 const SHADES := 45.0
+const ANIMALS := [&"dog",&"pup",&"cat",&"pigeon"]
 static var pack: Resource
 static var material: ShaderMaterial
 static var shade: ShaderMaterial
 var types: Array
+# Where the first and the second level of detail end, for each model.
+var firsts := PackedFloat32Array()
+var seconds := PackedFloat32Array()
 var pools: Array[MultiMesh] = []
 var nodes: Array[MultiMeshInstance3D] = []
 var counts := PackedInt32Array()
@@ -35,7 +41,6 @@ static func library() -> Array:
 		material.shader = preload("living.gdshader")
 		material.set_shader_parameter("bones",pack.get_meta("bones"))
 		material.set_shader_parameter("looks",pack.get_meta("looks"))
-		material.set_shader_parameter("pages",preload("pages.png"))
 		shade = ShaderMaterial.new()
 		shade.shader = preload("shade.gdshader")
 	return pack.get_meta("types")
@@ -47,6 +52,7 @@ func setup(agents: Array[Agent]) -> void:
 		near.append([])
 	for agent in agents:
 		groups[agent.type].append(agent)
+	adjust(Profile.open())
 	for i in types.size():
 		for level in 3:
 			pool(types[i].meshes[level],groups[i].size(),material)
@@ -59,6 +65,16 @@ func setup(agents: Array[Agent]) -> void:
 		starts.append(total)
 		total += many.instance_count*16
 	sheet.resize(total)
+
+# The graphics profile. It changes how things look, never what they do.
+func adjust(profile: Profile) -> void:
+	firsts.clear()
+	seconds.clear()
+	for type: Dictionary in library():
+		var ends: PackedFloat32Array = Ranges.open().animal if type.name in ANIMALS else Ranges.open().person
+		firsts.append(ends[0]*profile.lod)
+		seconds.append(ends[1]*profile.lod)
+	material.set_shader_parameter("pages",profile.fit_pages(load("res://world/crowd/pages.png")))
 
 func pool(mesh: Mesh,room: int,paint: Material) -> void:
 	var many := MultiMesh.new()
@@ -95,6 +111,7 @@ func draw(cam: Camera3D) -> void:
 	var now := Agent.now
 	var flat_eye := Vector2(eye.x,eye.z)
 	var flat_ahead := Vector2(ahead.x,ahead.z)
+	var flat_right := Vector2(right.x,right.z)
 	# Nobody stands more than this far above or below the camera's own plane.
 	var tilt := absf(ahead.y)*(16+absf(over))+1
 	var cut := eye.distance_squared_to(last_eye)>16 or ahead.dot(last_ahead)<0.97
@@ -111,13 +128,20 @@ func draw(cam: Camera3D) -> void:
 		elif list.is_empty():
 			continue
 		var close: Array = near[type]
+		var first := firsts[type]
+		var second := seconds[type]
 		counts[base] = 0
 		counts[base+1] = 0
 		for agent: Agent in list:
 			agent.seen = false
 			var spot := agent.place
-			var rough := (spot-flat_eye).dot(flat_ahead)
-			if rough<-tilt or rough>reach+tilt:
+			# Behind the camera or too far, wherever it is in its present step.
+			var away := spot-flat_eye
+			var rough := away.dot(flat_ahead)
+			if rough<-tilt-3 or rough>reach+tilt+3:
+				continue
+			# Far to one side: out too.
+			if rough>second+3+tilt and absf(away.dot(flat_right))>(rough+tilt)*(wide+0.12)+6:
 				continue
 			var lift := agent.lift
 			var yaw := agent.yaw
@@ -128,19 +152,29 @@ func draw(cam: Camera3D) -> void:
 				lift = lerpf(agent.prior_lift,lift,lag)
 				yaw = lerp_angle(agent.prior_yaw,yaw,lag)
 			var z := spot.y
-			var ground := Soil.plane(spot.x,z)
-			var at := Vector3(spot.x,ground.x+lift,z)
+			var ground: Vector3
+			var high: float
+			if rough<first+tilt:
+				ground = Soil.plane(spot.x,z)
+				high = ground.x
+			else:
+				if agent.stood!=agent.place:
+					agent.stood = agent.place
+					agent.level = Soil.plane(agent.place.x,agent.place.y)
+				ground = agent.level
+				high = ground.x+ground.y*(spot.x-agent.stood.x)+ground.z*(z-agent.stood.y)
+			var at := Vector3(spot.x,high+lift,z)
 			var to := at-eye
 			var depth := to.dot(ahead)
-			if whole and depth<MID+3 and depth>-6:
+			if whole and depth<second+3 and depth>-6:
 				close.append(agent)
 			if depth<-1 or depth>reach:
 				continue
 			# The margin covers how much the view may turn before the next turn.
-			var margin := 0.0 if depth<MID else depth*0.12
+			var margin := 0.0 if depth<second else depth*0.12
 			if absf(to.dot(right))>depth*wide+1.5+margin or absf(to.dot(above))>depth*tall+2.4+margin:
 				continue
-			var slot := base+(0 if depth<NEAR else (1 if depth<MID or not whole else 2))
+			var slot := base+(0 if depth<first else (1 if depth<second or not whole else 2))
 			var s := sin(yaw)
 			var c := cos(yaw)
 			var i := starts[slot]+counts[slot]*16

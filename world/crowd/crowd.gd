@@ -7,6 +7,7 @@ const Mode = Agent.Mode
 const Walks = preload("walks.gd")
 const Cast = preload("cast.gd")
 const Flow = preload("../flow.gd")
+const Tiers = preload("../tiers.gd")
 const Body = preload("../traffic_body.gd")
 const Signals = preload("../signals.gd")
 const Soil = preload("../soil.gd")
@@ -16,8 +17,19 @@ const SEED := 2126
 const ELDERS := ["grandpa","grandma"]
 const KIDS := ["boy","girl"]
 const LAYER := 32
-const SHIELDS := 20
+const SHIELDS := 32
 const CELL := 8.0
+# How many there are around the player: people who walk, dogs on their own, and scenes
+# of each kind. Scenes need a place of the map that suits them, so some always wait.
+const WALKERS := 270
+const STRAYS := 24
+const CARTS := 8
+const STALLS := 14
+const TALKS := 44
+const SWEEPERS := 8
+const CATS := 12
+const FLOCKS := 12
+const BIRDS := 11
 const NOTHING := []
 # People are drawn up to Cast.RANGE metres away. Beyond that nobody sees them
 # come and go; closer they only do it behind a wall or outside of the view.
@@ -25,7 +37,7 @@ const EDGE := Cast.RANGE-6
 const GONE := Cast.RANGE+14
 # Those who stroll look for company in stretches of the sidewalk this long.
 const STRETCH := 12
-const SLICE := 15
+const SLICE := 20
 # Whoever is doing one of these is never simulated in long steps.
 const SWIFT := [Mode.DODGE,Mode.RUN,Mode.FLY,Mode.LAND,Mode.COME,Mode.IN,Mode.OUT]
 # Getting in or out: part of the car for a moment.
@@ -68,6 +80,8 @@ class Mover:
 	var rise := 0.0
 	var sweeps := false
 	var nudged := false
+	# Of a vehicle on its rails: the movement that has already been worked out.
+	var moved := Vector3.INF
 	var looked := -9
 
 # People and animals with something to do in one place.
@@ -82,6 +96,11 @@ var walks := Walks.new()
 var cast := Cast.new()
 var agents: Array[Agent] = []
 var flocks: Array = []
+# Loud noises since the last step, the speed of the car then, and the drivers' patience.
+var blasts: Array = []
+var pace := 0.0
+var queued := 0
+var honked := 0
 var shields: Array[StaticBody3D] = []
 var scenes: Array[Scene] = []
 # Whoever walks the streets: people and stray dogs, not their pets.
@@ -100,8 +119,12 @@ var turning := 0.0
 var last_yaw := 0.0
 # Index 0 is always the player.
 var movers: Array[Mover] = []
+# How many come before those of ordinary traffic: the driver and what is loose.
+var solid := 1
+# Who is in each square of CELL metres. Everybody is moved to another as they walk.
 var grid := {}
-var sorted := -9
+# Beyond this from the player, strolls take steps twice as long.
+const REMOTE := 55.0
 # People strolling along each stretch of sidewalk, and the same list being put
 # together again.
 var strollers := {}
@@ -118,6 +141,10 @@ var landings: Array[Vector2] = []
 var walkers: Array[Agent] = []
 # Is one of them there since this very step?
 var stepped_off := false
+# Do the vehicles know who is about on the roadway?
+var watching := false
+# Shields in use.
+var lent := 0
 # Vehicles that turn close to the kerb.
 var turners: Array[Body] = []
 var around: Array[Body] = []
@@ -233,14 +260,20 @@ func populate() -> void:
 				bag[j] = other
 		return bag.pop_back()
 	# Food carts: the vendor by the curb and customers at both ends.
-	for n in 8:
+	for n in CARTS:
 		var cart := stage(Body.Kind.CART)
 		act(cart,"cook" if n%2 else "uncle",0.3,-1.2,0.0,"talk")
 		act(cart,pick.call(),-1.55,-0.3,PI/2,"idle")
 		if n%2==0:
 			act(cart,pick.call(),1.75,-0.45,-PI/2,"wait")
+	# Street vendors behind their tables, every other one with a customer.
+	for n in STALLS:
+		var stall := stage(Body.Kind.STALL)
+		act(stall,["uncle","cook","clerk","student"][n%4],0.2,0.75,PI,"talk")
+		if n%2==0:
+			act(stall,pick.call(),-0.35,-1.25,0.0,"wait")
 	# Small groups talking.
-	for n in 22:
+	for n in TALKS:
 		var talk := stage(Company.TALK)
 		var several := 3 if n%2==0 else 2
 		for i in several:
@@ -250,19 +283,19 @@ func populate() -> void:
 				who = "wheels"
 			var away := 0.62 if who!="wheels" else 0.85
 			act(talk,who,cos(angle)*away,sin(angle)*away,atan2(-cos(angle),-sin(angle)),"talk" if i<2 else "idle")
-	for n in 4:
+	for n in SWEEPERS:
 		act(stage(Company.SWEEP),"sweeper",0,0,PI/2 if n%2 else -PI/2,"wait")
 	# Cats rest by the walls.
-	for n in 7:
+	for n in CATS:
 		act(stage(Company.CAT),"cat",0,0,PI/2 if n%2 else -PI/2,"idle")
-	for n in 9:
+	for n in FLOCKS:
 		var flock := stage(Company.FLOCK)
-		for i in 7:
+		for i in BIRDS:
 			var angle := i*2.4
 			act(flock,"pigeon",cos(angle)*(0.22+0.13*i),sin(angle)*(0.22+0.13*i),random.randf()*TAU,"wait" if i%3 else "idle").along = flocks.size()
 		flocks.append(flock.members)
 	var cast_list := ["clerk","director","tourist","student","skater","runner","musician","courier","cook","uncle","boy","girl","grandpa","grandma","wheels"]
-	for n in 88:
+	for n in WALKERS:
 		var a := create(cast_list[(n+n/15*4)%cast_list.size()])
 		a.way = 1 if n%2 else -1
 		roamers.append(a)
@@ -271,7 +304,7 @@ func populate() -> void:
 			var pet := create("dog" if pets.size()%2 else "pup")
 			pet.owner = a
 			pets[a] = pet
-	for n in 8:
+	for n in STRAYS:
 		var dog := create("dog")
 		dog.way = 1 if n%2 else -1
 		roamers.append(dog)
@@ -331,22 +364,26 @@ func deal(a: Agent) -> bool:
 
 # People too far away start again somewhere closer, a couple at a time.
 func renew() -> void:
-	var a := roamers[tick%roamers.size()]
-	if a.place.distance_squared_to(focus)>GONE*GONE:
+	# In a slow car nobody is left behind: there is no hurry to deal the others.
+	var tried := movers[0].speed<4 and tick%6>0
+	for k in 3:
+		var a := roamers[(tick*3+k)%roamers.size()]
+		if a.place.distance_squared_to(focus)<GONE*GONE:
+			continue
 		if a.mode!=Mode.AWAY and unnoticed(a.place) and (not pets.has(a) or unnoticed(pets[a].place)):
 			leave(a)
 			if pets.has(a):
 				leave(pets[a])
-		for attempt in 8:
-			if a.mode==Mode.AWAY and deal(a):
-				break
+		if a.mode==Mode.AWAY and not tried:
+			tried = true
+			for attempt in 4:
+				if deal(a):
+					break
 	if tick%20==0:
 		arrange()
 
 # The scenes go to the closest places that suit them.
 func arrange() -> void:
-	var near := Walks.streets.spots_near(focus,GONE)
-	near.sort_custom(func(p,q): return p.at.distance_squared_to(focus)<q.at.distance_squared_to(focus))
 	var free := {}
 	for scene in scenes:
 		if scene.spot and scene.spot.at.distance_to(focus)>GONE and scene.members.all(func(a): return unnoticed(a.place)):
@@ -356,10 +393,21 @@ func arrange() -> void:
 				leave(a)
 		if not scene.spot:
 			free.get_or_add(scene.kind,[]).append(scene)
+	if free.is_empty():
+		return
+	var near := Walks.streets.spots_near(focus,GONE).filter(func(s): return not s.host and free.has(s.kind))
+	near.sort_custom(func(p,q): return p.at.distance_squared_to(focus)<q.at.distance_squared_to(focus))
 	for s: Streets.Spot in near:
-		if s.host or not free.has(s.kind) or free[s.kind].is_empty() or s.at.distance_to(focus)<7 or not unnoticed(s.at):
+		if free[s.kind].is_empty() or s.at.distance_to(focus)<7 or not unnoticed(s.at) or littered(s.at):
 			continue
 		set_scene(free[s.kind].pop_back(),s)
+
+# Is there wreckage where a scene would be?
+func littered(at: Vector2) -> bool:
+	for m: Mover in known.values():
+		if m.at.distance_to(at)<m.long+3:
+			return true
+	return false
 
 func set_scene(scene: Scene,s: Streets.Spot) -> void:
 	scene.spot = s
@@ -394,10 +442,15 @@ func reset() -> void:
 	shift = 0
 	movers.clear()
 	walkers.clear()
+	# Otherwise they would go on counting on people of the match before.
+	for npc in around:
+		npc.folks.clear()
 	around.clear()
 	known.clear()
 	rubble.clear()
-	sorted = -9
+	grid.clear()
+	watching = false
+	lent = SHIELDS
 	landings.clear()
 	alert.clear()
 	fliers.clear()
@@ -409,9 +462,19 @@ func reset() -> void:
 		if scene.spot:
 			scene.spot.host = null
 		scene.spot = null
+	for npc: Body in turners:
+		npc.sweeps = false
+		npc.glanced = Vector3.INF
+	turners.clear()
+	blasts.clear()
+	pace = 0
+	queued = 0
+	honked = 0
 	for a in agents:
 		a.listed = false
+		a.nook = Vector2i.MAX
 		leave(a)
+		file(a)
 	if not Walks.streets:
 		return
 	arrange()
@@ -441,14 +504,16 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node) -> v
 	focus = traffic.focus
 	watch(car,traffic)
 	renew()
+	listen(car)
 	var driver := movers[0]
 	var far := driver.speed*2.3+driver.long+4
-	for i in range(tick%6,agents.size(),6):
+	for i in range(tick%8,agents.size(),8):
 		var a := agents[i]
 		var d := a.place-driver.at
 		var ahead := d.dot(driver.dir)
-		# Everyone around the car, and whoever it may reach before the next look.
-		if d.length_squared()<200 or ahead>0 and ahead<far+4 and absf(d.dot(driver.side))<11:
+		# Everyone around the car, unless it is leaving them behind, and whoever it may
+		# reach before the next look.
+		if d.length_squared()<200 and (ahead>-6 or driver.speed<4) or ahead>0 and ahead<far+6 and absf(d.dot(driver.side))<11:
 			rouse(a)
 	Agent.now += dt
 	# After a restart or a return to the road the car may appear beside anyone.
@@ -480,9 +545,10 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node) -> v
 		if a.mode==Mode.STAND and a.kind!=Kind.DOG and a.yaw==a.home_yaw:
 			a.done = tick
 			continue
-		if a.mode==Mode.WALK or a.mode==Mode.GO or a.mode==Mode.CROSS or a.lift>2.5:
-			# A stroll looks the same at half the rate, or a third in the distance.
-			var pause := 3 if absf(ahead)>22 else 2
+		var away := d.length_squared()
+		if a.mode==Mode.WALK or a.mode==Mode.GO or a.mode==Mode.CROSS or a.lift>2.5 or away>2500:
+			# A stroll looks the same at a third of the rate, and at less in the distance.
+			var pause := 3 if away<500 else (5 if away<2500 else 8)
 			if tick-a.done<pause:
 				continue
 			a.leap_ahead(dt*pause)
@@ -491,24 +557,39 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node) -> v
 			advance(a,dt,traffic)
 		if a.place!=a.last and not rubble.is_empty():
 			tread(a)
+		if a.place!=a.filed:
+			file(a)
 		a.done = tick
 	# Everybody else takes turns: one long step each, drawn as a glide.
 	var part := tick%SLICE
 	for i in range(part,agents.size(),SLICE):
 		var a := agents[i]
 		if a.mode==Mode.AWAY:
+			if a.place!=a.filed:
+				file(a)
 			continue
 		if a.mode==Mode.WALK and not a.owner:
 			roll.get_or_add(Vector2i(a.loop,int(a.along)/STRETCH),[]).append(a)
-		if not a.listed and (a.mode!=Mode.STAND or a.kind==Kind.DOG):
+		if not a.listed and a.mode in SWIFT:
+			rouse(a)
+		elif not a.listed and (a.mode!=Mode.STAND or a.kind==Kind.DOG):
+			var long := SLICE
+			if a.place.distance_squared_to(focus)>REMOTE*REMOTE:
+				long = SLICE*2
+				if tick-a.done<long and (tick/SLICE+a.id)%2:
+					continue
 			a.last = a.place
-			a.leap_ahead(dt*SLICE)
-			advance(a,dt*mini(tick-a.done,SLICE),traffic)
+			a.leap_ahead(dt*long)
+			advance(a,dt*mini(tick-a.done,long),traffic)
 			if not rubble.is_empty():
 				tread(a)
+			if a.place!=a.last:
+				meet_tips(a)
 			a.done = tick
 			if a.road:
 				rouse(a)
+		if a.place!=a.filed:
+			file(a)
 	if part==SLICE-1:
 		strollers = roll
 		roll = {}
@@ -550,38 +631,100 @@ func watch(car: CharacterBody3D,traffic: Node) -> void:
 			if known[id].checked<tick-1:
 				unpin(known[id])
 				known.erase(id)
+	solid = movers.size()
 	# Ordinary traffic matters only to those on the roadway. Which vehicles are
 	# around them is looked up now and then; between looks nobody covers 9 metres.
 	if walkers.is_empty():
-		around.clear()
-	elif tick%8==0 or around.is_empty() or stepped_off:
-		around.clear()
-		for npc: Body in traffic.flow.cars:
-			var at := Vector2(npc.position.x,npc.position.z)
-			for a in walkers:
-				if absf(a.place.x-at.x)<16 and absf(a.place.y-at.y)<16:
-					around.append(npc)
-					break
+		if watching:
+			watching = false
+			for npc in around:
+				npc.folks.clear()
+			around.clear()
+	elif tick%8==0 or not watching or stepped_off:
+		watching = true
+		look_around(traffic.flow.cars)
 	# Vehicles that turn cut the corners: their tips sweep over the kerb.
-	if tick%8==0:
-		turners.clear()
-		for npc: Body in traffic.flow.cars:
-			if npc.position.distance_squared_to(car.position)>(GONE+45)*(GONE+45):
-				continue
-			var bends: bool = npc.turn or npc.pass_through or npc.committed
-			if bends and npc.size.z>5 or Walks.streets.kerb(Vector2(npc.position.x,npc.position.z))> -npc.size.x/2-(1.8 if bends else 0.6):
-				turners.append(npc)
+	# An eighth of them is looked at in every step, and those in the distance, which go
+	# a metre at a time, whenever they move.
+	for i in range(tick%8,traffic.vehicles.size(),8):
+		var npc: Body = traffic.vehicles[i]
+		if not npc.way or npc.tier<Tiers.SLOW:
+			look_at_kerb(npc)
+	for npc in flow.due:
+		if npc.tier==Tiers.SLOW:
+			look_at_kerb(npc)
 	for npc in turners:
-		if not npc in around:
-			around.append(npc)
+		if npc.folks.is_empty():
+			rail(npc)
 	for npc in around:
-		if npc.loose or not npc.way:
-			continue
-		var m := Mover.new()
-		m.sweeps = npc in turners
-		m.rail = npc
+		rail(npc)
+
+func look_at_kerb(npc: Body) -> void:
+	var sweeps := false
+	var at := Vector2(npc.position.x,npc.position.z)
+	if npc.way and not npc.loose and at.distance_squared_to(focus)<(GONE+45)*(GONE+45):
+		# Stopped, as so many are: the answer is the same.
+		if npc.position==npc.glanced:
+			return
+		npc.glanced = npc.position
+		# The tail of a truck is still over the corner a few metres into the next street.
+		var bends: bool = npc.turn or npc.pass_through or npc.committed or npc.distance<npc.size.z+4
+		var long: bool = npc.size.z>5
+		var room: float = -npc.size.x/2-(1.8 if bends else 0.6)
+		var edge := Walks.streets.kerb(at)
+		sweeps = bends and long or edge>room
+		if not sweeps and edge+npc.size.z*0.47>room:
+			# In a bend it is the ends that go over the kerb, even while it waits there.
+			var end: Vector2 = Vector2(npc.basis.z.x,npc.basis.z.z)*npc.size.z*0.47
+			sweeps = Walks.streets.kerb(at+end)>room or Walks.streets.kerb(at-end)>room
+	else:
+		npc.glanced = Vector3.INF
+	if sweeps!=npc.sweeps:
+		npc.sweeps = sweeps
+		npc.edge.clear()
+		if sweeps:
+			turners.append(npc)
+		else:
+			turners.erase(npc)
+
+# One more vehicle for the present step.
+func rail(npc: Body) -> void:
+	if npc.loose or not npc.way:
+		return
+	if not npc.guide:
+		npc.guide = Mover.new()
+		npc.guide.rail = npc
+	var m: Mover = npc.guide
+	m.close.clear()
+	m.sweeps = npc.sweeps
+	if m.pinned!=npc.position or m.moved!=npc.motion:
+		m.pinned = npc.position
+		m.moved = npc.motion
 		beside(m,npc)
-		movers.append(m)
+	movers.append(m)
+
+# Each vehicle learns who is on the roadway within 26 metres. The squares of 32 metres
+# leave out nearly all of them at once.
+func look_around(cars: Array[Body]) -> void:
+	for npc in around:
+		npc.folks.clear()
+	around.clear()
+	var squares := {}
+	for a in walkers:
+		var x := floori((a.place.x-26)/32)
+		var y := floori((a.place.y-26)/32)
+		for square: Vector2i in [Vector2i(x,y),Vector2i(x+1,y),Vector2i(x,y+1),Vector2i(x+1,y+1)]:
+			squares[square] = true
+	for npc in cars:
+		var x := npc.position.x
+		var y := npc.position.z
+		if not squares.has(Vector2i(floori(x/32),floori(y/32))):
+			continue
+		for a in walkers:
+			if absf(a.place.x-x)<26 and absf(a.place.y-y)<26:
+				npc.folks.append(a)
+		if not npc.folks.is_empty():
+			around.append(npc)
 
 # Who is around each moving thing other than the player.
 func survey() -> void:
@@ -591,7 +734,7 @@ func survey() -> void:
 			# Stopped at the lights, it matters only to who walks right beside it.
 			var touching := m.half.y+2.4+m.speed*0.12
 			var near := touching+(m.speed*1.3 if m.speed>1.5 and (tick+i)%3==0 else 0.0)
-			for a in walkers:
+			for a: Agent in m.rail.folks:
 				var gap := a.place.distance_squared_to(m.at)
 				if gap<near*near:
 					if gap<touching*touching:
@@ -601,12 +744,11 @@ func survey() -> void:
 						if time<a.warning*0.8:
 							react(a,m,time)
 			if m.sweeps:
-				if tick-sorted>=5:
-					sort()
-				kerb(m)
+				var npc := m.rail
+				if (npc.done==flow.tick if npc.tier==Tiers.SLOW else (tick+npc.id)%(3 if m.speed>0.3 else 9)==0):
+					kerb(m)
+				m.close.append_array(m.rail.edge)
 			continue
-		if tick-sorted>=5:
-			sort()
 		# Whoever was close a moment ago still is: looking around every other step
 		# is enough, since what matters is checked again against the list.
 		if m.looked==tick-1:
@@ -616,31 +758,53 @@ func survey() -> void:
 		var away := minf(14,m.half.length()+1.9+m.speed*1.4)
 		for x in range(floori((m.at.x-away)/CELL),floori((m.at.x+away)/CELL)+1):
 			for y in range(floori((m.at.y-away)/CELL),floori((m.at.y+away)/CELL)+1):
-				for a: Agent in grid.get(Vector2i(x,y),[]):
+				for a: Agent in grid.get(Vector2i(x,y),NOTHING):
 					notice(a,m)
 
 # People on the pavement within reach of a vehicle that is turning.
 func kerb(m: Mover) -> void:
-	var away := m.half.y+1.5
+	var edge: Array = m.rail.edge
+	edge.clear()
+	var away := m.half.y+1.8
 	for x in range(floori((m.at.x-away)/CELL),floori((m.at.x+away)/CELL)+1):
 		for y in range(floori((m.at.y-away)/CELL),floori((m.at.y+away)/CELL)+1):
 			for a: Agent in grid.get(Vector2i(x,y),NOTHING):
-				if not a.road and a.lift<m.high and inside(a,m,a.place,a.radius+0.9):
+				if not a.road and a.lift<m.high and inside(a,m,a.place,a.radius+0.9+m.speed*0.04):
 					rouse(a)
-					if not a in m.close:
-						m.close.append(a)
+					edge.append(a)
 
-func sort() -> void:
-	sorted = tick
-	grid.clear()
-	for a in agents:
-		if a.mode==Mode.AWAY:
-			continue
-		var cell := Vector2i(floori(a.place.x/CELL),floori(a.place.y/CELL))
-		if grid.has(cell):
-			grid[cell].append(a)
-		else:
-			grid[cell] = [a]
+# A long step may end under the tip of a vehicle that looked around a moment ago.
+func meet_tips(a: Agent) -> void:
+	var x := a.place.x
+	var y := a.place.y
+	for npc: Body in turners:
+		var at := npc.position
+		if absf(at.x-x)<5.5 and absf(at.z-y)<5.5 and npc.guide:
+			var m: Mover = npc.guide
+			if not a in m.close and not a.road and a.lift<m.high and inside(a,m,a.place,a.radius+0.9):
+				rouse(a)
+				npc.edge.append(a)
+				m.close.append(a)
+
+# Puts somebody in the square where they are now.
+func file(a: Agent) -> void:
+	a.filed = a.place
+	var cell := Vector2i((a.place/CELL).floor())
+	if cell==a.nook:
+		return
+	var old: Variant = grid.get(a.nook)
+	if old!=null:
+		old.erase(a)
+		if old.is_empty():
+			grid.erase(a.nook)
+	a.nook = cell
+	if a.mode==Mode.AWAY:
+		return
+	var list: Variant = grid.get(cell)
+	if list==null:
+		grid[cell] = [a]
+	else:
+		list.append(a)
 
 func notice(a: Agent,m: Mover) -> void:
 	var gap := a.place.distance_squared_to(m.at)
@@ -755,17 +919,21 @@ func outline(m: Mover,frame: Transform3D,size: Vector3,middle: float) -> void:
 # The same for a vehicle in its lane, always upright: far less to work out.
 func beside(m: Mover,npc: Body) -> void:
 	var frame := npc.transform
+	var size := npc.size
+	var motion := npc.motion
+	var axis := Vector2(frame.basis.z.x,frame.basis.z.z).normalized()
+	var across := axis.orthogonal()
 	m.at = Vector2(frame.origin.x,frame.origin.z)
-	m.axis_z = Vector2(frame.basis.z.x,frame.basis.z.z).normalized()
-	m.axis_x = m.axis_z.orthogonal()
-	m.half = Vector2(npc.size.x,npc.size.z)/2
+	m.axis_z = axis
+	m.axis_x = across
+	m.half = Vector2(size.x,size.z)/2
 	m.low = 0
-	m.high = npc.size.y+0.3
-	m.speed = Vector2(npc.motion.x,npc.motion.z).length()
-	m.dir = -m.axis_z
-	m.side = m.axis_x
-	m.wide = m.half.x
-	m.long = m.half.y
+	m.high = size.y+0.3
+	m.speed = Vector2(motion.x,motion.z).length()
+	m.dir = -axis
+	m.side = across
+	m.wide = size.x/2
+	m.long = size.z/2
 
 func aim(m: Mover,velocity: Vector3) -> void:
 	var flat := Vector2(velocity.x,velocity.z)
@@ -1052,7 +1220,7 @@ func stroll(a: Agent,dt: float) -> void:
 	var gate := walks.gate(a.loop,before,a.along)
 	if gate and a.kind==Kind.PERSON and tick-a.crossed>600 and random.randf()<(0.12 if a.name in ELDERS else 0.4) and queue_up(a,gate):
 		return
-	if walks.shut(a.loop,a.along+a.way):
+	if walks.barred(a.loop,before,a.along+a.way):
 		# The sidewalk ends at a wall: back the same way.
 		a.along = before
 		a.way = -a.way
@@ -1471,6 +1639,45 @@ func flutter(a: Agent) -> void:
 					bird.clock = 0
 		return
 
+# The loud noises that send the flocks up: crashes, the horns behind a car that is in the
+# way and those of a vehicle shaved at speed. They are worked out here and not by the
+# sound, which follows the pictures drawn: the match is the same on every device.
+func listen(car: CharacterBody3D) -> void:
+	for blast: Array in blasts:
+		startle(blast[0],blast[1])
+	blasts.clear()
+	var driver := movers[0]
+	var lost: float = pace-car.speed
+	pace = car.speed
+	if lost>5 and not fresh:
+		startle(driver.at,6+26*clampf(lost/20,0.2,1))
+	if tick%10:
+		return
+	honked = maxi(0,honked-1)
+	var behind: Body
+	for npc: Body in flow.cars:
+		var to := driver.at-Vector2(npc.position.x,npc.position.z)
+		var away := to.length_squared()
+		if away>170:
+			continue
+		if driver.speed<4 and npc.cruise<1.5:
+			var way := Vector2(-npc.basis.z.x,-npc.basis.z.z)
+			if to.dot(way)>0 and absf(to.cross(way))<2.4:
+				behind = npc
+		elif driver.speed>11 and away<21 and honked==0:
+			honked = 15
+			startle(driver.at,19)
+	queued = queued+1 if behind else 0
+	if queued>8:
+		queued = -9
+		startle(Vector2(behind.position.x,behind.position.z),19)
+
+# Something has just been hit, by anybody.
+func crash(npc: Body,relative: Vector3,origin: Vector3) -> void:
+	var closing := maxf(0,relative.dot(Body.flat(npc.position-origin)))
+	var place := origin.lerp(npc.position,0.5)
+	blasts.append([Vector2(place.x,place.z),6+26*clampf(closing/(22.0 if npc.lane<0 else 18.0),0.2,1)])
+
 # A loud noise sends up every flock that hears it. Returns how many birds left.
 func startle(at: Vector2,reach: float) -> int:
 	var count := 0
@@ -1566,7 +1773,7 @@ func drop(body: StaticBody3D) -> void:
 # Solid shields around whoever is close to a flying wreck or piece of debris.
 func cover() -> void:
 	var used := 0
-	for i in range(1,movers.size()):
+	for i in range(1,solid):
 		var m := movers[i]
 		if not m.body or m.speed<0.5 and m.low<0.5:
 			continue
@@ -1588,8 +1795,9 @@ func cover() -> void:
 		if used<SHIELDS and a.lift<2 and a.shielded!=tick:
 			guard(a,shields[used])
 			used += 1
-	for k in range(used,SHIELDS):
+	for k in range(used,lent):
 		drop(shields[k])
+	lent = used
 
 func guard(a: Agent,body: StaticBody3D) -> void:
 	a.shielded = tick
@@ -1643,7 +1851,7 @@ func protect(car: CharacterBody3D,before: Transform3D) -> void:
 	# Someone moved away from the car may have met wreckage: now it gives way.
 	for turn in 2:
 		var touched := false
-		for i in range(1,movers.size()):
+		for i in range(1,solid):
 			var m := movers[i]
 			if m.body and not m.close.is_empty():
 				# It still moves in this step, after this check.
@@ -1656,7 +1864,7 @@ func protect(car: CharacterBody3D,before: Transform3D) -> void:
 	# A long piece between two people may have no room for that much margin.
 	for turn in 2:
 		var touched := false
-		for i in range(1,movers.size()):
+		for i in range(1,solid):
 			var m := movers[i]
 			if m.body:
 				for a in m.close:
@@ -1716,12 +1924,14 @@ func brake(a: Agent,m: Mover) -> void:
 # Last resort for traffic: undo the movement of this step and stay there.
 func retreat(m: Mover) -> void:
 	var npc := m.rail
-	npc.distance -= m.speed/60
+	npc.distance -= npc.stride
+	npc.stride = 0
 	npc.cruise = 0
 	npc.next_slot = flow.slot(npc)
 	npc.transform = npc.next_slot
 	npc.motion = Vector3.ZERO
 	beside(m,npc)
+	m.pinned = Vector3.INF
 	m.speed = 0
 
 # Debris with nowhere to send the person: it is the debris that moves.

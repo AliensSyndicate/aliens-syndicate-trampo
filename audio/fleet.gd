@@ -11,10 +11,13 @@ const RANGE := 48.0
 const SCRAPES := 3
 const HONKS := ["curta","media","longa"]
 const TARGET := {Kind.BIKE:"moto",Kind.CAR:"carro",Kind.VAN:"van",Kind.TRUCK:"caminhao"}
-const OBJECT := {Kind.CONE:"cone",Kind.BARRICADE:"cavalete",Kind.POLE:"poste",Kind.TREE:"arvore",Kind.CART:"carrinho",Kind.SIGNAL:"semaforo"}
+const OBJECT := {Kind.CONE:"cone",Kind.BARRICADE:"cavalete",Kind.POLE:"poste",Kind.TREE:"arvore",Kind.CART:"carrinho",Kind.SIGNAL:"semaforo",
+	Kind.BIN:"lixeira",Kind.CRATES:"caixa",Kind.BENCH:"banco",Kind.SIGN:"placa",Kind.VASE:"vaso",Kind.BOOTH:"placa",Kind.STALL:"carrinho"}
 # What each part of an object is made of, from the ground up.
 const PARTS := {Kind.BARRICADE:["madeira","madeira","plastico"],Kind.POLE:["metal","metal","vidro"],Kind.TREE:["madeira","folhas","folhas"],
-	Kind.CART:["metal","metal","plastico"],Kind.SIGNAL:["metal","metal","vidro"],Kind.CONE:["plastico"]}
+	Kind.CART:["metal","metal","plastico"],Kind.SIGNAL:["metal","metal","vidro"],Kind.CONE:["plastico"],
+	Kind.BIN:["metal"],Kind.CRATES:["madeira","madeira","madeira","madeira"],Kind.BENCH:["pedra","pedra","madeira"],Kind.SIGN:["metal","metal"],
+	Kind.VASE:["pedra","pedra","folhas"],Kind.BOOTH:["metal","plastico"],Kind.STALL:["metal","plastico","plastico"]}
 # Objects of the design that the street does not have yet, ready to be called.
 const MATTER := {"arvore":"madeira","poste":"metal","cone":"plastico","grade":"metal","lixeira":"metal","carrinho":"metal","banco":"madeira","placa":"metal",
 	"caixa":"madeira","cavalete":"madeira","calcada":"pedra","vidro":"vidro","vaso":"pedra","semaforo":"metal"}
@@ -135,9 +138,9 @@ func choose() -> void:
 	var ear: Vector3 = hub.listener()
 	var near := []
 	for npc: Body in traffic.flow.cars:
-		var d := npc.position.distance_to(ear)
-		if npc.loose or d>RANGE or not traffic.visible:
+		if npc.position.distance_squared_to(ear)>RANGE*RANGE or npc.loose or not traffic.visible:
 			continue
+		var d := npc.position.distance_to(ear)
 		near.append([d-(6.0 if motors.has(npc) else 0.0)-(5.0 if npc.kind==Kind.TRUCK else 0.0),npc])
 	near.sort_custom(func(a,b): return a[0]<b[0])
 	near.resize(mini(near.size(),ENGINES))
@@ -178,15 +181,15 @@ func drive(dt: float) -> void:
 
 # Horns and air brakes: how drivers around react to being held up or cut off.
 func tempers(dt: float) -> void:
+	if not traffic.visible:
+		return
 	for npc: Body in traffic.flow.cars:
+		var to := car.position-npc.position
+		if npc.loose or to.length_squared()>3600:
+			continue
+		var d := to.length()
 		var old: float = paces.get(npc,npc.cruise)
 		paces[npc] = npc.cruise
-		if npc.loose:
-			continue
-		var to := car.position-npc.position
-		var d := to.length()
-		if d>60 or not traffic.visible:
-			continue
 		if npc.kind==Kind.TRUCK and old>0.5 and npc.cruise<=0.5:
 			hub.at("motor/freio_ar",npc.position)
 		var ahead := -to.dot(npc.basis.z)
@@ -429,7 +432,7 @@ func follow_ruins(dt: float) -> void:
 			r.rested = 0.09
 			var gain := clampf(jolt*1.2-10,-11,1)
 			# The first good landing is the fall; light things land softly.
-			if not r.fell and (jolt>4 or r.age>0.3 or npc.fragments.is_empty()):
+			if not r.fell and (jolt>4 or r.age>minf(0.3,npc.size.y*0.13) or npc.fragments.is_empty()):
 				r.fell = true
 				hub.at("quebra/%s_queda" % OBJECT[npc.kind],piece.position,gain+2)
 			else:

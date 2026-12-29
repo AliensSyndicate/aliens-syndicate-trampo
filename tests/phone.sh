@@ -20,12 +20,12 @@ suite() {
 	"$adb" shell am force-stop $app
 	"$adb" logcat -c
 	printf '[application]\nrun/main_loop_type="%s"\nrun/main_scene="res://tests/blank.tscn"\n[autoload]\nPhone="*res://tests/phone.gd"\n[tests]\nparts="%s"\nquick=%s\n' "$class" "$*" "$quick" >"$out/cfg"
-	"$adb" shell "run-as $app sh -c 'cat > files/tests.cfg'" <"$out/cfg"
+	"$adb" shell "run-as $app sh -c 'mkdir -p files; cat > files/tests.cfg'" <"$out/cfg"
 	"$adb" shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 	began=$(date +%s)
 	while sleep 1; do
 		"$adb" logcat -d -v raw -s godot:V >"$out/log" 2>/dev/null
-		grep -q 'SUITE ends' "$out/log" && break
+		grep -q -E 'SUITE ends|Failed to load script "res://tests/' "$out/log" && break
 		[ $(($(date +%s)-began)) -gt "$limit" ] && break
 	done
 	took=$(($(date +%s)-began))
@@ -35,12 +35,14 @@ suite() {
 	grep -q 'SUITE begins' "$out/log" || why="did not start"
 	grep -q 'SUITE ends' "$out/log" || why="${why:-did not finish}"
 	grep -q -E 'SCRIPT ERROR|^FAIL' "$out/log" && why="failed"
+	grep -q 'Failed to load script "res://tests/' "$out/log" && why="does not compile"
 	[ "$good" -gt 0 ] || why="${why:-checked nothing}"
 	if [ -z "$why" ]; then echo "ok   $name ($good checks, $took s)"; else failed=1; echo "FAIL $name: $why ($good checks, $took s)"; fi
 	[ -z "$REAL" ] || grep '^\[perf\]' "$out/log"
+	grep '^\[bench\]' "$out/log"
 	[ -z "$why" ] && [ -z "$VERBOSE" ] || grep -v -E '^$|Godot Engine|database|^\[perf\]' "$out/log" | tail -60 | cut -c1-240
 }
-for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge level level_steps streets minimap drive alley traffic flow flow60 flow60_odd chaos life life_east crowd crowd_push crowd_wreck work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
+for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge level level_steps streets minimap view view_look view_play drive alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
 	case $name in
 		start) suite $name TestStart false 60 ;;
 		map) suite $name TestMap false 90 ;;
@@ -59,17 +61,34 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 			for file in $("$adb" shell run-as $app ls files/views 2>/dev/null | tr -d '\r'); do
 				"$adb" exec-out run-as $app cat "files/views/$file" >"build/views/$file"
 			done ;;
+		# Not a check either: what the heaviest places cost. BENCH holds scenes and variants.
+		bench)
+			# The echo ends the loop on the phone when the cable end of it is closed.
+			"$adb" shell "run-as $app sh -c 'mkdir -p files; while cat /sys/kernel/gpu/gpu_clock >files/clock && echo; do sleep 0.1; done'" >/dev/null 2>&1 &
+			clock=$!
+			suite $name TestBench false 900 $BENCH
+			kill $clock ;;
 		minimap) suite $name TestMinimap false 90 ;;
+		view) suite $name TestView false 400 streaming ranges ;;
+		view_look)
+			suite $name TestView false 400 occluders holes
+			mkdir -p build/views; touch build/views/.gdignore
+			for file in $("$adb" shell run-as $app ls files/views 2>/dev/null | tr -d '\r' | grep -E '^(occluded|hole)_'); do
+				"$adb" exec-out run-as $app cat "files/views/$file" >"build/views/$file"
+			done ;;
+		view_play) suite $name TestView true 400 profiles alive fair ruins debris ;;
 		drive) suite $name TestDrive true 240 ;;
 		alley) suite $name TestAlley true 240 ;;
 		traffic) suite $name TestTraffic true 240 ;;
 		chaos) suite $name TestChaos true 420 ;;
 		flow) suite $name TestFlow true 300 ;;
+		flow_odd) suite $name TestFlow true 300 --odd ;;
 		flow60) suite $name TestFlow true 300 --60 ;;
 		flow60_odd) suite $name TestFlow true 300 --60 --odd ;;
 		life) suite $name TestLife true 300 start paulista centro ;;
 		life_east) suite $name TestLife true 300 se baixada ;;
-		crowd) suite $name TestCrowd true 300 population routine crossings jump chain ;;
+		crowd) suite $name TestCrowd true 300 population routine ;;
+		crowd_cross) suite $name TestCrowd true 300 crossings jump chain ;;
 		crowd_push) suite $name TestCrowd true 300 sidewalks reverse cornered ;;
 		crowd_wreck) suite $name TestCrowd true 300 weaving debris chase ;;
 		work) suite $name TestWork true 300 offers rules screen ;;
@@ -78,6 +97,7 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		work_meals) suite $name TestWork true 300 meals ;;
 		work_shift) suite $name TestWork true 400 shift ;;
 		# Sounds end by the clock, so these run in real time.
+		voices) suite $name TestVoices false 120 ;;
 		audio_mix) suite $name TestAudio false 150 bank ground mixer pause ;;
 		audio_drive|audio_tires|audio_break|audio_city|audio_life) suite $name TestAudio false 150 ${name#audio_} ;;
 		audio_crash) suite $name TestAudio false 150 crash roll ;;

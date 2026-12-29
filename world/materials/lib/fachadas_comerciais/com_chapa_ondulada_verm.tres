@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_comerciais/com_chapa_ondulada_verm_albedo.png" id="1_c2ld3"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_comerciais/com_chapa_ondulada_verm_orm.png" id="2_1mc6s"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_comerciais/com_chapa_ondulada_verm_normal.png" id="3_tu0qo"]
+
+[resource]
+resource_name = "com_chapa_ondulada_verm"
+albedo_texture = ExtResource("1_c2ld3")
+metallic = 1.0
+metallic_texture = ExtResource("2_1mc6s")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_1mc6s")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_tu0qo")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_1mc6s")
+uv1_scale = Vector3(0.33333334, 0.33333334, 1)
+texture_filter = 5

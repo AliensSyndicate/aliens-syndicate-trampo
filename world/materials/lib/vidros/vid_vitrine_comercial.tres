@@ -1,0 +1,25 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/vidros/vid_vitrine_comercial_albedo.png" id="1_aw841"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/vidros/vid_vitrine_comercial_orm.png" id="2_upbic"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/vidros/vid_vitrine_comercial_normal.png" id="3_os6jl"]
+
+[resource]
+resource_name = "vid_vitrine_comercial"
+albedo_texture = ExtResource("1_aw841")
+metallic = 1.0
+metallic_texture = ExtResource("2_upbic")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_upbic")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 0.85
+normal_texture = ExtResource("3_os6jl")
+clearcoat_enabled = true
+clearcoat = 0.88
+clearcoat_roughness = 0.12
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_upbic")
+uv1_scale = Vector3(0.25, 0.25, 1)
+texture_filter = 5

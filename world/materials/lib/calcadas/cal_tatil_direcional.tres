@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/calcadas/cal_tatil_direcional_albedo.png" id="1_gyyfb"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/calcadas/cal_tatil_direcional_orm.png" id="2_f8u5o"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/calcadas/cal_tatil_direcional_normal.png" id="3_u78qx"]
+
+[resource]
+resource_name = "cal_tatil_direcional"
+albedo_texture = ExtResource("1_gyyfb")
+metallic = 1.0
+metallic_texture = ExtResource("2_f8u5o")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_f8u5o")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_u78qx")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_f8u5o")
+uv1_scale = Vector3(0.8333333, 0.8333333, 1)
+texture_filter = 5

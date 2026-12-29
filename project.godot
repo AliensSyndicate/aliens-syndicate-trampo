@@ -16,6 +16,7 @@ window/frame_pacing/android/swappy_mode=0
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
+occlusion_culling/use_occlusion_culling=true
 environment/defaults/default_clear_color=Color(0.04,0.06,0.11,1)
 [internationalization]
 locale/fallback="en"

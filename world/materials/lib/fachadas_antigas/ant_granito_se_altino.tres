@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_antigas/ant_granito_se_altino_albedo.png" id="1_q03lp"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_antigas/ant_granito_se_altino_orm.png" id="2_tsesf"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_antigas/ant_granito_se_altino_normal.png" id="3_jwpsb"]
+
+[resource]
+resource_name = "ant_granito_se_altino"
+albedo_texture = ExtResource("1_q03lp")
+metallic = 1.0
+metallic_texture = ExtResource("2_tsesf")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_tsesf")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_jwpsb")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_tsesf")
+uv1_scale = Vector3(0.2857143, 0.2857143, 1)
+texture_filter = 5

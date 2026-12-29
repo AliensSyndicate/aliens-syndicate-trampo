@@ -8,6 +8,10 @@ const Kind = Agent.Kind
 const Body = preload("../world/traffic_body.gd")
 const VOICES := {"director":"mulher","cook":"mulher","student":"mulher","runner":"mulher","grandma":"idosa","grandpa":"idoso","boy":"crianca","girl":"crianca"}
 const CRIES := ["ei","opa","oh","ah"]
+const JOBS := ["hail","order","hungry","thanks"]
+var speech: Sound.Voice
+var started := -1
+var phrase := ""
 const FLEEING := [Mode.DODGE,Mode.RUN,Mode.FLY]
 const SONGS := ["bicho/bem_te_vi","bicho/sabia","bicho/pardal"]
 var hub: Node
@@ -32,7 +36,6 @@ func _init(sound: Node,people: Node,streets: Node,driver: CharacterBody3D) -> vo
 	crowd = people
 	traffic = streets
 	car = driver
-	crowd.shouted.connect(shouted)
 	leaves = hub.line("natureza/copa_vento")
 	leaves.rise = 0.8
 	leaves.fall = 0.8
@@ -45,6 +48,7 @@ func _init(sound: Node,people: Node,streets: Node,driver: CharacterBody3D) -> vo
 	reset()
 
 func reset() -> void:
+	silence()
 	modes.resize(crowd.agents.size())
 	for i in modes.size():
 		modes[i] = crowd.agents[i].mode
@@ -109,7 +113,7 @@ func changes() -> void:
 			_:
 				if a.kind!=Kind.SEAT and ready_to(a,0.8):
 					hub.at("cidade/passos_correndo",spot(a),4)
-				if random.randf()<0.3 and ready_to(a,-1):
+				if not speaking() and random.randf()<0.3 and ready_to(a,-1):
 					hub.at("gente/susto",spot(a))
 	if beat%30==0:
 		for i in agents.size():
@@ -125,20 +129,46 @@ static func size_of(a: Agent) -> String:
 static func voice_of(a: Agent) -> String:
 	return VOICES.get(a.name,"homem")
 
-# The line in the balloon has a voice. Recorded speech, when it exists, will be
-# looked up here; until then it is a wordless exclamation of the right person.
-func shouted(a: Agent,_group: String) -> void:
-	if a.place.distance_to(Vector2(car.position.x,car.position.z))<30 and ready_to(a,1.2):
-		hub.at("gente/%s_%s" % [voice_of(a),CRIES[random.randi()%CRIES.size()]],spot(a),1)
+# The line ID matches the same array position in every subtitle language.
+# The leading l keeps Catalog.title from treating it as a random take.
+static func speech_key(a: Agent,group: String,index: int) -> String:
+	return "gente/fala_%s%s_%s_l%02d" % ["job_" if group in JOBS else "",voice_of(a),group,index]
+
+# The mixer may already have reassigned our emitter to a different sound.
+func speaking() -> bool:
+	return speech!=null and speech.born==started and speech.sound==phrase and speech.busy()
+
+func silence() -> void:
+	if speaking():
+		speech.player.stop()
+	speech = null
+
+func speak(a: Agent,group: String,index: int) -> float:
+	if speaking() or a.kind not in [Kind.PERSON,Kind.SEAT]:
+		return 0.0
+	phrase = speech_key(a,group,index)
+	if not hub.has(phrase):
+		phrase = "gente/%s_%s" % [voice_of(a),hub.one_of(CRIES)]
+	speech = hub.at(phrase,spot(a),1)
+	if not speech:
+		return 0.0
+	started = speech.born
+	return speech.player.stream.get_length()/speech.player.pitch_scale
 
 # Small life near a car that is slow or stopped.
 func idle(dt: float) -> void:
 	var ear: Vector3 = hub.listener()
 	var at := Vector2(ear.x,ear.z)
 	var steps := 0
-	var first: int = random.randi()%crowd.agents.size()
-	for k in crowd.agents.size():
-		var a: Agent = crowd.agents[(first+k)%crowd.agents.size()]
+	var company := []
+	# Only the squares of the crowd within earshot.
+	var reach: float = 30/crowd.CELL
+	for x in range(floori(at.x/crowd.CELL-reach),floori(at.x/crowd.CELL+reach)+1):
+		for y in range(floori(at.y/crowd.CELL-reach),floori(at.y/crowd.CELL+reach)+1):
+			company.append_array(crowd.grid.get(Vector2i(x,y),[]))
+	var first: int = random.randi()%maxi(1,company.size())
+	for k in company.size():
+		var a: Agent = company[(first+k)%company.size()]
 		var d := a.place.distance_squared_to(at)
 		if d>900:
 			continue
@@ -181,13 +211,14 @@ func foliage(dt: float) -> void:
 	leaves.set_level(green*(0.25+0.75*wind)*presence,0.9+wind*0.25)
 	leaves_rain.set_level(green*rain*presence)
 
-# Horns, crashes, explosions and thunder: the flocks within earshot leave.
+# Horns, crashes, explosions and thunder: the birds in the trees within earshot leave.
+# The flocks on the ground are part of the match, and the crowd sends them up itself.
 func startled(at: Vector3,strength: float) -> void:
 	if not crowd.visible:
 		return
-	if crowd.startle(Vector2(at.x,at.z),6+26*strength)>0:
-		return
-	# Birds that live in the trees go up as well.
+	for flock: Array in crowd.flocks:
+		if flock[0].home.distance_to(Vector2(at.x,at.z))<6+26*strength:
+			return
 	if strength>0.6 and ready_to_group("trees",3.0):
 		for tree in trees:
 			if tree.position.distance_to(at)<9+14*strength:

@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/metais/met_aco_escovado_albedo.png" id="1_wqnqi"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/metais/met_aco_escovado_orm.png" id="2_ncnno"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/metais/met_aco_escovado_normal.png" id="3_nd1x7"]
+
+[resource]
+resource_name = "met_aco_escovado"
+albedo_texture = ExtResource("1_wqnqi")
+metallic = 1.0
+metallic_texture = ExtResource("2_ncnno")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_ncnno")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_nd1x7")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_ncnno")
+uv1_scale = Vector3(0.5, 0.5, 1)
+texture_filter = 5

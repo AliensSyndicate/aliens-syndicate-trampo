@@ -21,7 +21,7 @@ func run() -> void:
 	# The match begins once the ground can be measured.
 	await physics_frame
 	await physics_frame
-	check(traffic.flow.cars.size()==40 and traffic.props.filter(func(p): return p.spot!=null).size()>60,"40 vehicles and street furniture")
+	check(traffic.flow.cars.size()==traffic.VEHICLES and traffic.props.filter(func(p): return p.spot!=null).size()>60,"every vehicle and street furniture")
 	# One of them just ahead, in the lane of the driver.
 	for npc in traffic.vehicles:
 		if absf(npc.position.x)<9 and npc.position.z>0:

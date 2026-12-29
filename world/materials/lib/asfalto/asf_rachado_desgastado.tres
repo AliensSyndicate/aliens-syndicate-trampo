@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/asfalto/asf_rachado_desgastado_albedo.png" id="1_dlhtp"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/asfalto/asf_rachado_desgastado_orm.png" id="2_m6ron"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/asfalto/asf_rachado_desgastado_normal.png" id="3_o302s"]
+
+[resource]
+resource_name = "asf_rachado_desgastado"
+albedo_texture = ExtResource("1_dlhtp")
+metallic = 1.0
+metallic_texture = ExtResource("2_m6ron")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_m6ron")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_o302s")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_m6ron")
+uv1_scale = Vector3(0.2, 0.2, 1)
+texture_filter = 5

@@ -1,0 +1,25 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/folhagens/fol_arbusto_jardim_albedo.png" id="1_mecwf"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/folhagens/fol_arbusto_jardim_orm.png" id="2_u1nmt"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/folhagens/fol_arbusto_jardim_normal.png" id="3_4ydip"]
+
+[resource]
+resource_name = "fol_arbusto_jardim"
+transparency = 2
+alpha_scissor_threshold = 0.45
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_texture = ExtResource("1_mecwf")
+metallic = 1.0
+metallic_texture = ExtResource("2_u1nmt")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_u1nmt")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_4ydip")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_u1nmt")
+uv1_scale = Vector3(0.5, 0.5, 1)
+texture_filter = 5

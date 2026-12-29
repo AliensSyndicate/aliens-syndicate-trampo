@@ -1,20 +1,19 @@
 extends RefCounted
 # Puts the city in place. Nothing is worked out here: tools/roads.gd made the ground,
 # the streets and the provisional volumes from the road network, checked them and
-# saved one file for each square of 200 m.
+# saved one file for each square of 200 m. In a match view/stream.gd brings only the
+# squares around the player; tools and tests want the whole city.
 const Plan = preload("city_plan.gd")
 const CityMesh = preload("city_mesh.gd")
 const Network = preload("roads/network.gd")
 const Sector = preload("roads/sector.gd")
+const SurfaceMats = preload("materials/city_surface_materials.gd")
 
-func build(city: CityMesh) -> void:
+func build(city: CityMesh,whole := true) -> void:
 	city.road_graph = load(Network.HERE)
 	city.frame()
-	# All at once, on every core that is free.
-	for id: Vector2i in city.sectors:
-		ResourceLoader.load_threaded_request(Sector.file(id))
-	for id: Vector2i in city.sectors:
-		place(city.sectors[id],ResourceLoader.load_threaded_get(Sector.file(id)))
+	if whole:
+		fill(city)
 	var horizon := MeshInstance3D.new()
 	horizon.name = "HorizonMesh"
 	horizon.mesh = load("res://world/roads/horizon.res")
@@ -22,18 +21,33 @@ func build(city: CityMesh) -> void:
 	city.scenic_node.add_child(horizon)
 	reserve_places(city)
 
-func place(cell: Node3D,sector: Sector) -> void:
+func fill(city: CityMesh) -> void:
+	# All at once, on every core that is free.
+	for id: Vector2i in city.sectors:
+		ResourceLoader.load_threaded_request(Sector.file(id))
+	for id: Vector2i in city.sectors:
+		place(city.sectors[id],ResourceLoader.load_threaded_get(Sector.file(id)))
+
+# The ground, the buildings or both. Returns what it has put there. When it is not solid
+# yet, whoever asks for it puts the body in the world later.
+static func place(cell: Node3D,sector: Sector,ground_too := true,volumes_too := true,solid := true) -> Array[Node]:
+	var parts: Array[Node] = []
 	var ground := StaticBody3D.new()
-	for part: Array in [[sector.roads,sector.ground],[sector.volumes,sector.walls]]:
+	for part: Array in [[sector.roads if ground_too else null,sector.ground,SurfaceMats.roads()],[sector.volumes if volumes_too else null,sector.walls,SurfaceMats.buildings()]]:
 		if not part[0]:
 			continue
 		var visual := MeshInstance3D.new()
 		visual.mesh = part[0]
+		visual.material_override = part[2]
 		cell.add_child(visual)
-		var collider := CollisionShape3D.new()
-		collider.shape = part[1]
-		ground.add_child(collider)
-	cell.add_child(ground)
+		parts.append(visual)
+		# Without a CollisionShape3D: handing it a shape this large takes up to 13 ms on a
+		# Galaxy S10, in the middle of the match.
+		ground.shape_owner_add_shape(ground.create_shape_owner(ground),part[1])
+	if solid:
+		cell.add_child(ground)
+	parts.append(ground)
+	return parts
 
 func reserve_places(city: CityMesh) -> void:
 	for title: String in Plan.DISTRICTS:

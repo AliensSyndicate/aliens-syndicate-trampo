@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/terra/ter_canteiro_parque_albedo.png" id="1_s0we1"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/terra/ter_canteiro_parque_orm.png" id="2_q0s5e"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/terra/ter_canteiro_parque_normal.png" id="3_epa6h"]
+
+[resource]
+resource_name = "ter_canteiro_parque"
+albedo_texture = ExtResource("1_s0we1")
+metallic = 1.0
+metallic_texture = ExtResource("2_q0s5e")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_q0s5e")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_epa6h")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_q0s5e")
+uv1_scale = Vector3(0.2857143, 0.2857143, 1)
+texture_filter = 5

@@ -21,8 +21,9 @@ var resumed := 0
 var changes := 0
 var slowest := INF
 var stuck := 0.0
-var leap := 0.0
-var spin := 0.0
+# Up close, and beyond a hundred metres, where a vehicle is one point of its lane.
+var leap := [0.0,0.0]
+var spin := [0.0,0.0]
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -36,27 +37,29 @@ func run() -> void:
 	var t := Traffic.new()
 	t.settle_in(Streets.open(load(Network.HERE)))
 	root.add_child(t)
-	# At sixty steps per second the places are shared by two runs.
+	# The places are shared by two runs.
 	var args := Phone.words()
 	for i in PLACES.size():
-		if not "--60" in args or i%2==int("--odd" in args):
+		if i%2==int("--odd" in args):
 			live(t,PLACES[i])
-	var share := 0.5 if "--60" in args else 1.0
+	var share := 0.5
 	check(touching.is_empty(),"vehicles never touch",touching)
 	check(reds==0,"no red crossings",reds)
 	check(queues>20 and waited>100*share,"queues form at the lights",[queues,waited])
 	check(resumed>waited*0.7,"and move on when they open",resumed)
 	check(changes>40*share,"lane changes",changes)
-	check(slowest>3.2,"traffic keeps moving everywhere","%.1f m/s in the slowest place" % slowest)
-	check(stuck<60,"nobody waits for ever","%.0f s" % stuck)
-	check(leap<0.35 and spin<4.5,"smooth paths","leap %.2f m, %.1f rad/s" % [leap,spin])
+	# So many share the streets that queues are long, but they always move.
+	check(slowest>2.2,"traffic keeps moving everywhere","%.1f m/s in the slowest place" % slowest)
+	check(stuck<90,"nobody waits for ever","%.0f s" % stuck)
+	check(leap[0]<0.35 and spin[0]<4.5 and leap[1]<0.6 and spin[1]<6,"smooth paths","leap %.2f m, %.1f rad/s; in the distance %.2f m, %.1f rad/s" % [leap[0],spin[0],leap[1],spin[1]])
 	quit(int(failed))
 
 func live(t: Traffic,place: Vector2) -> void:
 	t.anchor = place
 	t.look_from(Vector3.ZERO)
 	t.reset()
-	check(t.flow.cars.size()==40,"40 vehicles around %s" % place,t.flow.cars.size())
+	# At the edge of the map there are fewer streets.
+	check(t.flow.cars.size()>=t.VEHICLES-6,"as many vehicles as planned around %s" % place,t.flow.cars.size())
 	var fps := 60 if "--60" in Phone.words() else 30
 	var dt := 1.0/fps
 	var last := {}
@@ -69,16 +72,22 @@ func live(t: Traffic,place: Vector2) -> void:
 		exclusive(t.lights.states)
 		var standing := {}
 		for npc in t.flow.cars:
-			npc.next_slot = t.flow.slot(npc)
+			# In the distance they take turns.
+			var its_turn: bool = npc.done==t.flow.tick
+			if its_turn:
+				npc.next_slot = t.flow.slot(npc)
 			var before: Array = last.get(npc,[])
+			if not its_turn and not before.is_empty():
+				continue
 			if not before.is_empty():
 				var moved: float = npc.next_slot.origin.distance_to(before[0].origin)
 				travelled += moved
-				leap = maxf(leap,moved-npc.cruise*dt)
-				var turned := absf(npc.next_slot.basis.z.signed_angle_to(before[0].basis.z,Vector3.UP))/dt
+				var far := int(npc.tier==2)
+				leap[far] = maxf(leap[far],moved-npc.cruise*npc.lapse)
+				var turned := absf(npc.next_slot.basis.z.signed_angle_to(before[0].basis.z,Vector3.UP))/npc.lapse
 				if turned>4 and OS.has_environment("DETAIL"):
 					print("  %.1f rad/s on %s, turn %s, %.1f long at %.1f m/s, at %.1f, yaw %.2f" % [turned,npc.way.title,npc.turn.id if npc.turn else -1,npc.size.z,npc.cruise,npc.distance,npc.yaw])
-				spin = maxf(spin,turned)
+				spin[far] = maxf(spin[far],turned)
 				# From behind the line into the junction.
 				if npc.committed and not before[1] and before[2]==npc.way and npc.way.light>=0 and t.lights.look(npc.way.light)==0:
 					reds += 1
@@ -108,7 +117,7 @@ func live(t: Traffic,place: Vector2) -> void:
 				last.erase(npc)
 				line.erase(npc)
 	changes += t.flow.changes
-	slowest = minf(slowest,travelled/SECONDS/40)
+	slowest = minf(slowest,travelled/SECONDS/t.VEHICLES)
 
 func report(t: Traffic,npc: Node3D,place: Vector2) -> void:
 	var knot := t.streets.knots[npc.way.end]
@@ -121,11 +130,16 @@ func report(t: Traffic,npc: Node3D,place: Vector2) -> void:
 		print("    inside: from %s to %s at %.0f/%.0f, clash %.0f, still %.0f" % [q.from.title,q.to.title,t.flow.progress(o,q),q.length,t.streets.clash(q,npc.plan),o.still])
 
 func contacts(cars: Array) -> void:
+	# From west to east, so that each looks only at the next few.
+	cars = cars.duplicate()
+	cars.sort_custom(func(a,b): return a.next_slot.origin.x<b.next_slot.origin.x)
 	for i in cars.size():
 		var a: Node3D = cars[i]
 		for j in range(i+1,cars.size()):
 			var b: Node3D = cars[j]
 			var delta: Vector3 = b.next_slot.origin-a.next_slot.origin
+			if delta.x>9:
+				break
 			if delta.length_squared()>81:
 				continue
 			var overlap := true

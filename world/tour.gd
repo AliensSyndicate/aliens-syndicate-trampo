@@ -5,6 +5,7 @@ const Network = preload("roads/network.gd")
 const Soil = preload("soil.gd")
 const Streets = preload("streets.gd")
 const Walks = preload("crowd/walks.gd")
+const Profile = preload("view/profile.gd")
 # The automatic drives start near these places.
 const SIGHTS := [Vector2(-230,929),Vector2(-225,-400),Vector2(80,-610),Vector2(500,260)]
 var route_index := 0
@@ -37,6 +38,12 @@ var traffic := preload("traffic.gd").new()
 var crowd := preload("crowd/crowd.gd").new()
 var work := preload("../work/shift.gd").new()
 var stage := preload("../audio/stage.gd").new()
+var quality := preload("view/quality.gd").new()
+var metrics: Node
+# Brings the city as the car goes. The track of the tests has none.
+var stream: Node3D:
+	get:
+		return stream if is_instance_valid(stream) else null
 var heading := 0.0
 var aerial_sky: Environment
 
@@ -55,8 +62,12 @@ func _ready() -> void:
 	add_child(crowd)
 	add_child(work)
 	traffic.broke.connect(crowd.scatter)
+	traffic.struck.connect(crowd.crash)
+	stream = $"../Centro".stream
+	add_child(quality)
 	if OS.is_debug_build() and DisplayServer.get_name()!="headless":
-		var metrics := preload("metrics.gd").new()
+		metrics = preload("metrics.gd").new()
+		metrics.tour = self
 		metrics.traffic = traffic
 		metrics.crowd = crowd
 		metrics.stage = stage
@@ -77,11 +88,8 @@ func settle_in(map: Streets) -> void:
 
 func restart() -> void:
 	car.reset()
-	traffic.look_from(car.position)
-	crowd.focus = traffic.focus
-	traffic.reset()
+	gather()
 	traffic.visible = manual
-	crowd.reset()
 	crowd.visible = manual
 	work.reset()
 	work.visible = manual
@@ -91,6 +99,15 @@ func restart() -> void:
 	distance = 0
 	controls.clear()
 	restarted.emit()
+
+# Everybody and everything starts again around the car, wherever it has been put.
+func gather() -> void:
+	if stream:
+		stream.arrive(PackedVector3Array([car.position]))
+	traffic.look_from(car.position)
+	crowd.focus = traffic.focus
+	traffic.reset()
+	crowd.reset()
 
 func next() -> void:
 	if manual:
@@ -102,13 +119,17 @@ func next() -> void:
 	restart()
 
 func at(offset: float) -> Vector3:
-	return path.sample_baked(fposmod(distance+offset,path.get_baked_length()))
+	var p := path.sample_baked(fposmod(distance+offset,path.get_baked_length()))
+	# The line was drawn before the ground under most of it was there.
+	return Soil.ground(Vector2(p.x,p.z))
 
 func _physics_process(delta: float) -> void:
 	if not landed:
 		landed = true
 		restart()
 	if not paused:
+		if stream:
+			stream.step(PackedVector3Array([car.position]),PackedVector3Array([car.velocity if manual else -car.basis.z*16]))
 		if manual:
 			var steer := float(controls.has("right") or Input.is_action_pressed("ui_right"))-float(controls.has("left") or Input.is_action_pressed("ui_left"))
 			var brake := controls.has("brake") or Input.is_action_pressed("ui_down")
@@ -156,6 +177,9 @@ func zoom_map(factor: float,anchor_px := Vector2(-1,-1)) -> void:
 
 func camera_step(dt: float) -> void:
 	var cam: Camera3D = $Camera
+	if stream:
+		var wide := map_size*get_viewport().get_visible_rect().size.aspect()
+		stream.look_down(aerial,Rect2(map_focus-Vector2(wide,map_size)/2,Vector2(wide,map_size)))
 	if aerial:
 		cam.environment = aerial_sky
 		cam.far = 2200.0
@@ -168,7 +192,7 @@ func camera_step(dt: float) -> void:
 		cam.fov = 58
 		return
 	cam.environment = null
-	cam.far = 650
+	cam.far = Profile.open().reach
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	if not manual:
 		cam.position = at(-10)+Vector3.UP*4.4

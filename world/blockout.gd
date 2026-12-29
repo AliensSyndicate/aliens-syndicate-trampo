@@ -2,9 +2,16 @@ extends "city_mesh.gd"
 const C = preload("circuit.gd")
 const GLASS := Color("375670")
 var rng := RandomNumberGenerator.new()
+# All of it at once, for tools and tests. A match loads it as the player goes.
+@export var whole := true
+var stream: Node3D
 
 func _ready() -> void:
-	preload("city.gd").new().build(self)
+	preload("city.gd").new().build(self,whole)
+	if not whole:
+		stream = preload("view/stream.gd").new()
+		add_child(stream)
+		stream.setup(self)
 
 func slab(x: float,z: float,w: float,l: float,tint: Color,y := 0.0,solid := false) -> void:
 	var up := Vector3.UP*y

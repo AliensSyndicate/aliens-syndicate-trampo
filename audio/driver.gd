@@ -260,7 +260,8 @@ func tires(dt: float,speed: float,grounded: bool) -> void:
 
 	# Away from a stop with the wheels spinning.
 	if speed<0.4:
-		still += dt
+		# Backing up is no waiting, however little the car has moved yet.
+		still = 0.0 if car.reversing else still+dt
 	elif still>0.25 and grounded and not car.reversing and not was_reversing and speed>1.2:
 		still = 0
 		here("pneu/arrancada" if not soft and film<0.5 else ("pneu/poca" if film>=0.5 else "pneu/suspensao"))

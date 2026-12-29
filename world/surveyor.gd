@@ -1101,6 +1101,16 @@ const Kind = preload("traffic_body.gd").Kind
 const SIZES = preload("traffic_body.gd").SIZES
 # Company for the crowd, beyond the kinds of traffic_body.gd.
 enum Scene { TALK = 20, SWEEP, CAT, FLOCK }
+# What comes along a sidewalk, one after the other, a place every so many metres.
+const PLAY := -1
+const WORKS := -2
+const EVERY := 4
+const ROW := [Kind.POLE,Kind.BIN,Kind.TREE,Scene.TALK,Kind.VASE,Kind.CRATES,Kind.TREE,Kind.SIGN,PLAY,Kind.POLE,Kind.BENCH,Scene.TALK,Kind.BIN,
+	Kind.TREE,Kind.STALL,Kind.CONE,Scene.TALK,Kind.VASE,Kind.POLE,WORKS,Kind.BIN,Kind.TREE,Scene.TALK,Kind.BOOTH,PLAY,Kind.CRATES]
+# Half of the room that each takes, along the sidewalk and across it.
+const ROOM := {Kind.POLE:Vector2(0.15,0.15),Kind.TREE:Vector2(0.23,0.23),Kind.CART:Vector2(2.1,1.05),Kind.BARRICADE:Vector2(1.2,0.3),Kind.CONE:Vector2(0.25,0.25),
+	Kind.BIN:Vector2(0.28,0.28),Kind.CRATES:Vector2(0.55,0.3),Kind.BENCH:Vector2(0.85,0.3),Kind.SIGN:Vector2(0.1,0.35),Kind.VASE:Vector2(0.4,0.4),
+	Kind.BOOTH:Vector2(0.45,0.45),Kind.STALL:Vector2(1.9,0.85),Scene.TALK:Vector2(1,1),Scene.FLOCK:Vector2(0.9,0.9),Scene.SWEEP:Vector2(0.8,0.55)}
 
 func furnish(random: RandomNumberGenerator) -> void:
 	# Posts of the lights first: they have the place they need.
@@ -1123,6 +1133,7 @@ func furnish(random: RandomNumberGenerator) -> void:
 	for i in loops.size():
 		var l := loops[i]
 		var count := l.points.size()
+		var taken := {}
 		var clear := PackedByteArray()
 		clear.resize(count)
 		clear.fill(1)
@@ -1135,38 +1146,55 @@ func furnish(random: RandomNumberGenerator) -> void:
 		for k in count:
 			if l.limit[k]<1.6 or l.bend(k)>0.35:
 				clear[k] = 0
-		var phase := random.randi()%12
-		var turn := 0
-		# A rhythm of thirteen metres: lamp, tree, lamp, something else.
-		for k in range(phase,count-6,13):
+		# Something every four metres, as on a busy street: lamps and trees keep their
+		# rhythm, small things fill the kerb, and people stop in between.
+		var turn := random.randi()%ROW.size()
+		for k in range(random.randi()%EVERY,count-3,EVERY):
 			turn += 1
-			if not vacant(clear,k,2):
+			var what: int = ROW[turn%ROW.size()]
+			if what==PLAY:
+				what = [Scene.FLOCK,Scene.CAT,Scene.FLOCK,Scene.SWEEP][random.randi()%4]
+			elif what==WORKS:
+				what = Kind.CART if random.randf()<0.55 else Kind.BARRICADE
+			var half: Vector2 = ROOM.get(what,Vector2.ZERO)
+			if not vacant(clear,k,maxi(1,ceili(half.x))) or crammed(l,k,half.x,taken):
 				continue
+			taken[k] = half.x
 			var inward := l.inward(k)
 			var out := atan2(inward.x,inward.y)
-			match turn%4:
-				1:
-					put(l,i,k,Kind.POLE,-1.1,atan2(-inward.y,inward.x),Vector2(0.15,0.15))
-				3 when turn%8==3:
-					put(l,i,k,Kind.POLE,-1.1,atan2(-inward.y,inward.x),Vector2(0.15,0.15))
-				2:
-					put(l,i,k,Kind.TREE,0.0,0.0,Vector2(0.23,0.23))
-				_:
-					if not vacant(clear,k,4):
-						put(l,i,k,Kind.TREE,0.0,0.0,Vector2(0.23,0.23))
-						continue
-					match [Scene.TALK,Kind.CART,Scene.TALK,Kind.TREE,Scene.CAT,Scene.TALK,Scene.FLOCK,Kind.BARRICADE,Scene.TALK,Scene.SWEEP][random.randi()%10]:
-						Scene.TALK: put(l,i,k,Scene.TALK,-0.65,out,Vector2(1.0,1.0))
-						Kind.CART: put(l,i,k,Kind.CART,0.2,out,Vector2(2.1,1.05),-0.3)
-						Kind.TREE: put(l,i,k,Kind.TREE,0.0,0.0,Vector2(0.23,0.23))
-						Scene.CAT: put(l,i,k,Scene.CAT,1.45,out,Vector2.ZERO)
-						Scene.FLOCK: put(l,i,k,Scene.FLOCK,-0.7,out,Vector2(0.9,0.9))
-						Scene.SWEEP: put(l,i,k,Scene.SWEEP,-0.8,out,Vector2(0.8,0.55))
-						Kind.BARRICADE:
-							put(l,i,k,Kind.BARRICADE,-0.6,out,Vector2(1.2,0.3))
-							for d in [-4,4]:
-								if clear[posmod(k+d,count)]:
-									put(l,i,k+d,Kind.CONE,-1.0,0.0,Vector2.ZERO)
+			var across := atan2(-inward.y,inward.x)
+			match what:
+				Kind.POLE: put(l,i,k,what,-1.1,across,half)
+				Kind.TREE: put(l,i,k,what,0.0,0.0,half)
+				Kind.SIGN: put(l,i,k,what,-1.2,across,half)
+				Kind.BIN,Kind.VASE: put(l,i,k,what,-1.15,0.0,half)
+				Kind.CRATES: put(l,i,k,what,-1.15,out,half)
+				Kind.BENCH: put(l,i,k,what,-1.1,out+PI,half)
+				Kind.BOOTH: put(l,i,k,what,-0.95,out+PI,half)
+				Kind.CART: put(l,i,k,what,0.2,out,half,-0.3)
+				Kind.STALL: put(l,i,k,what,-0.6,out,half,-0.55)
+				Kind.CONE:
+					put(l,i,k,what,-1.0,0.0,half)
+					if clear[posmod(k+1,count)]:
+						put(l,i,k+1,what,-1.0,0.0,half)
+				Kind.BARRICADE:
+					put(l,i,k,what,-0.6,out,half)
+					for d in [-2,2]:
+						if clear[posmod(k+d,count)]:
+							put(l,i,k+d,Kind.CONE,-1.0,0.0,Vector2.ZERO)
+				Scene.TALK: put(l,i,k,what,-0.65,out,half)
+				Scene.CAT: put(l,i,k,what,1.45,out,half)
+				Scene.FLOCK: put(l,i,k,what,-0.7,out,half)
+				Scene.SWEEP: put(l,i,k,what,-0.8,out,half)
+
+# Is it too close to what already stands along the sidewalk?
+func crammed(l: Loop,k: int,half: float,taken: Dictionary) -> bool:
+	var count := l.points.size()
+	for d in range(-5,6):
+		var other: Variant = taken.get(posmod(k+d,count))
+		if other!=null and absi(d)<other+half+0.7:
+			return true
+	return false
 
 static func vacant(clear: PackedByteArray,k: int,reach: int) -> bool:
 	for d in range(-reach,reach+1):
@@ -1186,10 +1214,10 @@ func put(l: Loop,i: int,k: int,kind: int,offset: float,turn: float,half: Vector2
 # Places over the foot of each kind, on its own axes, that have to be free up to its
 # height: nothing grows through the deck of a viaduct.
 const CROWNS := {Kind.TREE:[Vector2(-1.6,-1.6),Vector2(1.6,-1.6),Vector2(1.6,1.6),Vector2(-1.6,1.6)],
-	Kind.POLE:[Vector2(-1.2,0),Vector2(-2.4,0)],Kind.CART:[Vector2(-1.1,-0.9),Vector2(1.1,-0.9),Vector2(1.1,0.8),Vector2(-1.1,0.8)]}
+	Kind.POLE:[Vector2(-1.2,0),Vector2(-2.4,0)],Kind.STALL:[Vector2(-0.9,-0.6),Vector2(0.9,-0.6),Vector2(0.9,0.6),Vector2(-0.9,0.6)],Kind.CART:[Vector2(-1.1,-0.9),Vector2(1.1,-0.9),Vector2(1.1,0.8),Vector2(-1.1,0.8)]}
 
 func roomy(kind: int,at: Vector2,turn: float) -> bool:
-	if not space or kind>Kind.SIGNAL:
+	if not space or kind>=Scene.TALK:
 		return true
 	var ray := PhysicsRayQueryParameters3D.new()
 	ray.collision_mask = 1
@@ -1202,18 +1230,21 @@ func roomy(kind: int,at: Vector2,turn: float) -> bool:
 	return true
 
 # How a thing stands: [height of its foot, lean of what is upright along x, along z].
-# Posts and trees are upright, in the ground up to the lowest corner. Carts,
+# Posts, booths and trees are upright, in the ground up to the lowest corner. Carts,
 # barricades and cones lie on the slope with all of their feet.
 func footing(kind: int,at: Vector2,turn: float) -> Array:
 	if not space:
 		return [NAN,0.0,0.0]
-	if kind>Kind.SIGNAL:
+	if kind>=Scene.TALK:
 		return [Soil.height(at),0.0,0.0]
 	var half := Vector2(SIZES[kind].x,SIZES[kind].z)/2
 	var h := []
 	for corner: Vector2 in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
 		h.append(Soil.exact(at+(corner*half).rotated(-turn)))
-	if kind in [Kind.POLE,Kind.TREE,Kind.SIGNAL]:
+	# Too steep for something that stands upright on a wide foot.
+	if kind==Kind.BOOTH and h.max()-h.min()>0.13:
+		return [NAN,0.0,0.0]
+	if kind in [Kind.POLE,Kind.TREE,Kind.SIGNAL,Kind.SIGN,Kind.BOOTH]:
 		return [h.min()-0.015,0.0,0.0]
 	var slope := Vector2(h[1]+h[2]-h[0]-h[3],h[2]+h[3]-h[0]-h[1])/4/half
 	var lean := -slope.rotated(-turn)
@@ -1411,4 +1442,6 @@ func pack() -> Dictionary:
 		if s[0]==Kind.SIGNAL:
 			s[6] = lit[s[6]/2]*2+s[6]%2
 		s.append_array(footing(s[0],Vector2(s[1],s[2]),s[3]))
+	if space:
+		out.spots = spots.filter(func(s): return s[0]!=Kind.BOOTH or not is_nan(s[-3]))
 	return out

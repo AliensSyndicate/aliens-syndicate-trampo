@@ -83,6 +83,8 @@ var last_take := {}
 var last_time := {}
 var ears: Node3D
 var clock := 0.0
+# Seconds of the match that the voices have not followed yet.
+var due := 0.0
 var volumes := {}
 var base := {}
 var probe := PhysicsRayQueryParameters3D.new()
@@ -341,6 +343,11 @@ func listener() -> Vector3:
 func _process(dt: float) -> void:
 	var began := Time.get_ticks_usec()
 	clock += dt
+	# A slow phone takes several steps of the match at the same instant, and only the
+	# last one can be heard: the voices follow once, for all the time that has passed.
+	if due>0:
+		blend(due)
+		due = 0
 	cost += Time.get_ticks_usec()-began
 
 func blend(dt: float) -> void:
@@ -421,7 +428,7 @@ func _physics_process(dt: float) -> void:
 	if get_tree().paused:
 		return
 	var began := Time.get_ticks_usec()
-	blend(dt)
+	due += dt
 	if not is_instance_valid(ears):
 		cost += Time.get_ticks_usec()-began
 		return

@@ -3,7 +3,9 @@ extends RefCounted
 # and remembered. Whatever the map is made of, wheels and feet stand on the same
 # surface that holds the player's car.
 const CELL := 2.0
-const SIDE := 32
+const BITS := 5
+const SIDE := 1<<BITS
+const NONE: PackedFloat32Array = []
 const SPAN := CELL*SIDE
 # Streets and sidewalks are this far below and above their expected height at most.
 # Whatever is farther is a deck, a ramp or a wall: nobody stands there, and next to
@@ -90,12 +92,14 @@ static func plane(x: float,z: float) -> Vector3:
 	var b: float
 	var c: float
 	var d: float
-	# The four corners are nearly always in the same chunk.
-	var key := Vector2i(floori(float(i)/SIDE),floori(float(j)/SIDE))
-	var x0 := i-key.x*SIDE
-	var z0 := j-key.y*SIDE
-	if x0<SIDE-1 and z0<SIDE-1 and chunks.has(key):
-		var chunk: PackedFloat32Array = chunks[key]
+	# The four corners are nearly always in the same chunk. SIDE is a power of two, so
+	# its bits tell the chunk from the place in it.
+	var x0 := i&(SIDE-1)
+	var z0 := j&(SIDE-1)
+	var chunk: PackedFloat32Array
+	if x0<SIDE-1 and z0<SIDE-1:
+		chunk = chunks.get(Vector2i(i>>BITS,j>>BITS),NONE)
+	if not chunk.is_empty():
 		var at := z0*SIDE+x0
 		a = chunk[at]
 		b = chunk[at+1]

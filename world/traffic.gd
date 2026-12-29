@@ -4,6 +4,11 @@ const Flow = preload("flow.gd")
 const Signals = preload("signals.gd")
 const Streets = preload("streets.gd")
 const Soil = preload("soil.gd")
+const Tiers = preload("tiers.gd")
+const Ruins = preload("ruins.gd")
+const Scatter = preload("view/scatter.gd")
+const Shades = preload("view/shades.gd")
+const Profile = preload("view/profile.gd")
 # A body has just been swapped for its pieces.
 signal broke(npc: Node)
 # Something at rest or on its lane was hit: by whom it came from, and how fast.
@@ -17,15 +22,19 @@ const MAX_PIECES := 45
 const MAX_BREAKS := 4
 # The map is far larger than what can be alive at once: vehicles and objects
 # follow the driver, and change place only where nobody sees it.
-const VEHICLES := 40
-const STOCK := {Body.Kind.POLE:44,Body.Kind.TREE:44,Body.Kind.CART:8,Body.Kind.CONE:16,Body.Kind.BARRICADE:8,Body.Kind.SIGNAL:16}
+const VEHICLES := 120
+# Enough for 19 out of 20 places of the city; elsewhere the nearest ones are bodies.
+const STOCK := {Body.Kind.POLE:30,Body.Kind.TREE:40,Body.Kind.CART:8,Body.Kind.CONE:32,Body.Kind.BARRICADE:6,Body.Kind.SIGNAL:16,
+	Body.Kind.BIN:30,Body.Kind.CRATES:20,Body.Kind.BENCH:12,Body.Kind.SIGN:12,Body.Kind.VASE:20,Body.Kind.BOOTH:11,Body.Kind.STALL:12}
 # Metres from the driver: where vehicles show up and where they are given up.
 const CLOSE := 45.0
 const FAR := 175.0
 const GONE := 215.0
 # Up to here objects are bodies that can be hit; beyond, only a drawing.
 const REACH := 100.0
-const HORIZON := 340.0
+# What was broken comes back whole after this long without any player this close to it.
+const MENDS := 30.0
+const PRESENCE := 60.0
 var streets: Streets
 var focus := Vector2.ZERO
 # Tests keep the neighbourhood alive around a place while the car is elsewhere.
@@ -43,9 +52,13 @@ var props: Array[Body] = []
 var spare := {}
 var waiting: Array[Body] = []
 var nearby: Array = []
+# Kinds that are drawn beyond REACH.
 var drawing := {}
-var drawn := {}
-var drawn_at := Vector2.INF
+var scatter := Scatter.new()
+var shades := Shades.new()
+# What is broken, as every player must see it.
+var ruins := Ruins.new()
+var finer := 1.0
 var cards := true
 var turn := 0
 var probe := PhysicsShapeQueryParameters3D.new()
@@ -56,6 +69,12 @@ var impacts := 0
 var breaks := 0
 # Microseconds spent in step(), read and cleared by metrics.gd.
 var cost := 0
+# The loose ones of the fleet, and Body.turnover when they were listed.
+var wrecked: Array[Body] = []
+var listed := -1
+# Whether something moved since the shades were last drawn.
+var moved := false
+var driver: Node3D
 # People on the roadway, as hazards without a body.
 var walkers: Array = []
 # Fastest that a loose fragment may fly.
@@ -85,16 +104,23 @@ func _ready() -> void:
 			if kind==Body.Kind.SIGNAL:
 				lights.mount(prop.model,prop.size.y)
 	for kind: int in [Body.Kind.POLE,Body.Kind.TREE,Body.Kind.SIGNAL]:
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = MultiMesh.new()
-		node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		node.multimesh.mesh = Body.library[[kind,Color.WHITE]].whole
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.custom_aabb = AABB(Vector3(-2000,-200,-2000),Vector3(4000,400,4000))
-		add_child(node)
-		drawing[kind] = node.multimesh
+		drawing[kind] = Body.library[[kind,Color.WHITE]].lean
+	add_child(scatter)
+	add_child(shades)
+	shades.setup(VEHICLES+1)
+	struck.connect(func(npc: Body,_relative: Vector3,_origin: Vector3):
+		if npc.spot:
+			ruins.mark(npc.spot.id,npc.spot.at,true))
+	adjust(Profile.open())
 	if streets:
+		scatter.lay(streets,drawing,Body.SIZES.map(func(v): return v.y))
 		reset()
+
+# The graphics profile. It changes how things look, never what they do.
+func adjust(profile: Profile) -> void:
+	finer = profile.lod
+	scatter.adjust(profile)
+	shades.adjust(profile)
 
 # The streets outlive the match: they must not remember anybody.
 func _exit_tree() -> void:
@@ -105,14 +131,16 @@ func spawn(kind: int,paint: Color) -> Body:
 	var npc := Body.new()
 	npc.setup(kind,paint)
 	add_child(npc)
+	npc.id = fleet.size()
 	fleet.append(npc)
 	return npc
 
 # Moves everything to the streets of a map.
 func settle_in(map: Streets) -> void:
 	streets = map
-	drawn.clear()
 	flow.streets = map
+	if is_node_ready():
+		scatter.lay(streets,drawing,Body.SIZES.map(func(v): return v.y))
 
 func restore(npc: Body) -> void:
 	npc.repair()
@@ -135,12 +163,14 @@ func put_away(npc: Body) -> void:
 	else:
 		if npc.spot:
 			npc.spot.owner = null
+			scatter.mask(npc.spot,not ruins.standing(npc.spot.id))
 			npc.spot = null
 		if not npc in spare[npc.kind]:
 			spare[npc.kind].append(npc)
 
 func look_from(at: Vector3) -> void:
 	focus = Vector2(at.x,at.z) if anchor==Vector2.INF else anchor
+	Tiers.players = PackedVector2Array([focus])
 
 func reset() -> void:
 	eye = null
@@ -153,8 +183,12 @@ func reset() -> void:
 	lights.reset()
 	flow.streets = streets
 	flow.reset()
+	var fallen := ruins.down()
+	ruins.entries.clear()
 	for npc in fleet:
 		put_away(npc)
+	for e: Ruins.Entry in fallen:
+		scatter.mask(streets.spots[e.spot],false)
 	if not streets:
 		return
 	nearby.clear()
@@ -260,15 +294,18 @@ func renew() -> void:
 # --- objects follow the driver ----------------------------------------------
 
 func arrange() -> void:
-	var near := streets.spots_near(focus,REACH)
-	near = near.filter(func(s): return STOCK.has(s.kind))
-	near.sort_custom(func(a,b): return a.at.distance_squared_to(focus)<b.at.distance_squared_to(focus))
-	var left := {}
+	var kinds := {}
+	for s: Streets.Spot in streets.spots_near(focus,REACH):
+		if STOCK.has(s.kind):
+			kinds.get_or_add(s.kind,[]).append(s)
 	var wanted := {}
-	for s: Streets.Spot in near:
-		var have: int = left.get(s.kind,STOCK[s.kind])
-		if have>0:
-			left[s.kind] = have-1
+	for kind: int in kinds:
+		var near: Array = kinds[kind]
+		if near.size()>STOCK[kind]:
+			# Not enough bodies for all of them: the nearest ones have theirs.
+			near.sort_custom(func(a,b): return a.at.distance_squared_to(focus)<b.at.distance_squared_to(focus))
+			near.resize(STOCK[kind])
+		for s: Streets.Spot in near:
 			wanted[s] = true
 	for prop in props:
 		if prop.spot and not wanted.has(prop.spot):
@@ -276,11 +313,25 @@ func arrange() -> void:
 				put_away(prop)
 			elif prop.spot.at.distance_to(focus)>REACH*1.5 and prop.unseen>4:
 				# Needed elsewhere. The place itself stays empty for a while.
-				prop.spot.back = clock+30-prop.unseen
+				prop.spot.back = clock+MENDS-prop.unseen
 				put_away(prop)
+	mend()
 	for s: Streets.Spot in wanted:
-		if not s.owner and s.back<=clock and not spare[s.kind].is_empty():
+		if not s.owner and ruins.standing(s.id) and not spare[s.kind].is_empty():
 			occupy(spare[s.kind].pop_back(),s)
+
+# Empty places get their object back once nobody has been around for long enough, and
+# only where nobody sees it.
+func mend() -> void:
+	for e: Ruins.Entry in ruins.down():
+		var s := streets.spots[e.spot]
+		if s.owner:
+			continue
+		if Tiers.away(s.at)<PRESENCE:
+			s.back = maxf(s.back,clock+MENDS)
+		elif s.back<=clock and not watched(Soil.ground(s.at)):
+			ruins.mark(s.id,s.at,false)
+			scatter.mask(s,false)
 
 func occupy(prop: Body,s: Streets.Spot) -> void:
 	prop.spot = s
@@ -288,47 +339,10 @@ func occupy(prop: Body,s: Streets.Spot) -> void:
 	prop.original = s.frame(prop.size.y)
 	prop.next_slot = prop.original
 	prop.show()
+	scatter.mask(s,true)
 	if s.kind==Body.Kind.SIGNAL:
 		lights.wire(prop.model,s.light)
 	restore(prop)
-
-# Everything too far to be hit is drawn in one go per kind.
-func paint_far() -> void:
-	drawn_at = focus
-	var size := Streets.CELL
-	var from := Vector2i(((focus-Vector2.ONE*HORIZON)/size).floor())
-	var to := Vector2i(((focus+Vector2.ONE*HORIZON)/size).floor())
-	for kind: int in drawing:
-		var tall: float = Body.SIZES[kind].y
-		var buffer := PackedFloat32Array()
-		for x in range(from.x,to.x+1):
-			for y in range(from.y,to.y+1):
-				var cell := Vector2i(x,y)
-				if not streets.spot_cells.has(cell):
-					continue
-				var middle := (Vector2(cell)+Vector2.ONE*0.5)*size
-				var away := middle.distance_to(focus)
-				if away>HORIZON:
-					continue
-				var close := away<REACH*1.5+size
-				var key := Vector3i(x,y,kind)
-				if not close and drawn.has(key):
-					buffer.append_array(drawn[key])
-					continue
-				var part := PackedFloat32Array()
-				for s: Streets.Spot in streets.spot_cells[cell]:
-					if s.kind!=kind or close and (s.owner or s.back>clock):
-						continue
-					var f := s.frame(tall)
-					var b := f.basis
-					part.append_array([b.x.x,b.y.x,b.z.x,f.origin.x, b.x.y,b.y.y,b.z.y,f.origin.y, b.x.z,b.y.z,b.z.z,f.origin.z])
-				if not close:
-					drawn[key] = part
-				buffer.append_array(part)
-		var mesh: MultiMesh = drawing[kind]
-		mesh.instance_count = buffer.size()/12
-		if not buffer.is_empty():
-			mesh.buffer = buffer
 
 # Cards seen from straight above would vanish, so the aerial view keeps models.
 func billboards(on: bool) -> void:
@@ -343,7 +357,7 @@ func detail(cam: Camera3D) -> void:
 	for i in range(turn,props.size(),16):
 		if props[i].spot:
 			var away := cam.position.distance_to(props[i].position)
-			props[i].stand_in(cards and away>Body.FAR-(6.0 if props[i].distant else 0.0),cam.position)
+			props[i].stand_in(cards and away>minf(props[i].modelled()*finer,REACH)-(6.0 if props[i].distant else 0.0),cam.position)
 
 func can_break() -> bool:
 	var pieces := 0
@@ -356,41 +370,50 @@ func step(dt: float,car: CharacterBody3D,cam: Camera3D) -> void:
 	var began := Time.get_ticks_usec()
 	clock += dt
 	breaks = 0
-	broken.clear()
+	moved = true
+	driver = car
+	if listed!=Body.turnover:
+		listed = Body.turnover
+		wrecked = fleet.filter(func(npc): return npc.loose)
+	broken = wrecked.duplicate()
 	eye = cam
 	look_from(car.position)
 	var hazards: Array = [Flow.Hazard.new(car.transform,HATCH+BERTH if car.held else HATCH,car.velocity,car)]
-	for npc in fleet:
-		if npc.loose:
-			broken.append(npc)
-			if npc.lane>=0:
-				flow.leave(npc)
-				hazards.append(Flow.Hazard.new(npc.transform,npc.size,npc.linear_velocity,npc))
+	for npc in broken:
+		if npc.lane>=0:
+			flow.leave(npc)
+			hazards.append(Flow.Hazard.new(npc.transform,npc.size,npc.linear_velocity,npc))
 	hazards.append_array(walkers)
 	lights.step(dt)
 	flow.focus = focus
 	flow.advance(dt,lights,hazards)
-	for i in flow.cars.size():
-		var npc := flow.cars[i]
-		# In the distance half of them move in one step and half in the next.
-		var far := not flow.near(npc,Flow.DETAIL)
-		if far and (flow.tick+i)%2==0:
+	for npc in flow.due:
+		if npc.distance==npc.seat and npc.offset==npc.berth and npc.lies:
+			npc.motion = Vector3.ZERO
 			continue
 		npc.next_slot = flow.slot(npc)
-		npc.motion = (npc.next_slot.origin-npc.position)/(dt*2 if far else dt)
+		npc.motion = (npc.next_slot.origin-npc.position)/npc.lapse
 		npc.transform = npc.next_slot
 	for npc in broken:
 		recover(npc,dt,car,cam)
 	renew()
 	if turn==3:
 		arrange()
-	elif turn==11 and focus.distance_to(drawn_at)>12:
-		paint_far()
+		scatter.thin(focus)
 	# Whatever has just been put back is no wreck any more.
-	broken = broken.filter(func(npc): return npc.loose)
+	if listed!=Body.turnover:
+		broken = broken.filter(func(npc): return npc.loose)
 	detail(cam)
 	hit(car)
 	cost += Time.get_ticks_usec()-began
+
+# A slow phone takes several steps for each picture: the shades need only the last.
+func _process(_dt: float) -> void:
+	if moved and is_visible_in_tree():
+		var began := Time.get_ticks_usec()
+		moved = false
+		shades.follow(vehicles,driver,HATCH)
+		cost += Time.get_ticks_usec()-began
 
 # Undoes a step in which the solver threw something away, before it is drawn.
 func settle(body: RigidBody3D,sane: Transform3D) -> Transform3D:
@@ -400,6 +423,14 @@ func settle(body: RigidBody3D,sane: Transform3D) -> Transform3D:
 		body.angular_velocity = body.angular_velocity.limit_length(2)
 	return body.transform
 
+# In the picture, even behind a building: what the renderer leaves out depends on the
+# phone, and what happens in a match must not.
+static func framed(cam: Camera3D,p: Vector3,wide: float) -> bool:
+	for side: Vector3 in [Vector3.ZERO,cam.basis.x*wide,-cam.basis.x*wide,Vector3.UP*wide]:
+		if cam.is_position_in_frustum(p+side):
+			return true
+	return false
+
 # Wrecks and debris return to their place only far away and out of sight.
 func recover(npc: Body,dt: float,car: Node3D,cam: Camera3D) -> void:
 	# Thrown over the boundary: stop simulating it, the usual rules bring it back.
@@ -408,7 +439,7 @@ func recover(npc: Body,dt: float,car: Node3D,cam: Camera3D) -> void:
 		npc.freeze = true
 	npc.sane = settle(npc,npc.sane)
 	npc.calm(dt)
-	var seen := npc.detector.is_on_screen() or car.position.distance_to(npc.position)<32
+	var seen := framed(cam,npc.position,npc.size.z/2) or car.position.distance_to(npc.position)<32
 	for i in npc.fragments.size():
 		var piece := npc.fragments[i]
 		npc.spots[i] = settle(piece,npc.spots[i])
@@ -433,6 +464,8 @@ func recover(npc: Body,dt: float,car: Node3D,cam: Camera3D) -> void:
 	room.exclude = [npc.get_rid()]
 	if get_world_3d().direct_space_state.intersect_shape(room,1).is_empty():
 		restore(npc)
+		if npc.spot:
+			ruins.mark(npc.spot.id,npc.spot.at,false)
 
 func hit(car: CharacterBody3D) -> void:
 	var origin := car.position+Vector3.UP*0.8

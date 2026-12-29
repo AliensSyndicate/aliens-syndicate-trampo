@@ -1,0 +1,25 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_modernas/mod_torre_vidro_02_albedo.png" id="1_ulvoe"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_modernas/mod_torre_vidro_02_orm.png" id="2_ae8t3"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_modernas/mod_torre_vidro_02_normal.png" id="3_bdo1e"]
+
+[resource]
+resource_name = "mod_torre_vidro_02"
+albedo_texture = ExtResource("1_ulvoe")
+metallic = 1.0
+metallic_texture = ExtResource("2_ae8t3")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_ae8t3")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 0.85
+normal_texture = ExtResource("3_bdo1e")
+clearcoat_enabled = true
+clearcoat = 0.55
+clearcoat_roughness = 0.12
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_ae8t3")
+uv1_scale = Vector3(0.125, 0.125, 1)
+texture_filter = 5

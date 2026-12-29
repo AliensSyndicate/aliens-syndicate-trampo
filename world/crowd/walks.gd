@@ -57,6 +57,16 @@ func shut(loop: int,along: float) -> bool:
 	var path: PackedByteArray = streets.loops[loop].paths[1]
 	return path[posmod(int(along),path.size())]==0
 
+# And anywhere on the way from one place to the next, leaving out where they already
+# are? Long steps would jump over a short wall and end up on the street around it.
+func barred(loop: int,from: float,to: float) -> bool:
+	var path: PackedByteArray = streets.loops[loop].paths[1]
+	var steps := range(floori(from)+1,floori(to)+1) if to>from else range(floori(to),floori(from))
+	for k: int in steps:
+		if path[posmod(k,path.size())]==0:
+			return true
+	return false
+
 func inward(loop: int,k: int) -> Vector2:
 	return streets.loops[loop].inward(k)
 

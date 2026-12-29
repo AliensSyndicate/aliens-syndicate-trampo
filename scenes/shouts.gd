@@ -10,7 +10,7 @@ const EARSHOT := 28.0
 var lang: RefCounted
 var tour: Node3D
 var bags := {}
-var last := ""
+var last := {}
 var rest := 0.0
 # Shouted during the physics step, shown in the next frame.
 var waiting: Array = []
@@ -45,24 +45,31 @@ func setup(language: RefCounted,scene: Node3D) -> void:
 		add_child(label)
 		balloons.append(label)
 	tour.crowd.shouted.connect(shout)
+	tour.restarted.connect(clear)
 
 # Every line of a group comes up once before any of them repeats.
-func line(group: String) -> String:
+func line_index(group: String) -> int:
 	var bag: Array = bags.get(group,[])
 	if bag.is_empty():
-		bag = lang.lines("shouts_"+group).duplicate()
+		bag = range(lang.lines("shouts_"+group).size())
 		bag.shuffle()
-		if bag.size()>1 and bag[-1]==last:
+		if bag.size()>1 and bag[-1]==last.get(group,-1):
 			bag.push_front(bag.pop_back())
 		bags[group] = bag
-	last = bag.pop_back()
-	return last
+	last[group] = bag.pop_back()
+	return last[group]
 
 func shout(agent: Agent,group: String) -> void:
-	if waiting.is_empty() and rest<=0 and tour.manual and not tour.aerial:
+	if not tour.manual or tour.aerial or tour.paused:
+		return
+	# A customer's one-time call can wait for a passer-by to finish.
+	if group in tour.stage.fauna.JOBS:
+		waiting = [agent,group]
+	elif waiting.is_empty() and rest<=0 and not tour.stage.fauna.speaking():
 		waiting = [agent,group]
 
 func clear() -> void:
+	tour.stage.fauna.silence()
 	rest = 0
 	waiting = []
 	for label in balloons:
@@ -75,10 +82,13 @@ func begin() -> void:
 	if Vector2(car.x,car.z).distance_to(agent.place)<EARSHOT:
 		for label in balloons:
 			if label.get_meta("left")<=0:
-				rest = PAUSE
-				label.text = line(waiting[1])
+				var group: String = waiting[1]
+				var index := line_index(group)
+				label.text = lang.lines("shouts_"+group)[index]
+				var duration: float = tour.stage.fauna.speak(agent,group,index)
+				rest = maxf(PAUSE,duration+0.12)
 				label.set_meta("agent",agent)
-				label.set_meta("left",LIFE)
+				label.set_meta("left",maxf(LIFE,duration+0.22))
 				label.set_meta("new",true)
 				break
 	waiting = []
@@ -110,7 +120,7 @@ func follow(label: Label,dt: float) -> void:
 
 func _process(dt: float) -> void:
 	rest = maxf(0,rest-dt)
-	if not waiting.is_empty():
+	if not waiting.is_empty() and rest<=0 and not tour.stage.fauna.speaking():
 		begin()
 	for label in balloons:
 		var left: float = label.get_meta("left")

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://world/view/ranges.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+building = PackedFloat32Array(800)
+vehicle = PackedFloat32Array(22, 55, 120)
+person = PackedFloat32Array(11, 30)
+animal = PackedFloat32Array(8, 22)
+tree = PackedFloat32Array(75)
+post = PackedFloat32Array(75)
+small = PackedFloat32Array(75)
+fragment = PackedFloat32Array(120)

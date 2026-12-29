@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/concreto/con_aparente_liso_albedo.png" id="1_c52hj"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/concreto/con_aparente_liso_orm.png" id="2_utk3r"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/concreto/con_aparente_liso_normal.png" id="3_io1ej"]
+
+[resource]
+resource_name = "con_aparente_liso"
+albedo_texture = ExtResource("1_c52hj")
+metallic = 1.0
+metallic_texture = ExtResource("2_utk3r")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_utk3r")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_io1ej")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_utk3r")
+uv1_scale = Vector3(0.25, 0.25, 1)
+texture_filter = 5

@@ -37,6 +37,8 @@ const RULES := {
 	"explosao/": {bus="Destruction",rank=95,near=22.0,reach=400.0,rest=0.05,most=2},
 	"explosao/eco": {gain=-6.0,rank=70},
 	"gente/": {bus="Pedestrians",rank=58,near=5.0,reach=45.0,tone=0.05,rest=0.25,most=3},
+	"gente/fala_": {rank=98,near=16.0,reach=64.0,tone=0.0,swing=0.0,most=1},
+	"gente/fala_job_": {bus="Passengers",near=22.0,rank=105},
 	"bicho/": {bus="Animals",rank=48,near=5.0,reach=60.0,tone=0.06,rest=0.2,most=3},
 	"bicho/revoada": {gain=1.0,rank=60,near=7.0,rest=0.8,most=2},
 	"bicho/patas": {gain=-6.0,rank=35,reach=22.0},

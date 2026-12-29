@@ -83,10 +83,7 @@ func drive(title: String) -> void:
 	crowd.last_yaw = car.rotation.y
 	tour.heading = car.rotation.y
 	# Everybody starts around this place.
-	traffic.look_from(car.position)
-	crowd.focus = traffic.focus
-	traffic.reset()
-	crowd.reset()
+	tour.gather()
 	await physics_frame
 	await physics_frame
 	var stuck := 0.0
@@ -95,6 +92,7 @@ func drive(title: String) -> void:
 	var fewest := [999,999]
 	var deserted := 0
 	var astray := 0
+	var who := []
 	var walled := 0
 	var travelled := 0.0
 	var height := 0.0
@@ -164,7 +162,10 @@ func drive(title: String) -> void:
 			for a: Agent in crowd.agents:
 				if a.mode!=Mode.WALK or a.owner or a.place.distance_to(traffic.focus)>90:
 					continue
-				astray += int(Walks.on_road(a.place))
+				# Cutting a corner by the width of a foot is not walking on the street.
+				if Walks.streets.kerb(a.place)<-0.25:
+					astray += 1
+					who.append("%d s %s #%d at %s, %.2f m from the kerb, lane %.2f to %.2f, loop %d along %.1f, awake %d" % [i/60,a.name,a.id,a.place,Walks.streets.kerb(a.place),a.lane,a.want_lane,a.loop,a.along,a.awake-crowd.tick])
 				wall.transform.origin = Walks.ground(a.place)+Vector3.UP
 				for hit in car.get_world_3d().direct_space_state.intersect_shape(wall,1):
 					walled += 1
@@ -173,7 +174,7 @@ func drive(title: String) -> void:
 	check(travelled>SECONDS*8,"%s: a long drive" % title,"%.0f m" % travelled)
 	check(fewest[0]>=32,"traffic all the way",fewest[0])
 	check(deserted==0,"people all the way",[fewest[1],deserted])
-	check(astray==0 and walled==0,"nobody strolls on the asphalt or through walls",[astray,walled])
+	check(astray==0 and walled==0,"nobody strolls on the asphalt or through walls",[astray,walled,who.slice(0,3)])
 	# The camera may clear a parapet just as something starts far behind it.
 	check(popped.is_empty() or popped.values().max()==1 and closest>60,"nothing comes or goes in front of the player",[popped,closest])
 	verdict("%s: nobody touched" % title)

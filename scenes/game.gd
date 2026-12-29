@@ -12,6 +12,8 @@ var minimap := preload("minimap.gd").new()
 var jobs := preload("jobs.gd").new()
 # Debug builds only: the road network over the picture, or as a plan.
 var inspection: Control
+# The same: what each frame costs.
+var diagnosis: Control
 # Keeps the buttons of the top clear of the map.
 var corner := Control.new()
 const RIM := 14.0
@@ -30,6 +32,10 @@ func _ready() -> void:
 	setup()
 	if inspection:
 		inspection.setup(lang,tour)
+	if tour.metrics:
+		diagnosis = preload("diagnosis.gd").new()
+		add_child(diagnosis)
+		diagnosis.setup(lang,tour)
 	shouts.setup(lang,tour)
 	add_child(jobs)
 	jobs.setup(lang,tour,minimap)
@@ -77,6 +83,8 @@ func layout() -> void:
 	super.layout()
 	panel.size.x = size.x-2*panel.position.x
 	minimap.position = safe.position+Vector2(RIM,RIM)
+	if diagnosis:
+		diagnosis.position = minimap.position+Vector2(0,minimap.SIDE+8)
 	jobs.place(Rect2(safe.position,Vector2(panel.position.x+panel.size.x-safe.position.x,safe.size.y)))
 	corner.custom_minimum_size.x = maxf(0,minimap.position.x+minimap.SIDE-panel.position.x)
 
@@ -110,6 +118,8 @@ func action(key: String) -> void:
 	tour.trigger = false
 
 func _on_top_bar(pos: Vector2) -> bool:
+	if diagnosis and diagnosis.holds(pos):
+		return true
 	for key in ["back","route","view","restart","pause","roads"]:
 		var b: Button = buttons.get(key)
 		if b and b.visible and b.get_global_rect().has_point(pos):

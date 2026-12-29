@@ -117,7 +117,7 @@ func run() -> void:
 
 # The things of the street that stand on the steepest places, from close by.
 func things(cam: Camera3D,hud: Control) -> void:
-	for kind: int in [Kind.CART,Kind.BARRICADE,Kind.CONE,Kind.TREE,Kind.POLE]:
+	for kind: int in [Kind.CART,Kind.BARRICADE,Kind.CONE,Kind.TREE,Kind.POLE,Kind.BIN,Kind.CRATES,Kind.BENCH,Kind.SIGN,Kind.VASE,Kind.BOOTH,Kind.STALL]:
 		var best: Streets.Spot = null
 		var most := -1.0
 		for s in tour.streets.spots:
@@ -153,6 +153,11 @@ func volumes(shown: bool) -> void:
 	for cell: Node3D in game.get_node("Centro").sectors.values():
 		for child in cell.get_children().filter(func(c): return c is MeshInstance3D).slice(1):
 			child.visible = shown
+	# The distant city is one piece with its buildings.
+	for c in tour.stream.cells.values():
+		c.far.visible = false
+	if shown:
+		tour.stream.adjust()
 
 func shot(name: String) -> void:
 	for i in 3:

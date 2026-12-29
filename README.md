@@ -77,11 +77,70 @@ Para mudar uma rua, altere atlas.gd e rode os comandos acima. Não edite os arqu
 
 Ruas: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL. Elevação: Copernicus DEM, pela [Open-Meteo](https://open-meteo.com), licença CC BY 4.0. As duas atribuições precisam aparecer nos créditos do jogo.
 
+## Mundo aberto · setores, níveis de detalhe e perfis gráficos
+
+A cidade existe inteira, mas cada aparelho só guarda e desenha o que precisa. Nada disso muda a partida: veículos, pessoas, obstáculos, física e regras são iguais em todos os perfis.
+
+| Técnica | Arquivo | O que faz |
+|---|---|---|
+| Setores | world/view/stream.gd | Guarda na memória os setores a 300 m de cada jogador e os completos até a distância do perfil. Só os que estão a 280 m entram na física, igual em todos os perfis. Pede com 4 s de antecedência o que está no caminho, em segundo plano, atende primeiro o que precisa ser sólido e solta um setor por vez depois de 70 m de folga |
+| Cidade distante | world/view/distance.gd, distance.res, ground.png | Uma malha simplificada por setor, sempre na memória. Os prédios usam o mesmo material de perto e o chão vem pintado, com a cor média das texturas das ruas, em 1 px por metro. Aparece onde o setor completo não está ou já não faz diferença |
+| Oclusão | distance.res | Ocludores feitos das paredes dos prédios e dos túneis, 60 cm para dentro. A engine descarta o que está atrás |
+| Níveis de detalhe | world/view/ranges.tres | Distâncias por categoria: prédio, veículo, pessoa, animal, árvore, poste, objeto pequeno e pedaço. Nos veículos a troca é o LOD de malha da própria engine |
+| Repetidos | world/view/scatter.gd | Postes, árvores e semáforos distantes em um MultiMesh por tipo e por setor. O lugar de quem tem corpo físico ou foi quebrado fica vazio |
+| Materiais | world/materials/city_*.gdshader, props_textured.gdshader | Três materiais para ruas, prédios e objetos, compartilhados pela cidade inteira. Cada pixel lê só as texturas da sua superfície |
+| Sombras | world/view/quality.gd, shades.gd | Sombra real até a distância do perfil. Além dela, cada veículo tem uma sombra simples |
+| Simulação | world/tiers.gd | Trânsito completo até 40 m do jogador mais próximo, a cada 2 passos até 110 m e a cada 6 além disso. Pergunta só a distância, nunca o que está na tela |
+| Destruição | world/ruins.gd | Registro do que foi quebrado: lugar, setor, estado e revisão. É o que os jogadores vão compartilhar pela rede |
+
+**Sempre que o mapa mudar**, refaça a cidade distante por último, depois de roads.gd e streets.gd. O mesmo vale quando mudarem as texturas ou o shader das ruas (city_roads.gdshader), porque o chão distante é pintado com as cores deles. O jogo avisa no log quando o arquivo está velho:
+
+```sh
+tools/godot --headless -s tools/view.gd
+```
+
+### Perfis
+
+O botão Gráficos, na tela inicial, alterna entre Baixo, Médio, Alto e Ultra e guarda a escolha no aparelho. Cada perfil é um arquivo em world/view/profiles, editável no inspetor, e cada linha dele vale sozinha:
+
+| | Baixo | Médio | Alto | Ultra |
+|---|---|---|---|---|
+| Resolução interna (parte de cada lado da tela) | 60% | 75% | 90% | 100% |
+| Distância de desenho da cidade | 1000 m | 1300 m | 1600 m | 2400 m |
+| Setor completo até | 260 m | 320 m | 400 m | 520 m |
+| Multiplicador das distâncias de LOD | 0,7 | 0,85 | 1 | 1,3 |
+| Maior textura | 512 px | 1024 px | 2048 px | 2048 px |
+| Filtro anisotrópico | não | não | 2x | 4x |
+| Sombra real até | só a sombra simples | 50 m | 80 m | 110 m |
+| Mapa de sombra e divisões | – | 1024 px, 1, duras | 2048 px, 2, duras | 4096 px, 2, suaves |
+| Reflexos | nenhum | nenhum | céu desfocado | céu mais nítido |
+| Partículas | 40% | 70% | 100% | 100% |
+| Decoração distante | 60% até 220 m | 80% até 300 m | 100% até 400 m | 100% até 560 m |
+| Atmosfera | névoa simples | névoa simples | névoa com a cor do céu | névoa com a cor do céu e brilho do sol |
+
+world/view/profile.gd explica cada campo. O alcance de veículos (215 m), pessoas (115 m) e obstáculos com corpo (100 m) não está nos perfis porque daria vantagem a quem vê mais longe. A suíte view_play joga a mesma partida no Baixo e no Ultra e compara a posição de cada veículo e pessoa.
+
+### Diagnóstico
+
+Em builds debug há um botão com a taxa de quadros embaixo do minimapa. Um toque abre o painel com tempo de quadro, CPU, GPU, chamadas, primitivas, objetos, setores, níveis de detalhe, memória e corpos ativos. O segundo botão troca o perfil na hora, para comparar o mesmo lugar.
+
+### Medir uma técnica
+
+`tests/phone.sh bench` dirige sempre igual por nove lugares pesados (Paulista, centro estreito, cruzamento, túnel, viaduto, ponto alto, nitro, batidas em série e giro de câmera). BENCH escolhe lugares e variantes. Uma variante tira ou devolve uma técnica (a lista está em change(), em tests/bench.gd), e os nomes dos perfis também servem:
+
+```sh
+BENCH="paulista centro @base @unoccluded @whole @lodless @foursplits @low @ultra" tests/phone.sh bench
+```
+
+A frequência da GPU do S10 sobe e desce sozinha. Por isso compare a coluna mcycles, que é o trabalho de verdade, e repita @base no começo e no fim. A frequência só pode ser lida pelo cabo: phone.sh a copia para o jogo enquanto mede.
+
+As suítes `view` (setores com nitro em tempo real), `view_look` (compara a imagem com e sem oclusão e procura buracos na cidade) e `view_play` (perfis, trânsito fora da vista, mesma partida em perfis diferentes, destruição e pedaços) conferem o resto.
+
 ## Fase 1 · direção arcade
 
 Ao entrar na pista, o hatch acelera gradualmente até o limite. Segure Freio à esquerda para desacelerar ou parar. Mantenha Freio por 0,5 s após parar para dar ré até 25,2 km/h. Solte para parar a ré e retomar a aceleração. As setas à direita controlam a direção. Freio com uma seta acima de 8 m/s inicia a derrapagem. Nitro eleva o limite de 24 para 31,2 m/s por 5 segundos e recarrega nos 30 seguintes. Reiniciar reposiciona o carro. No teclado use ←, →, ↓, espaço, P e R. A rampa amarela fica na reta externa em z positivo, no sentido de x crescente, fora das rotas automáticas.
 
-Protótipo em CharacterBody3D com três esferas, aderência lateral variável e câmera de perseguição. O modelo visual é provisório. Execute `tools/godot --headless --fixed-fps 60 -s tests/drive.gd` para validar velocidade, freio, nitro, derrapagem, salto, aterrissagem e saída da barreira.
+Protótipo em CharacterBody3D com uma cápsula deitada, aderência lateral variável e câmera de perseguição. O modelo visual é provisório. Execute `tools/godot --headless --fixed-fps 60 -s tests/drive.gd` para validar velocidade, freio, nitro, derrapagem, salto, aterrissagem e saída da barreira.
 
 ### Minimapa
 
@@ -95,13 +154,14 @@ tools/godot --windowed --resolution 1280x720 -s tests/minimap.gd
 
 ## Fase 2 · trânsito, colisões e objetos quebráveis
 
-Jogar ativa 40 veículos (motos, carros, vans e caminhões) nas ruas reais do mapa. Eles acompanham o jogador: quem fica para trás sai de cena fora da vista e volta mais à frente, também fora da vista. O passeio Rota oculta o trânsito para inspecionar a geometria. Os veículos são volumes de teste sem ocupantes.
+Jogar ativa 120 veículos (motos, carros, vans e caminhões) nas ruas reais do mapa. Eles acompanham o jogador: quem fica para trás sai de cena fora da vista e volta mais à frente, também fora da vista. O passeio Rota oculta o trânsito para inspecionar a geometria. Os veículos são volumes de teste sem ocupantes.
 
 - **Ruas** (world/streets.gd, streets.res): faixas por sentido, conversões, semáforos, calçadas, travessias e lugares para objetos, calculados a partir das tabelas do mapa e conferidos contra as paredes de verdade.
-- **Trânsito** (world/flow.gd, signals.gd): cada veículo decide a cada 6 passos de física, ou a cada 12 além de 70 m do jogador. Freia para o jogador, para destroços e para quem cruza, contorna obstáculo parado quando a faixa ao lado permite e só entra no cruzamento se houver espaço para sair. Quem espera demais por uma conversão escolhe outra.
+- **Trânsito** (world/flow.gd, signals.gd): cada veículo decide a cada 6 passos de física, a cada 18 além de 40 m do jogador e a cada 36 além de 110 m. Freia para o jogador, para destroços e para quem cruza, contorna obstáculo parado quando a faixa ao lado permite e só entra no cruzamento se houver espaço para sair. Quem espera demais por uma conversão escolhe outra.
 - **Colisões** (world/traffic_body.gd): o primeiro contato tira o veículo da faixa e o entrega à física. A partir daí ele é empurrado conforme a massa e nunca age como parede. Preso entre destroços que não cedem, o hatch encosta com a força de quem anda a passo, o velocímetro mostra zero e a ré funciona. A 24 m/s, no teste, moto e carro quase não freiam o hatch, a van tira cerca de um quarto da velocidade e o caminhão a derruba para perto de 5 m/s.
-- **Objetos** (world/traffic.gd): cones, cavaletes, postes, árvores, carrinhos e semáforos ocupam os lugares calculados perto do jogador. Cones se deslocam. Os demais trocam o modelo intacto por três partes prontas. Acima de 45 partes ou de 4 quebras no mesmo passo, tombam inteiros. Além de 75 m, cada objeto vira um painel plano feito das mesmas caixas.
-- **Retorno:** veículos após 5 s e objetos após 30 s fora da visão, sempre a mais de 40 m do jogador e com o lugar livre. Reiniciar recompõe tudo.
+- **Objetos** (world/traffic.gd): cones, cavaletes, postes, árvores, carrinhos, semáforos, lixeiras, caixotes de feira, bancos, placas, vasos, orelhões e barracas de camelô ocupam os lugares calculados perto do jogador. São 11.270 no mapa, cerca de um a cada quatro metros de calçada. Cones e lixeiras se deslocam. Os demais trocam o modelo intacto por duas a quatro partes prontas. Acima de 45 partes ou de 4 quebras no mesmo passo, tombam inteiros. Além de 75 m, cada objeto vira um painel plano feito das mesmas caixas.
+- **Retorno:** veículos após 5 s e objetos após 30 s fora da visão, sempre a mais de 40 m do jogador e com o lugar livre. Longe dali o lugar continua vazio, e o objeto só volta depois de 30 s sem jogador a menos de 60 m e fora da vista. Pedaços param de se mover após 20 s ou a mais de 120 m. Reiniciar recompõe tudo.
+- **Quantidades:** VEHICLES e STOCK em world/traffic.gd, WALKERS, TALKS, STALLS, CATS, FLOCKS e as demais em world/crowd/crowd.gd. São as mesmas em todos os perfis gráficos, porque mudam a partida.
 - **Camadas:** 1 cenário, 2 trânsito e objetos intactos, 4 jogador, 8 partes quebradas, 16 veículos batidos.
 
 ### Contato entre mapa e trânsito
@@ -112,7 +172,7 @@ Trânsito, objetos e pedestres não têm posições próprias. world/surveyor.gd
 
 ```sh
 tools/godot --headless -s tools/streets.gd -- --force
-tests/run.sh streets flow flow60 flow60_odd life life_east
+tests/run.sh streets flow flow_odd flow60 flow60_odd life life_east
 ```
 
 A suíte streets reprova se o arquivo estiver velho em relação à rede, se alguma faixa, conversão ou calçada passar por dentro de uma parede ou se um trecho ficar sem saída. Onde algo sólido fecha a rua, o trânsito termina no cruzamento anterior.
@@ -131,15 +191,15 @@ tests/phone.sh
 
 `tests/run.sh` roda as mesmas suítes no computador, todas ao mesmo tempo, com limite de 75 s cada.
 
-Builds debug imprimem uma linha `[perf]` a cada 5 s (`adb logcat -s godot:V`). No Galaxy S10, dirigindo no mapa com trânsito e pedestres, ficou entre 30 e 35 FPS, com p95 de 37 a 50 ms e 21 a 24 ms de GPU, a mesma taxa do mapa anterior, e igual depois de uma hora de testes. A GPU gasta o mesmo com 60 ou 200 mil triângulos no quadro: a malha não é o gargalo. A cidade inteira ocupa 70 MB dos 449 MB do app, por isso os 100 setores ficam carregados. A pista de teste antiga fazia de 35 a 44. O que mais pesa é o desenho: com o carro parado, tirar a sombra ou o mapa poupou de 3 a 6 ms de GPU por quadro. Tirar da tela só as pessoas ou só os veículos não mudou a taxa. O modo auto_fps do Android travava o jogo em 30 e chegava a 20, por isso project.godot usa swappy_mode=0. Cada combinação nova de opções de material é outro shader e aumenta o tempo de entrada no jogo, hoje de cerca de 4 s no S10 na primeira vez, com o botão mostrando que carrega, e quase imediato ao voltar.
+Builds debug imprimem uma linha `[perf]` a cada 5 s (`adb logcat -s godot:V`). `car`, `traffic` e `crowd` são milissegundos por passo da partida, e `x` é quantos passos cada quadro teve. O que serve só para ver ou ouvir deve rodar uma vez por quadro, em `_process`, porque um aparelho lento repete o passo 2 ou 3 vezes. No Galaxy S10, com trânsito, pedestres e texturas, o perfil Médio fica perto de 31 FPS e o Baixo, de 38, no percurso de `bench`. Jogando com o aparelho aquecido, o Médio ficou entre 23 e 26. As medições completas estão na seção 20.5 do GDD. O modo auto_fps do Android travava o jogo em 30 e chegava a 20, por isso project.godot usa swappy_mode=0. Cada combinação nova de opções de material é outro shader e aumenta o tempo de entrada no jogo, hoje de 4 a 6 s no S10 na primeira vez, com o botão mostrando que carrega, e quase imediato ao voltar.
 
 ## Fase 3 · pedestres e animais
 
-254 agentes de 20 tipos vivem nas calçadas em volta do jogador e o acompanham pela cidade, e mais 14 esperam para ser passageiros e clientes: 16 tipos de pessoa (adultos, jovens, adolescentes, crianças, idosos e cadeirante), dois de cachorro, gato e pombo. Não há bebês. Os personagens são originais. A referência visual serviu só para proporção, roupas estampadas e textura pintada.
+Entre 410 e 600 pessoas e animais de 20 tipos vivem nas calçadas em volta do jogador, conforme o lugar, e o acompanham pela cidade. Mais 14 esperam para ser passageiros e clientes: 16 tipos de pessoa (adultos, jovens, adolescentes, crianças, idosos e cadeirante), dois de cachorro, gato e pombo. Não há bebês. Os personagens são originais. A referência visual serviu só para proporção, roupas estampadas e textura pintada.
 
 - **Rotina** (world/crowd/walks.gd): calçadas das quadras reais com quatro faixas, espera na esquina e travessia no sinal aberto para eles. Uma pessoa em cada dez passeia com um cachorro.
 - **Ruas novas:** quem fica para trás reaparece perto do caminho do jogador, sempre fora da vista. Ninguém anda onde uma parede do mapa fecha a calçada.
-- **Percepção e fuga** (world/crowd/crowd.gd): cada um prevê o corredor do carro, inclusive em curva, escolhe um lugar seguro, antecipa o movimento e sai. Crianças, idosos, cadeirante e animais recebem mais margem. Pombos levantam voo e o gato se esconde. As pessoas reclamam em balões (scenes/shouts.gd), nos três idiomas.
+- **Percepção e fuga** (world/crowd/crowd.gd): cada um prevê o corredor do carro, inclusive em curva, escolhe um lugar seguro, antecipa o movimento e sai. Crianças, idosos, cadeirante e animais recebem mais margem. Pombos levantam voo, também com batidas e buzinas por perto, e o gato se esconde. Quem decide isso é a simulação, e não o som. As pessoas reclamam em balões (scenes/shouts.gd), nos três idiomas.
 - **Última barreira:** ninguém é atropelado nem arremessado. O que a previsão deixar passar se resolve no mesmo passo de física: a pessoa sai de lado, o destroço cede ou o veículo para. Vale para o jogador, o trânsito, os veículos batidos e cada pedaço quebrado.
 - **Desenho** (world/crowd/cast.gd, living.gdshader): um único shader com ossos, paletas e estampas em texturas, um MultiMesh por tipo e distância. Quem está longe do perigo é simulado em passos longos e desenhado como deslize contínuo.
 

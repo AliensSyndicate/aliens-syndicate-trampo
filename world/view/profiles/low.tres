@@ -1,0 +1,22 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://world/view/profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+resolution = 0.6
+reach = 1000.0
+detail = 260.0
+lod = 0.7
+textures = 512
+slant = 0
+shadows = 0.0
+shadow_size = 1024
+shadow_parts = 0
+shadow_soft = 0
+reflections = 0
+particles = 0.4
+clutter = 0.6
+clutter_reach = 220.0
+haze = 0
+occlusion = true

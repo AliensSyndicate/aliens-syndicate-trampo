@@ -1,0 +1,25 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/vidros/vid_cortina_grafite_albedo.png" id="1_fmt17"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/vidros/vid_cortina_grafite_orm.png" id="2_iq8q5"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/vidros/vid_cortina_grafite_normal.png" id="3_p2csa"]
+
+[resource]
+resource_name = "vid_cortina_grafite"
+albedo_texture = ExtResource("1_fmt17")
+metallic = 1.0
+metallic_texture = ExtResource("2_iq8q5")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_iq8q5")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 0.85
+normal_texture = ExtResource("3_p2csa")
+clearcoat_enabled = true
+clearcoat = 0.88
+clearcoat_roughness = 0.12
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_iq8q5")
+uv1_scale = Vector3(0.16666667, 0.16666667, 1)
+texture_filter = 5

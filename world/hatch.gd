@@ -22,6 +22,8 @@ var jam := 0.0
 var pedal := false
 # Somebody is getting in or out: it stays where it is.
 var held := false
+# Microseconds that the engine takes to move it, read and cleared by metrics.gd.
+var cost := 0
 var model := Node3D.new()
 var wheels: Array[MeshInstance3D] = []
 var lights: Array[MeshInstance3D] = []
@@ -31,13 +33,16 @@ func _ready() -> void:
 	floor_snap_length = 0.28
 	floor_constant_speed = true
 	floor_stop_on_slope = true
-	for z in [-1.05,0.0,1.05]:
-		var collider := CollisionShape3D.new()
-		var shape := SphereShape3D.new()
-		shape.radius = 0.93
-		collider.shape = shape
-		collider.position = Vector3(0,0.93,z)
-		add_child(collider)
+	# One lying capsule takes less than half of the time of three balls in a row, which
+	# have the same outline: the engine compares each shape with every triangle around.
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.93
+	shape.height = 2*(1.05+shape.radius)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.position.y = shape.radius
+	collider.rotation.x = PI/2
+	add_child(collider)
 	add_child(model)
 	var paint := Color("ffb600")
 	var glass := Color("17263b")
@@ -116,6 +121,23 @@ func phantom() -> bool:
 				return true
 	return false
 
+# A vehicle that rolled over the car would press it through the street, since the car
+# gives way to what it touches: the street holds, and the vehicle is thrown off.
+func hold_up() -> void:
+	var above: RigidBody3D
+	for i in get_slide_collision_count():
+		var contact := get_slide_collision(i)
+		for j in contact.get_collision_count():
+			if contact.get_normal(j).y< -0.5 and contact.get_collider(j) is RigidBody3D:
+				above = contact.get_collider(j)
+	if not above:
+		return
+	var ray := PhysicsRayQueryParameters3D.create(position+Vector3.UP*1.2,position,1)
+	var street := get_world_3d().direct_space_state.intersect_ray(ray)
+	if street and street.normal.y>0.5:
+		position.y = street.position.y
+	above.linear_velocity.y = maxf(above.linear_velocity.y,2.5)
+
 func pushing() -> bool:
 	var wreck := false
 	for i in get_slide_collision_count():
@@ -187,9 +209,13 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 		velocity.y -= 21.0*dt
 	var before := velocity
 	var from := position
+	var began := Time.get_ticks_usec()
 	move_and_slide()
-	if is_on_ceiling() and phantom():
-		velocity = before
+	cost += Time.get_ticks_usec()-began
+	if is_on_ceiling():
+		if phantom():
+			velocity = before
+		hold_up()
 	# Walls on both sides hold it up without counting as floor: it falls and falls
 	# and goes nowhere. A real fall covers the distance its speed says.
 	stuck = before.y<-1 and not is_on_floor() and from.y-position.y< -before.y*dt*0.3

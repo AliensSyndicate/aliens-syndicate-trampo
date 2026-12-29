@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/calcadas/cal_xadrez_paulista_albedo.png" id="1_g1cxr"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/calcadas/cal_xadrez_paulista_orm.png" id="2_a4ubd"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/calcadas/cal_xadrez_paulista_normal.png" id="3_se4bq"]
+
+[resource]
+resource_name = "cal_xadrez_paulista"
+albedo_texture = ExtResource("1_g1cxr")
+metallic = 1.0
+metallic_texture = ExtResource("2_a4ubd")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_a4ubd")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_se4bq")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_a4ubd")
+uv1_scale = Vector3(0.3125, 0.3125, 1)
+texture_filter = 5

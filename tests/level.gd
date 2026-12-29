@@ -368,7 +368,7 @@ func objects() -> void:
 	var through := []
 	var looked := {}
 	for s in streets.spots:
-		if s.kind<Body.Kind.CONE or s.kind>Body.Kind.SIGNAL:
+		if s.kind<Body.Kind.CONE or s.kind>=Body.SIZES.size():
 			continue
 		looked[s.kind] = looked.get(s.kind,0)+1
 		var name: String = Body.Kind.keys()[s.kind]

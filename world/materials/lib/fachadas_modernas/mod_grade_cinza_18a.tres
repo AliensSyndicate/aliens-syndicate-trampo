@@ -1,0 +1,25 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_modernas/mod_grade_cinza_18a_albedo.png" id="1_jmdls"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_modernas/mod_grade_cinza_18a_orm.png" id="2_07l3c"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_modernas/mod_grade_cinza_18a_normal.png" id="3_pf2gw"]
+
+[resource]
+resource_name = "mod_grade_cinza_18a"
+albedo_texture = ExtResource("1_jmdls")
+metallic = 1.0
+metallic_texture = ExtResource("2_07l3c")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_07l3c")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 0.85
+normal_texture = ExtResource("3_pf2gw")
+clearcoat_enabled = true
+clearcoat = 0.35
+clearcoat_roughness = 0.12
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_07l3c")
+uv1_scale = Vector3(0.1, 0.1, 1)
+texture_filter = 5

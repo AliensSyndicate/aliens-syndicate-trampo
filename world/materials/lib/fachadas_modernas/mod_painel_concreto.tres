@@ -1,0 +1,22 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_modernas/mod_painel_concreto_albedo.png" id="1_u3dr5"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_modernas/mod_painel_concreto_orm.png" id="2_xeoub"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_modernas/mod_painel_concreto_normal.png" id="3_jn4dn"]
+
+[resource]
+resource_name = "mod_painel_concreto"
+albedo_texture = ExtResource("1_u3dr5")
+metallic = 1.0
+metallic_texture = ExtResource("2_xeoub")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_xeoub")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 0.85
+normal_texture = ExtResource("3_jn4dn")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_xeoub")
+uv1_scale = Vector3(0.2, 0.2, 1)
+texture_filter = 5

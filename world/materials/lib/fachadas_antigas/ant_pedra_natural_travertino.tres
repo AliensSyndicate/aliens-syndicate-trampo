@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_antigas/ant_pedra_natural_travertino_albedo.png" id="1_3tqah"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_antigas/ant_pedra_natural_travertino_orm.png" id="2_u4plx"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_antigas/ant_pedra_natural_travertino_normal.png" id="3_063h8"]
+
+[resource]
+resource_name = "ant_pedra_natural_travertino"
+albedo_texture = ExtResource("1_3tqah")
+metallic = 1.0
+metallic_texture = ExtResource("2_u4plx")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_u4plx")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_063h8")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_u4plx")
+uv1_scale = Vector3(0.3125, 0.3125, 1)
+texture_filter = 5

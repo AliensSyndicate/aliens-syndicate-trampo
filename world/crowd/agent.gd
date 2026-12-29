@@ -63,6 +63,12 @@ var road := false
 var walked := -9
 # Counts its own simulated steps, to spread the occasional checks.
 var beat := 0
+# Where it was when it was last put in the grid of the crowd, and its cell there.
+var filed := Vector2.INF
+var nook := Vector2i.MAX
+# The ground under it, worked out again only for another place.
+var stood := Vector2.INF
+var level := Vector3.ZERO
 # Where it was before a long step, for the drawing to glide between the two.
 var prior := Vector2.ZERO
 var prior_lift := 0.0
@@ -125,7 +131,8 @@ func pose(lag := 1.0) -> int:
 	return first+(int(fmod(at,frames)) if looped else mini(int(at),frames-1))
 
 func leap_ahead(time: float) -> void:
-	prior = place
+	# From where it is seen, even if the step before has not been drawn to its end.
+	prior = drawn()
 	prior_lift = lift
 	prior_yaw = yaw
 	prior_frame = frame

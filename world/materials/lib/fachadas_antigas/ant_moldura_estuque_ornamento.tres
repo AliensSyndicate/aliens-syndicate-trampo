@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_antigas/ant_moldura_estuque_ornamento_albedo.png" id="1_ooio8"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_antigas/ant_moldura_estuque_ornamento_orm.png" id="2_bdjpa"]
+[ext_resource type="Texture2D" path="res://world/materials/textures/fachadas_antigas/ant_moldura_estuque_ornamento_normal.png" id="3_am13t"]
+
+[resource]
+resource_name = "ant_moldura_estuque_ornamento"
+albedo_texture = ExtResource("1_ooio8")
+metallic = 1.0
+metallic_texture = ExtResource("2_bdjpa")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_bdjpa")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_am13t")
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture = ExtResource("2_bdjpa")
+uv1_scale = Vector3(0.4, 0.4, 1)
+texture_filter = 5

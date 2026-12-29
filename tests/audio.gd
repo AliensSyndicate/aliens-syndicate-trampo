@@ -680,6 +680,13 @@ func part_break() -> void:
 		var object: String = Fleet.OBJECT[kind]
 		var prop: Body = traffic.props.filter(func(p): return p.spot and p.kind==kind)[0]
 		empty_street()
+		# Nothing else to run into: this is about the sound of one.
+		for other in traffic.props:
+			if other!=prop and other.spot and other.position.distance_to(prop.position)<45:
+				traffic.put_away(other)
+		var kept: Dictionary = traffic.spare.duplicate(true)
+		for spare: Array in traffic.spare.values():
+			spare.clear()
 		car.position = prop.position*Vector3(1,0,1)+Vector3(0,C.height(prop.position.z)+0.02,5)
 		car.velocity = Vector3.FORWARD*20
 		car.speed = 20
@@ -691,9 +698,11 @@ func part_break() -> void:
 		await wait(3.4)
 		var moments := [heard("quebra/%s_golpe" % object),heard("quebra/%s_quebra" % object),heard("quebra/%s_queda" % object)]
 		var pieces := heard("quebra/pedaco")
-		var ok: bool = moments[0]>=1 and moments[2]>=1 and (moments[1]>=1 or kind==Kind.CONE)
+		var ok: bool = moments[0]>=1 and moments[2]>=1 and (moments[1]>=1 or not kind in Body.FRAGILE)
 		check(ok,"%s: blow, break and fall" % object,moments+[pieces])
-		check(pieces<=16,"%s: few sounds for its fragments" % object,pieces)
+		check(pieces<=16,"%s: few sounds for its fragments" % object,[pieces,names().filter(func(n): return n.begins_with("quebra")) if pieces>16 else []])
+		for other: int in kept:
+			traffic.spare[other].append_array(kept[other])
 	# The objects the street does not have yet.
 	for object: String in Fleet.MATTER:
 		hub.journal.clear()
@@ -799,7 +808,7 @@ func part_life() -> void:
 	car.position = Vector3(there.x-signf(there.x)*9,crowd.walks.height(other[0].home)+0.1,there.z+9)
 	await wait(0.4)
 	hub.journal.clear()
-	stage.fleet.noise.emit(there+Vector3(0,0,4),1.0)
+	crowd.blasts.append([other[0].home+Vector2(0,4),32.0])
 	var up := await until(func(): return heard("bicho/revoada")+heard("bicho/asas")>0,2)
 	check(up and other.any(func(b): return b.mode!=Fauna.Mode.STAND),"horns, crashes and explosions send birds up",names().filter(func(n): return n.begins_with("bicho")))
 	# Dogs and cats, by name.
