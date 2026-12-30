@@ -11,7 +11,10 @@ func run(source: RefCounted, prefix: String) -> String:
 	status.emit("db", 0)
 	var result := "disk"
 	if db.open(prefix + "start.db"):
-		result = await refresh(db, source, prefix)
+		# The first store version ships all of its content: while there is no bucket,
+		# only the build that says so starts without asking for a manifest.
+		var offline := OS.has_feature("trampo_offline") or "--offline" in OS.get_cmdline_user_args()
+		result = "" if offline and Env.BUCKET.is_empty() else await refresh(db, source, prefix)
 	db.close()
 	return result
 

@@ -7,10 +7,13 @@ const Profile = preload("../world/view/profile.gd")
 const GOLD := Color("ffcc36")
 const NIGHT := Color("111529")
 const CARD := Color("232846")
+# Google Play asks for the policy inside the game too, not only on the store page.
+const POLICY := "https://aliens-syndicate-docs.web.app/apps/trampo/policy"
 var lang: RefCounted
 var cards := {}
 var graphics: Button
 var vibration: Button
+var privacy: Button
 var title := Label.new()
 var safe := Rect2()
 
@@ -69,7 +72,8 @@ func setup(screen: Control) -> void:
 		if Preferences.read("vibration",true):
 			Input.vibrate_handheld(60)
 		mark())
-	for b: Button in [graphics,vibration]:
+	privacy = screen.button("privacy",func(): OS.shell_open(POLICY))
+	for b: Button in [graphics,vibration,privacy]:
 		b.custom_minimum_size = Vector2(300,64)
 		b.add_theme_font_size_override("font_size",24)
 		b.reparent(self)
@@ -101,10 +105,11 @@ func layout() -> void:
 		var card: Card = cards.values()[i]
 		card.position = Vector2(from+i*(wide+gap),safe.position.y+144)
 		card.size = Vector2(wide,tall)
-	for i in 2:
-		var b: Button = [graphics,vibration][i]
-		b.position = Vector2(from+8+i*(360+gap),safe.position.y+144+tall+24)
-		b.size = Vector2(360,64)
+	var row := minf((wide*many+gap*(many-1)-16-gap*2)/3,360)
+	for i in 3:
+		var b: Button = [graphics,vibration,privacy][i]
+		b.position = Vector2(from+8+i*(row+gap),safe.position.y+144+tall+24)
+		b.size = Vector2(row,64)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),NIGHT)

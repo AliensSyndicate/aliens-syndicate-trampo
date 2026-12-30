@@ -16,3 +16,5 @@ audio/banco/gente/fala_*
 
 # Animações do Mixamo: a licença não permite redistribuir os arquivos soltos
 art/gente/mixamo/
+# Android build template of the store build: installed from the export templates.
+android/
