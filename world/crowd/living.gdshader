@@ -11,6 +11,8 @@ varying flat vec3 first;
 varying flat vec3 second;
 varying flat vec3 third;
 varying flat float layer;
+// 1 where the page holds its own colours (the faces that came from VRoid).
+varying flat float own;
 
 mat4 bone(ivec2 at) {
 	return mat4(texelFetch(bones, at, 0), texelFetch(bones, at+ivec2(1,0), 0), texelFetch(bones, at+ivec2(2,0), 0), vec4(0.0,0.0,0.0,1.0));
@@ -41,7 +43,9 @@ void vertex() {
 	VERTEX.y = max(VERTEX.y,0.002);
 	NORMAL = normalize((vec4(NORMAL,0.0)*m).xyz);
 	int row = int(INSTANCE_CUSTOM.w+0.5);
-	int region = int(COLOR.a*255.0+0.5)*3;
+	int kind = int(COLOR.a*255.0+0.5);
+	own = kind == 8 ? 1.0 : 0.0;
+	int region = kind == 8 ? 0 : kind*3;
 	vec4 a = texelFetch(looks, ivec2(region,row), 0);
 	first = a.rgb;
 	second = texelFetch(looks, ivec2(region+1,row), 0).rgb;
@@ -54,7 +58,12 @@ void fragment() {
 	vec4 page = texture(pages, vec3(UV,layer));
 	vec3 base = mix(mix(first,second,page.g),third,page.b);
 	base *= mix(vec3(1.0),vec3(1.0,0.50,0.42),page.a);
-	ALBEDO = base*page.r*2.0;
+	base *= page.r*2.0;
+	if (own > 0.5) {
+		// Skin as a ratio to its tone, so that it takes the look's; the rest as drawn.
+		base = page.a > 0.5 ? first*page.rgb*2.0 : page.rgb*page.rgb;
+	}
+	ALBEDO = base;
 	ROUGHNESS = 0.9;
 }
 

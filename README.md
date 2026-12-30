@@ -331,6 +331,15 @@ Entre 230 e 270 pessoas e animais de 20 tipos vivem nas calçadas em volta do jo
 
 Os modelos são gerados por código em art/gente/src, com o Blender em segundo plano. Boa parte dos movimentos das pessoas vem do Mixamo: os FBX ficam em art/gente/mixamo, fora do git por causa da licença, capture.py os lê e mocap.py os põe no esqueleto. Sem essa pasta, a geração usa só os movimentos feitos por código. art/gente/pranchas mostra cada tipo de frente, lado e costas. A ordem é desenho e modelo (cast.py, figure.py, wardrobe.py, animals.py), esqueleto e animações (motion.py, instinct.py), gravação (act.py), empacotamento (pack.py) e importação no Godot (importer.gd). O resultado são world/crowd/cast.res e world/crowd/pages.png. O pack.py grava pages.png na pasta de saída: copie para world/crowd e rode `tools/godot --headless --import`, senão a pintura sai trocada. Os olhos, o nariz e a boca são pintados em paint_head, em figure.py.
 
+As pessoas são modelos do VRoid Studio (projetos editáveis em art/gente/vroid). Para mudar uma, abra o .vroid, salve e exporte como VRM 0.0 com Materials em "Default" e nome trampo_<tipo>.vrm em build/vroid/vrm. art/gente/src/vroid.py converte o modelo para o formato do elenco (19 ossos, três níveis de detalhe, cores das tabelas, rosto com o desenho original) e põe nele os acessórios do cast.py:
+
+```sh
+blender --background --python art/gente/src/vroid.py -- police build/vroid/vrm/trampo_police.vrm build/vroid/elenco
+blender --background --python art/gente/src/act.py -- bake build/vroid/elenco police
+```
+
+Os animais continuam saindo do one.py. Depois de montar todos na mesma pasta, rode pack.py e importer.gd como acima. Licença: os modelos usam as peças do próprio VRoid Studio, exportados com uso comercial permitido e redistribuição proibida.
+
 ### Testes da multidão
 
 tests/life.gd dirige o jogo de verdade por quatro regiões do mapa (Paulista, centro velho, Sé e Baixada) e confere se há trânsito e pessoas o tempo todo, se nada aparece nem some à vista e se ninguém anda no asfalto ou dentro de paredes. `SEED=7` muda o sorteio.

@@ -773,7 +773,9 @@ O comportamento de reclamação é humor urbano, não incentivo a perseguir pess
 
 **Atividades 13, 14 e 15.** Estética anime 3D, coerente com a referência visual. Muitos tipos, idades e roupas, com personagens originais. Não há bebês.
 
-**Situação (29/12/2026):** os 16 tipos de pessoa têm o rosto no estilo anime: olhos altos com íris grande e brilho, nariz e boca simples, queixo fino e cabeça um pouco maior que a real. O corpo, o esqueleto e as animações não mudaram.
+**Situação (30/12/2026):** os 19 tipos de pessoa passaram a ser modelos criados no VRoid Studio, com os rostos, cabelos e roupas que a ferramenta oferece, sem fantasias. Pele, cabelo e cor das roupas continuam vindo das tabelas do jogo, e o esqueleto, as animações, os acessórios (bolsas, chapéus, óculos, bengala, vassoura, cadeira de rodas) e as regras não mudaram. Os animais continuam os feitos por código. Falta medir o desempenho e validar no celular.
+
+**Situação anterior (29/12/2026):** os 16 tipos de pessoa tinham o rosto no estilo anime: olhos altos com íris grande e brilho, nariz e boca simples, queixo fino e cabeça um pouco maior que a real. O corpo, o esqueleto e as animações não mudaram.
 
 **Atividade 15 (29/12/2026):** há um policial a pé, de uniforme azul-escuro e boné, sem brasão nem nome de corporação; as crianças usam uniforme escolar branco com faixa azul-marinho e filete vermelho; e há torcedor e torcedora dos quatro clubes, **só com as cores, sem escudo, patrocínio ou letras**. Uniformes e camisas são provisórios até chegarem as artes do idealizador.
 

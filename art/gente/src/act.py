@@ -29,7 +29,7 @@ def performer(name, d):
 
 def silhouette(level, bones, parts):
     """Radius of the trunk or head around its own axis, by height and direction."""
-    take = np.isin(level["ids"][:, 0], [bones.index(b) for b in parts]) & (level["w"] > .75) & np.isin(level["region"], (0,) if parts == ("head",) else (2, 3))
+    take = np.isin(level["ids"][:, 0], [bones.index(b) for b in parts]) & (level["w"] > .75) & np.isin(level["region"], (0, 8) if parts == ("head",) else (2, 3))
     p = level["p"][take]
     low, high = p[:, 1].min(), p[:, 1].max()
     axis = np.array([np.median(p[:, 0]), (p[:, 2].min() + p[:, 2].max()) / 2])
