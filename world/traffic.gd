@@ -47,7 +47,7 @@ const SNUG := 1.6
 # more, they leave as soon as they are out of the picture: no junction fills up for good.
 const PILE := 10
 # Enough for 19 out of 20 places of the city; elsewhere the nearest ones are bodies.
-const STOCK := {Body.Kind.POLE:30,Body.Kind.TREE:90,Body.Kind.CART:8,Body.Kind.CONE:32,Body.Kind.BARRICADE:6,Body.Kind.SIGNAL:16,
+const STOCK := {Body.Kind.POLE:30,Body.Kind.TREE:140,Body.Kind.CART:8,Body.Kind.CONE:32,Body.Kind.BARRICADE:6,Body.Kind.SIGNAL:16,
 	Body.Kind.BIN:30,Body.Kind.CRATES:20,Body.Kind.BENCH:34,Body.Kind.SIGN:12,Body.Kind.VASE:20,Body.Kind.BOOTH:11,Body.Kind.STALL:12}
 # Metres from the driver: where vehicles show up and where they are given up.
 const CLOSE := 45.0
@@ -524,7 +524,9 @@ func scatter_and_cards(cam: Camera3D) -> void:
 	for i in range(turn,props.size(),16):
 		if props[i].spot:
 			var away := cam.position.distance_to(props[i].position)
-			props[i].stand_in(cards and away>minf(props[i].modelled()*finer,REACH)-(6.0 if props[i].distant else 0.0),cam.position)
+			# A tree is never a card anywhere near: a slow phone does not pull that in.
+			var fine := 1.0 if props[i].kind==Body.Kind.TREE else finer
+			props[i].stand_in(cards and away>minf(props[i].modelled()*fine,REACH)-(6.0 if props[i].distant else 0.0),cam.position)
 
 func can_break() -> bool:
 	var pieces := 0

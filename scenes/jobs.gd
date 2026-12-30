@@ -344,7 +344,9 @@ func time_of(job: Shift.Job) -> String:
 		return "%d:%02d" % [seconds/60,seconds%60]
 	return lang.msg("job_late") % absi(job.extra()) if job.aboard() else "0:00"
 
-func _arrow_points(middle: Vector2,scale_f := 1.0,offset := Vector2.ZERO) -> PackedVector2Array:
+# The outline of the arrow of direction, seen from straight above. The minimap marks the
+# other players with the same one.
+static func dart(scale_f := 1.0) -> PackedVector2Array:
 	# Sleek rounded GPS navigation dart matching the 3D reference silhouette.
 	var corners := [
 		Vector2(0.0,-38.0),
@@ -365,8 +367,14 @@ func _arrow_points(middle: Vector2,scale_f := 1.0,offset := Vector2.ZERO) -> Pac
 		for s in steps+1:
 			var t := float(s)/float(steps)
 			var inv := 1.0-t
-			var local := (p0*(inv*inv)+curr*(2.0*inv*t)+p2*(t*t))*scale_f
-			pts.append(middle+offset+local.rotated(turn)*Vector2(1.0,0.72))
+			pts.append((p0*(inv*inv)+curr*(2.0*inv*t)+p2*(t*t))*scale_f)
+	return pts
+
+# The same, turned to the stop and leaning back over the street.
+func _arrow_points(middle: Vector2,scale_f := 1.0,offset := Vector2.ZERO) -> PackedVector2Array:
+	var pts := dart(scale_f)
+	for i in pts.size():
+		pts[i] = middle+offset+pts[i].rotated(turn)*Vector2(1.0,0.72)
 	return pts
 
 func _arrow_color(app: String) -> Color:

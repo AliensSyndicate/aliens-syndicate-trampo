@@ -11,7 +11,7 @@ const TALL := Vector3(0.55,1.45,0.55)
 const SIDE := 50.0
 const TRUNKS := 64
 # Up to how many metres each thing is drawn. Thick trees become cards at TREE.
-const TREE := 55.0
+const TREE := 100.0
 const REACH := {"bush":70.0,"bloom":65.0,"grass":35.0,"flower":40.0}
 static var data: Data
 

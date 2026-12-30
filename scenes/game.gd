@@ -42,8 +42,6 @@ var menu := preload("menu.gd").new()
 # Only in a match on the network, which is what has an end.
 var clock: Control
 var results: Control
-var notice := ""
-var notice_ends := 0
 # Builds of development have tools that the public one does not show.
 var tools := OS.is_debug_build() and not "--production" in OS.get_cmdline_user_args()
 # The road network over the picture, or as a plan.
@@ -100,9 +98,6 @@ func _ready() -> void:
 		board.add_child(results)
 		results.setup(lang,tour.table)
 		tour.table.lost.connect(func(_why): action("back"))
-		tour.gathering.connect(func(club: String,_at: Vector2):
-			notice = lang.msg("rally") % club
-			notice_ends = Time.get_ticks_msec()+6000)
 	board.add_child(menu)
 	menu.setup(self,tools)
 	arrange()
@@ -466,7 +461,7 @@ func state_of(net: Node) -> String:
 		net.Phase.OVER: return lang.msg("net_over")
 	if net.now-net.began<1200:
 		return lang.msg("net_go")
-	return notice if Time.get_ticks_msec()<notice_ends else ""
+	return ""
 
 func _process(_dt: float) -> void:
 	if not menu.hud:

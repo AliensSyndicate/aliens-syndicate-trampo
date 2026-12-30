@@ -24,9 +24,12 @@ const TILT := 0.065
 const Sheet = preload("sheet.gd")
 const State = preload("../work/job.gd").State
 const Market = preload("../work/market.gd")
+const Jobs = preload("jobs.gd")
 # How far from the middle something still is inside, and where the N goes.
 const INSIDE := 0.43
 const NORTH := 0.46
+# Size of the arrows of the cars, against the one of direction.
+const ARROW := 0.56
 var tour: Node3D
 # One street each: from, to and width, in metres.
 var strips: Array = []
@@ -92,7 +95,7 @@ func setup(scene: Node3D) -> void:
 	north.visible = true
 	for seat in Sheet.CREW.size() if tour.table else 0:
 		others[seat] = Control.new()
-		mark(others[seat],pointer.bind(others[seat],Sheet.CREW[seat]))
+		mark(others[seat],car_arrow.bind(others[seat],Sheet.CREW[seat]))
 	for i in Market.MOST:
 		var ring := Control.new()
 		waiting.append(ring)
@@ -105,7 +108,7 @@ func setup(scene: Node3D) -> void:
 	mark(goal,func():
 		goal.draw_circle(Vector2.ZERO,10.5,INK,true,-1,true)
 		goal.draw_circle(Vector2.ZERO,7.5,Color.WHITE,true,-1,true))
-	mark(arrow,pointer.bind(arrow,Color("ffd426")))
+	mark(arrow,car_arrow.bind(arrow,Color("ffd426")))
 	arrow.visible = true
 	arrow.position = spot(here)
 	follow()
@@ -136,11 +139,17 @@ func mark(sign_of: Control,look: Callable) -> void:
 	sign_of.visible = false
 	sign_of.draw.connect(look)
 
-func pointer(on: Control,tint: Color) -> void:
-	var shape := PackedVector2Array([Vector2(0,-15),Vector2(11,12),Vector2(0,6),Vector2(-11,12)])
+# This player and the others: the arrow of direction of the game as it is seen, short
+# and wide, but flat.
+func car_arrow(on: Control,tint: Color) -> void:
+	var seen := Transform2D(Vector2(ARROW,0),Vector2(0,ARROW*0.72),Vector2.ZERO)
+	var shape := seen*Jobs.dart()
 	on.draw_colored_polygon(shape,tint)
+	var lip := seen*Jobs.dart(0.74)
+	lip.append(lip[0])
+	on.draw_polyline(lip,tint.lightened(0.45),1.8,true)
 	shape.append(shape[0])
-	on.draw_polyline(shape,INK,3,true)
+	on.draw_polyline(shape,tint.darkened(0.55),2.0,true)
 
 func sketch(pen: Node2D) -> void:
 	pen.draw_rect(Rect2(-SPAN/2.0,-SPAN/2.0,SPAN,SPAN),Color.BLACK)
@@ -205,11 +214,11 @@ func meet() -> void:
 		if put(sign_of,at):
 			var nose: Vector3 = -rival.car.global_basis.z
 			sign_of.rotation = ahead.angle_to(Vector2(nose.x,nose.z))
-			sign_of.scale = Vector2.ONE*0.72
+			sign_of.scale = Vector2.ONE*0.85
 			sign_of.modulate.a = 1
 		else:
 			sign_of.rotation = Vector2(0,-1).angle_to(sign_of.position-Vector2(SIDE,SIDE)/2)
-			sign_of.scale = Vector2.ONE*0.5
+			sign_of.scale = Vector2.ONE*0.68
 			sign_of.modulate.a = 0.75
 
 # True when the place is inside. Otherwise the mark waits on the rim.

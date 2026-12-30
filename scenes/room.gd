@@ -73,7 +73,13 @@ func enter() -> void:
 	Router.room = names
 	Router.go(get_tree(),"game")
 
+# While the room fills up the way out says what it does, and is in the thumb's reach.
 func layout() -> void:
+	if screen.leave:
+		screen.leave.text = lang.msg("give_up")
+		screen.leave.custom_minimum_size = Vector2(260,80)
+		screen.leave.size = screen.leave.custom_minimum_size
+		screen.leave.position = safe.end-screen.leave.size-Vector2(32,24)
 	queue_redraw()
 
 func words() -> String:

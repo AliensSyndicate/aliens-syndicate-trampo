@@ -7,6 +7,7 @@ const Preferences = preload("../services/preferences.gd")
 const Vehicle = preload("../world/vehicle.gd")
 const GOLD := Color("ffcc36")
 var lang: RefCounted
+var screen: Control
 var safe := Rect2()
 var box := VBoxContainer.new()
 var field := LineEdit.new()
@@ -29,8 +30,9 @@ class Seats:
 			else:
 				draw_rect(at,Color("3a4068"),false,3)
 
-func setup(screen: Control) -> void:
-	lang = screen.lang
+func setup(over: Control) -> void:
+	screen = over
+	lang = over.lang
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(box)
 	box.add_theme_constant_override("separation",20)
@@ -45,7 +47,7 @@ func setup(screen: Control) -> void:
 		field.add_theme_font_size_override("font_size",28)
 		field.size_flags_horizontal = SIZE_SHRINK_BEGIN
 		box.add_child(field)
-	enter = screen.button("net_connect",dial)
+	enter = over.button("net_connect",dial)
 	enter.custom_minimum_size = Vector2(300,64)
 	enter.add_theme_font_size_override("font_size",24)
 	enter.reparent(box)
@@ -108,6 +110,8 @@ func _exit_tree() -> void:
 
 func layout() -> void:
 	box.position = safe.position+Vector2(safe.size.x*0.08,130)
+	if screen.leave:
+		screen.leave.text = lang.msg("give_up")
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("111529"))

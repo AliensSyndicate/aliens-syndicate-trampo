@@ -5,7 +5,7 @@
 # VERBOSE=1 shows every check. REAL=1 draws the city and runs at the speed of the clock,
 # to watch a suite or to measure: then the [perf] lines are shown too.
 cd "$(dirname "$0")/.."
-app=org.godotengine.trampo.local
+app=com.alienssyndicate.trampo
 adb=$(command -v adb || echo "$HOME/Library/Android/sdk/platform-tools/adb")
 out=$(mktemp -d)
 "$adb" start-server >/dev/null 2>&1

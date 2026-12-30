@@ -45,7 +45,6 @@ var net: Node = preload("../services/scene_router.gd").session
 # Who the match is: the network, the local one or nobody.
 var table: Node
 const Rally = preload("../net/rally.gd")
-signal gathering(club: String,at: Vector2)
 var rallied := false
 # In such a match the menu stops this car, and nothing else.
 var menu := false
@@ -246,9 +245,7 @@ func rally() -> void:
 		return
 	rallied = on
 	if on:
-		var at: Vector2 = crowd.gather_fans(plan.club,plan.spot)
-		if at!=Vector2.INF:
-			gathering.emit(Rally.CLUBS[plan.club],at)
+		crowd.gather_fans(plan.club,plan.spot)
 	else:
 		crowd.disband()
 

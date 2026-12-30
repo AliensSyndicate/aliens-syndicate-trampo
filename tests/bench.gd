@@ -150,6 +150,8 @@ func change(name: String,on: bool) -> void:
 		"scatterless": tour.traffic.scatter.visible = not on
 		# As it was before the models of the kit: trees of boxes and nothing else growing.
 		"oldveg": old_vegetation(on)
+		# Trees become cards as close as they did at first.
+		"neartrees": preload("../world/view/ranges.gd").open().tree = PackedFloat32Array([40.0 if on else 80.0])
 		# Every vehicle worked out as if it were beside the player.
 		"untiered":
 			Tiers.near = 9999.0 if on else 40.0
