@@ -223,6 +223,8 @@ class Spot:
 	var host: Object
 	# Nothing stands there until this time of the match.
 	var back := 0.0
+	# A tree too big to be broken took its place: see world/flora/flora.gd.
+	var gone := false
 
 	# Where the middle of something that tall is, standing there.
 	func frame(tall: float) -> Transform3D:

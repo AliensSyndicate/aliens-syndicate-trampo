@@ -5,18 +5,19 @@ extends "sheet.gd"
 # corners on the left spanning the first two lines, and uses the same rounded logo
 # (with no white border) as the moving marker along the progress bar.
 const Shift = preload("../work/shift.gd")
+const Pedal = preload("pedal.gd")
 const State = Shift.State
 const Market = preload("../work/market.gd")
 const NAMES := {"69":"69","ifome":"iFome","mercado":"Mercado"}
 const LOGOS := {
-	"69": preload("res://69.svg"),
-	"ifome": preload("res://iFome.svg"),
-	"mercado": preload("res://mercado-aberto.svg"),
+	"69": preload("res://art/empresas/69.svg"),
+	"ifome": preload("res://art/empresas/iFome.svg"),
+	"mercado": preload("res://art/empresas/mercado-aberto.svg"),
 }
-const WIDE := 312.0
-const TALL := 146.0
+const WIDE := 344.0
+const TALL := 188.0
 const STACK_PEEK := 30.0
-const BTN_H := 38.0
+const BTN_H := 50.0
 const GAP := 6.0
 const LINE := 92.0
 const SLATE := Color("334155")
@@ -26,6 +27,9 @@ const CARD_ALPHA := 0.78
 const DISTANT := 700.0
 const CHEER := 2.8
 const SORRY := 1.8
+# The sign over the middle of a stop: how far it is seen, and the least it shrinks to.
+const SEEN := 90.0
+const SMALL := 0.7
 var tour: Node3D
 var work: Shift
 var minimap: Control
@@ -37,6 +41,7 @@ var cheer := 0.0
 var flash := 0.0
 var sorry := 0.0
 var regret := ""
+var regret_app := "69"
 var slots: Array[Shift.Job] = []
 var _card_bg := StyleBoxFlat.new()
 var _card_border := StyleBoxFlat.new()
@@ -79,13 +84,14 @@ func setup(language: RefCounted,scene: Node3D,map: Control) -> void:
 	work.offered.connect(func(_job): flash = 1)
 	work.taken.connect(func(job):
 		if work.asked==job.id:
-			lament("offer_taken",SORRY))
-	work.failed.connect(func(_job,fetched): lament("job_expired" if fetched else "job_missed",CHEER))
+			lament(job.app,"offer_taken",SORRY))
+	work.failed.connect(func(job,fetched): lament(job.app,"job_expired" if fetched else "job_missed",CHEER))
 	tour.restarted.connect(func():
 		cheer = 0
 		sorry = 0)
 
-func lament(key: String,seconds: float) -> void:
+func lament(app: String,key: String,seconds: float) -> void:
+	regret_app = app
 	regret = lang.msg(key)
 	sorry = seconds
 
@@ -103,6 +109,9 @@ func busy() -> Array:
 		taken.append([task_card().grow(10),false])
 	if guiding():
 		taken.append([Rect2(size.x/2-80,90,160,146),false])
+	var sign_box := sign_place()
+	if sign_box.has_area():
+		taken.append([sign_box,false])
 	return taken
 
 func offering() -> bool:
@@ -160,6 +169,8 @@ func guiding() -> bool:
 func _draw() -> void:
 	if not work:
 		return
+	# Under everything else: it belongs to the street.
+	draw_stop_sign()
 	if offering():
 		for k in range(slots.size()-1,-1,-1):
 			if slots[k]:
@@ -248,29 +259,30 @@ func draw_offer(job: Shift.Job,box: Rect2,depth: int) -> void:
 	# Peeking queued offers: small rounded logo on the left + pay beside it.
 	if depth>0:
 		_draw_rounded_logo(Rect2(px,box.position.y+5.0,20.0,20.0),job.app,5.0,alpha)
-		text(Vector2(px+28.0,box.position.y+4.0),pay,17,Color(INK,alpha))
+		text(Vector2(px+28.0,box.position.y+3.0),pay,19,Color(INK,alpha))
 		return
 
 	# Front card: rounded company logo on the left spanning the first two lines.
-	var logo_s := 44.0
+	var logo_s := 52.0
 	_draw_rounded_logo(Rect2(px,box.position.y+14.0,logo_s,logo_s),job.app,10.0,alpha)
 	var tx := px+logo_s+12.0
 	var tw := right_x-tx
 	# Line 1: bold pay value.
-	text(Vector2(tx,box.position.y+12.0),pay,20,INK,tw)
-	# Line 2: distance chip + compact route text.
+	text(Vector2(tx,box.position.y+10.0),pay,25,INK,tw)
+	# Line 2: distance chip and where from. Line 3: where to, in a line of its own.
 	var away: float = Vector2(tour.car.position.x,tour.car.position.z).distance_to(job.from.place)
 	var chip_txt: String = lang.msg("metres") % (roundi(job.length/10)*10)
-	var chip_w := width(chip_txt,12)+12.0
-	var chip := Rect2(tx,box.position.y+39.0,chip_w,19.0)
+	var chip_w := width(chip_txt,15)+14.0
+	var chip := Rect2(tx,box.position.y+46.0,chip_w,24.0)
 	draw_style_box(_chip_bg,chip)
-	text(Vector2(chip.position.x,chip.position.y+1.5),chip_txt,12,INK,chip.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-	var route_txt := "%s → %s" % [job.from.title,job.to.title]
-	text(Vector2(chip.end.x+7.0,chip.position.y+1.5),route_txt,12,RED if away>DISTANT else SLATE,tw-chip_w-7.0)
+	text(Vector2(chip.position.x,chip.position.y+2.0),chip_txt,15,INK,chip.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+	var route_col := RED if away>DISTANT else SLATE
+	text(Vector2(chip.end.x+8.0,chip.position.y+2.0),job.from.title,15,route_col,tw-chip_w-8.0)
+	text(Vector2(tx,box.position.y+74.0),"→ %s" % job.to.title,15,route_col,tw)
 
 	# Progress bar with rounded company logo marker (no white border).
 	var part := clampf(job.patience/Market.PATIENCE,0.0,1.0)
-	_draw_bolt_track(px,right_x,box.position.y+76.0,part,app_col,job.app)
+	_draw_bolt_track(px,right_x,box.position.y+108.0,part,app_col,job.app)
 
 	# Tall rounded Accept button in the company's color, respecting card padding (14px).
 	var btn := Rect2(px,box.end.y-14.0-BTN_H,inner_w,BTN_H)
@@ -279,21 +291,12 @@ func draw_offer(job: Shift.Job,box: Rect2,depth: int) -> void:
 	_btn_bg.bg_color = btn_col
 	draw_style_box(_btn_bg,btn)
 	var btn_label: String = "…" if chosen else lang.msg("offer_btn_accept")
-	var btn_y := btn.position.y+(btn.size.y-font.get_height(16))*0.5
-	text(Vector2(btn.position.x,btn_y),btn_label,16,btn_fg,btn.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+	var btn_y := btn.position.y+(btn.size.y-font.get_height(21))*0.5
+	text(Vector2(btn.position.x,btn_y),btn_label,21,btn_fg,btn.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 
 func draw_sorry() -> void:
 	var fade := clampf(sorry*4,0,1)
-	var words := regret
-	var wide := maxf(230.0,width(words,18)+40.0)
-	var box := Rect2(Vector2(size.x/2-wide/2,248),Vector2(wide,52))
-	_card_shd.bg_color = Color(INK,0.18*fade)
-	draw_style_box(_card_shd,Rect2(box.position+Vector2(1.5,3.0),box.size))
-	_card_bg.bg_color = Color(PAPER.r,PAPER.g,PAPER.b,CARD_ALPHA*fade)
-	_card_bg.border_color = Color(INK,0.22*fade)
-	_card_bg.set_border_width_all(1)
-	draw_style_box(_card_bg,box)
-	text(box.position+Vector2(0,14),words,18,Color(INK,fade),box.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+	draw_sign(Vector2(size.x/2,338),1.0,regret_app,lang.msg("zone_lost"),regret,23,"",Color.WHITE,fade)
 
 func draw_task() -> void:
 	var job := work.job
@@ -383,7 +386,7 @@ func draw_arrow() -> void:
 	var txt_y := box.position.y+(box.size.y-font.get_height(fsize))*0.5+font.get_ascent(fsize)
 	draw_string(font,Vector2(box.position.x,txt_y).round(),words,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,fsize,INK)
 	var middle := Vector2(size.x/2.0,104.0)
-	var base := _arrow_color(work.job.app)
+	var base: Color = Shift.TINT[work.job.app]
 	var depth := Vector2(0.0,10.0)
 	var top := _arrow_points(middle,1.0,Vector2.ZERO)
 	var bot := _arrow_points(middle,1.0,depth)
@@ -413,6 +416,74 @@ func draw_arrow() -> void:
 	top_loop.append(top[0])
 	draw_polyline(top_loop,base.darkened(0.50),1.4,true)
 
+# What the sign says: the small tag and the words under it.
+func sign_words() -> Array:
+	var job := work.job
+	var start := job.state in [State.COLLECT,State.LOADING]
+	var line := "job_wait" if job.state in [State.LOADING,State.UNLOADING] else ("zone_get_" if start else "zone_drop_")+job.app
+	return [lang.msg("zone_start" if start else "zone_end"),lang.msg(line)]
+
+# Where the sign is on the screen, or nothing while the stop is far or out of sight.
+func sign_place() -> Rect2:
+	if not work or not work.mark.visible or not work.job or not work.job.active() or tour.aerial:
+		return Rect2()
+	var cam := get_viewport().get_camera_3d()
+	var stop := work.job.target()
+	var at := Vector3(stop.place.x,stop.high+2.6,stop.place.y)
+	var away := Vector2(tour.car.position.x,tour.car.position.z).distance_to(stop.place)
+	if away>SEEN or cam.is_position_behind(at):
+		return Rect2()
+	var foot := cam.unproject_position(at)
+	if foot.x<0 or foot.x>size.x:
+		return Rect2()
+	# Clear of the arrow at the top and of the speed at the bottom.
+	foot.y = clampf(foot.y,290.0,size.y-220.0)
+	var scale_f := lerpf(1.0,SMALL,clampf((away-15.0)/(SEEN-15.0),0.0,1.0))
+	var words := sign_words()
+	var wide := maxf(width(words[1],23),width(words[0],15))+32.0
+	return Rect2(foot-Vector2(wide/2,128)*scale_f,Vector2(wide,128)*scale_f)
+
+func draw_stop_sign() -> void:
+	var box := sign_place()
+	if not box.has_area():
+		return
+	var words := sign_words()
+	draw_sign(Vector2(box.get_center().x,box.end.y),box.size.y/128.0,work.job.app,words[0],words[1],23)
+
+# A rounded hexagon like those of the buttons, in the color of the company, the tag under
+# it and the words on black, with a second line when there is one. The foot is the
+# middle of the bottom of the tag and words, when there is only one line.
+func draw_sign(foot: Vector2,scale_f: float,app: String,tag: String,words: String,pixels: int,
+		extra := "",extra_color := Color.WHITE,fade := 1.0) -> void:
+	var tint := Color(Shift.TINT[app],fade)
+	var ink := Color(INK,fade)
+	var on_tint := ink if tint.get_luminance()>0.48 else Color(1,1,1,fade)
+	var tall := pixels+13.0+(24.0 if extra else 0.0)
+	var wide := maxf(maxf(width(words,pixels),width(tag,15)),width(extra,16))+32.0
+	draw_set_transform(foot.round(),0.0,Vector2.ONE*scale_f)
+	var middle := Vector2(0,-98)
+	var outer := Pedal.hex_points(middle,31.0)
+	draw_colored_polygon(outer,tint)
+	outer.append(outer[0])
+	draw_polyline(outer,ink,4.0,true)
+	var inner := Pedal.hex_points(middle,18.0)
+	# Its lower half is solid: from the point at the right, round the bottom, to the left.
+	var low := PackedVector2Array()
+	for p in inner:
+		if p.y>=middle.y:
+			low.append(p)
+	draw_colored_polygon(low,ink)
+	inner.append(inner[0])
+	draw_polyline(inner,ink,3.5,true)
+	var tag_w := width(tag,15)+28.0
+	draw_rect(Rect2(-tag_w/2,-64,tag_w,28),tint)
+	text(Vector2(-tag_w/2,-61),tag,15,on_tint,tag_w,HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(Rect2(-wide/2,-36,wide,tall),Color(Color("0b0d11"),fade))
+	text(Vector2(-wide/2,-34),words,pixels,Color(1,1,1,fade),wide,HORIZONTAL_ALIGNMENT_CENTER)
+	if extra:
+		text(Vector2(-wide/2,-36+pixels+10.0),extra,16,Color(extra_color,fade),wide,HORIZONTAL_ALIGNMENT_CENTER)
+	draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
+
 func draw_place() -> void:
 	if not work.job or not work.job.active():
 		return
@@ -429,17 +500,5 @@ func draw_cheer() -> void:
 	var bonus_txt := ""
 	if last.bonus!=0:
 		bonus_txt = lang.msg("job_quick" if last.bonus>0 else "job_was_late") % absi(last.bonus)
-	var wide := maxf(220.0,maxf(width(words,36),width(bonus_txt,14))+52.0)
-	var tall := 88.0 if bonus_txt!="" else 68.0
-	var box := Rect2(Vector2(size.x/2-wide/2,216-14*(1-fade)),Vector2(wide,tall))
-	_card_shd.bg_color = Color(INK,0.18*fade)
-	draw_style_box(_card_shd,Rect2(box.position+Vector2(1.5,3.0),box.size))
-	_card_bg.bg_color = Color(PAPER.r,PAPER.g,PAPER.b,CARD_ALPHA*fade)
-	_card_bg.border_color = Color(TEAL if last.bonus>=0 else RED,0.85*fade)
-	_card_bg.set_border_width_all(2)
-	draw_style_box(_card_bg,box)
-	if bonus_txt!="":
-		text(box.position+Vector2(0,9),bonus_txt,14,Color(Color("077a5d") if last.bonus>=0 else RED,fade),box.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-		text(box.position+Vector2(0,29),words,36,Color(INK,fade),box.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-	else:
-		text(box.position+Vector2(0,14),words,36,Color(INK,fade),box.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+	draw_sign(Vector2(size.x/2,330-14*(1-fade)),1.0,last.app,lang.msg("zone_done"),words,34,
+		bonus_txt,TEAL if last.bonus>=0 else Color("ff8a80"),fade)

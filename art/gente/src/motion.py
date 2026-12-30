@@ -2,6 +2,7 @@
 kinematics, anticipation, the wave that runs through the body after a jolt and
 spring physics for loose parts. Everything is baked into matrices per frame."""
 import numpy as np
+import mocap
 from shape import turn, unit, V, curve
 
 FPS = 48
@@ -113,6 +114,8 @@ class Person:
         s.cane, s.bag, s.broom, s.seated, s.width, s.kid, s.lively = cane, bag, broom, seated, width, kid, lively
         s.rest_out = 35.5
         s.tumbles = tumbles
+        s.sole = sole
+        s.name = ""
         s.misses = []
         s.staff = staff
         s.learn(sole)
@@ -734,7 +737,8 @@ class Person:
             f = s.gait(hands="parcel"); out["carry"] = (f, FPS, True, s.travel)
         if s.tumbles:
             out["tumble"] = (s.tumble(), CALM, False, 0)
-        return out
+        # The movements from Mixamo take the place of these wherever they fit.
+        return mocap.apply(s, out)
 
 STYLE = dict(tourist=dict(pace=.9, swing=.9), cook=dict(swing=1.15, bounce=1.2), clerk=dict(pace=1.15, stride=1.44), director=dict(pace=1.12, swing=.8, stride=1.30), grandpa=dict(stoop=17, stride=.86, pace=.86, swing=.5, bounce=.6, cane=True, lively=.8),
              grandma=dict(stoop=13, stride=.84, pace=.88, swing=.5, bounce=.6, bag=True, lively=.85), skater=dict(tumbles=True, stoop=6, pace=.95, swing=1.1, bounce=1.35), student=dict(tumbles=True, pace=1.05, bounce=1.2), boy=dict(tumbles=True, pace=1.25, bounce=1.5, swing=1.25, kid=True, lively=1.15),

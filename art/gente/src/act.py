@@ -20,7 +20,9 @@ def performer(name, d):
         if STYLE[name].get("cane") or STYLE[name].get("broom"):
             stick = fine["p"][only("prop")]
             staff = stick[stick[:, 1] < stick[:, 1].min() + .05] - np.asarray(joints["prop"])
-        return Person(joints, HEIGHT[name], sole=sole, staff=staff, **STYLE[name])
+        who = Person(joints, HEIGHT[name], sole=sole, staff=staff, **STYLE[name])
+        who.name = name
+        return who
     if name == "pigeon":
         return Bird(joints)
     return Beast(joints, name == "cat", dict(dog=.72, pup=.38, cat=.44)[name], fine["p"][only("hockL")] - np.asarray(joints["end:hockL"]), fine["p"][only("foreL")] - np.asarray(joints["end:foreL"]))

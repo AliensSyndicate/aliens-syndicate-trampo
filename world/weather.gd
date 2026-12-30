@@ -128,6 +128,7 @@ func show_sky() -> void:
 	e.fog_depth_begin = base.near-60.0*heavy
 	e.adjustment_saturation = base.saturation-0.1*cloud
 	RenderingServer.global_shader_parameter_set("street_wet",tour.stage.sky.wet if tour.stage.sky else rain)
+	RenderingServer.global_shader_parameter_set("wind",0.25+0.2*cloud+0.55*rain)
 	# Outside a match nobody decides the weather: whoever asks for one keeps it.
 	if tour.stage.sky and tour.table:
 		tour.stage.sky.set_weather(rain,0.15+0.35*rain,0.3 if rain>0.6 else 0.0)

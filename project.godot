@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="TRAMPO"
-config/icon="res://icon.svg"
+config/icon="res://art/icone/icon.svg"
 config/project_settings_override.trampo_local="user://tests.cfg"
 run/main_scene="res://scenes/loading.tscn"
 config/quit_on_go_back=false
@@ -24,6 +24,10 @@ locale/fallback="en"
 
 [shader_globals]
 
+wind={
+"type": "float",
+"value": 0.25
+}
 street_wet={
 "type": "float",
 "value": 0.0

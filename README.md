@@ -1,6 +1,6 @@
 # TRAMPO · Start
 
-Godot 4.8 stable, GDScript, Mobile, landscape 1280×720 com expansão e margens da área segura. A fonte oficial de requisitos é o [GDD 3.0](TRAMPO_GDD_v3.0.md), e este trecho cobre a seção 25. Game agora inclui o trecho experimental e os quatro veículos.
+Godot 4.8 stable, GDScript, Mobile, landscape 1280×720 com expansão e margens da área segura. A fonte oficial de requisitos é o [GDD 3.0](docs/TRAMPO_GDD_v3.0.md), e este trecho cobre a seção 25. Game agora inclui o trecho experimental e os quatro veículos.
 
 ## Rodar no Mac
 
@@ -329,7 +329,7 @@ Entre 230 e 270 pessoas e animais de 20 tipos vivem nas calçadas em volta do jo
 
 ### Refazer os personagens
 
-Tudo é gerado por código em art/gente/src, com o Blender em segundo plano. art/gente/pranchas mostra cada tipo de frente, lado e costas. A ordem é desenho e modelo (cast.py, figure.py, wardrobe.py, animals.py), esqueleto e animações (motion.py, instinct.py), gravação (act.py), empacotamento (pack.py) e importação no Godot (importer.gd). O resultado são world/crowd/cast.res e world/crowd/pages.png. O pack.py grava pages.png na pasta de saída: copie para world/crowd e rode `tools/godot --headless --import`, senão a pintura sai trocada. Os olhos, o nariz e a boca são pintados em paint_head, em figure.py.
+Os modelos são gerados por código em art/gente/src, com o Blender em segundo plano. Boa parte dos movimentos das pessoas vem do Mixamo: os FBX ficam em art/gente/mixamo, fora do git por causa da licença, capture.py os lê e mocap.py os põe no esqueleto. Sem essa pasta, a geração usa só os movimentos feitos por código. art/gente/pranchas mostra cada tipo de frente, lado e costas. A ordem é desenho e modelo (cast.py, figure.py, wardrobe.py, animals.py), esqueleto e animações (motion.py, instinct.py), gravação (act.py), empacotamento (pack.py) e importação no Godot (importer.gd). O resultado são world/crowd/cast.res e world/crowd/pages.png. O pack.py grava pages.png na pasta de saída: copie para world/crowd e rode `tools/godot --headless --import`, senão a pintura sai trocada. Os olhos, o nariz e a boca são pintados em paint_head, em figure.py.
 
 ### Testes da multidão
 

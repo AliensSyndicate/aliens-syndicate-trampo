@@ -31,15 +31,7 @@ func layout() -> void:
 	super.layout()
 	lay_sheet()
 
-# Building the street holds the screen for a moment: say so before it starts.
+# There is one game: a match. Its room fills up first.
 func enter() -> void:
-	# There is one game: a match. With a server it is on the network.
-	if not Env.MATCHES.is_empty():
-		open(preload("lobby.gd"))
-		return
-	Router.simulate = true
-	play.mouse_filter = MOUSE_FILTER_IGNORE
-	play.text = lang.msg("loading")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	Router.go(get_tree(),"game")
+	# With a server it is on the network.
+	open(preload("room.gd") if Env.MATCHES.is_empty() else preload("lobby.gd"))

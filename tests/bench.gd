@@ -25,6 +25,9 @@ const SCENES := {
 	caos=["Avenida Paulista","",0.45,true,8.6,"nitro"],
 	giro=["Avenida São João","solo",0.3,false,3.0,"spin"],
 	masp=["Avenida Paulista","",0.05,false,4.5,""],
+	# The green squares: a place of the map instead of a street, see line_of().
+	se=["@0,0","",0.0,false,0.0,"spin"],
+	republica=["@-635,45","",0.0,false,0.0,"spin"],
 }
 var tour: Node3D
 var car: CharacterBody3D
@@ -145,6 +148,8 @@ func change(name: String,on: bool) -> void:
 			for c in tour.stream.cells.values():
 				tour.stream.dress(c)
 		"scatterless": tour.traffic.scatter.visible = not on
+		# As it was before the models of the kit: trees of boxes and nothing else growing.
+		"oldveg": old_vegetation(on)
 		# Every vehicle worked out as if it were beside the player.
 		"untiered":
 			Tiers.near = 9999.0 if on else 40.0
@@ -161,8 +166,32 @@ func change(name: String,on: bool) -> void:
 		"heavy": load_on = on
 		"skyless": cam.environment = tour.aerial_sky if on else null
 
+func old_vegetation(on: bool) -> void:
+	var Body = preload("../world/traffic_body.gd")
+	var Flora = preload("../world/flora/flora.gd")
+	for node in tour.get_children():
+		if node.get_script()==Flora:
+			node.visible = not on
+	var box: ArrayMesh = Body.outline(Body.Kind.TREE,Color.WHITE,1).commit()
+	for variant in Flora.open().thin.size():
+		var look: Dictionary = Body.tree(variant)
+		if on:
+			look = {whole=box,parts=look.parts,card=Body.picture(Body.Kind.TREE,Color.WHITE),lean=box}
+		Body.library[[Body.Kind.TREE,Color.WHITE,variant]] = look
+	for prop in tour.traffic.props:
+		if prop.kind==Body.Kind.TREE and prop.key.size()>2:
+			prop.model.mesh = Body.library[prop.key].whole
+			prop.distant = false
+	for patch in tour.traffic.scatter.patches:
+		if patch.many.use_custom_data:
+			patch.many.mesh = box if on else Flora.open().far
+
 func line_of(title: String) -> PackedVector3Array:
 	var s: Array = SCENES[title]
+	if s[0].begins_with("@"):
+		var xz: PackedFloat64Array = s[0].substr(1).split_floats(",")
+		var at := Vector3(xz[0],preload("../world/soil.gd").height(Vector2(xz[0],xz[1])),xz[1])
+		return PackedVector3Array([at,at+Vector3.FORWARD*6])
 	var best := PackedVector3Array()
 	var line := PackedVector3Array()
 	for e in tour.network.edges:

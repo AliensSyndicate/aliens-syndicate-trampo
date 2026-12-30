@@ -33,13 +33,16 @@ class Card:
 		draw_colored_polygon([far-Vector2(8,0),far+Vector2(8,0),phone.position+phone.size*Vector2(0.68,1),phone.position+phone.size*Vector2(0.32,1)],Color("2b3152"))
 		var key := Vector2(phone.size.x*0.145,phone.size.y*0.3)
 		for i in 2:
-			for k in 2:
-				var x := 12+k*(key.x+6) if i==0 else phone.size.x-12-key.x*2-6+k*(key.x+6)
+			for k in sides[i].size():
+				var x: float = 12+k*(key.x+6) if i==0 else phone.size.x-6-(sides[i].size()-k)*(key.x+6)
 				var at := phone.position+Vector2(x,phone.size.y-key.y-12)
 				draw_rect(Rect2(at,key),GOLD)
-				var name_of: String = sides[i][k]
+				var name_of: String = sides[i][k].trim_suffix("2")
 				var pixels := 24 if name_of in ["left","right"] else 16
 				draw_string(font,at+Vector2(0,key.y/2+pixels*0.36),words[name_of],HORIZONTAL_ALIGNMENT_CENTER,key.x,pixels,NIGHT)
+		var bar := Rect2(phone.position+Vector2((phone.size.x-key.x)/2,phone.size.y-key.y*0.6-12),Vector2(key.x,key.y*0.6))
+		draw_rect(bar,GOLD)
+		draw_string(font,bar.position+Vector2(0,bar.size.y/2+16*0.36),words.nitro,HORIZONTAL_ALIGNMENT_CENTER,key.x,16,NIGHT)
 
 func setup(screen: Control) -> void:
 	lang = screen.lang
@@ -89,8 +92,9 @@ func layout() -> void:
 	if safe.size==Vector2.ZERO:
 		return
 	var gap := 20.0
-	var wide := minf((safe.size.x-gap)/2,560)
-	var from := safe.position.x+(safe.size.x-wide*2-gap)/2
+	var many := cards.size()
+	var wide := minf((safe.size.x-gap*(many-1))/many,560)
+	var from := safe.position.x+(safe.size.x-wide*many-gap*(many-1))/2
 	var tall := minf(safe.size.y-96-44-64-48,360)
 	title.position = Vector2(from,safe.position.y+100)
 	for i in cards.size():
@@ -99,8 +103,8 @@ func layout() -> void:
 		card.size = Vector2(wide,tall)
 	for i in 2:
 		var b: Button = [graphics,vibration][i]
-		b.position = Vector2(from+8+i*(wide+gap),safe.position.y+144+tall+24)
-		b.size = Vector2(minf(wide-16,360),64)
+		b.position = Vector2(from+8+i*(360+gap),safe.position.y+144+tall+24)
+		b.size = Vector2(360,64)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),NIGHT)

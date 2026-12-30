@@ -10,6 +10,7 @@ const Grid = preload("grid.gd")
 const Names = preload("names.gd")
 const Car = preload("../world/car.gd")
 const Body = preload("../world/traffic_body.gd")
+const Router = preload("../services/scene_router.gd")
 const Vehicle = preload("../world/vehicle.gd")
 const Pilot = preload("pilot.gd")
 const Phase = Match.Phase
@@ -75,7 +76,10 @@ func deal() -> void:
 		b.car.queue_free()
 	bots.clear()
 	rivals.clear()
-	names = [""]+Names.draw(SEATS-1,random)
+	# Who came in on the screen before the street is already here: no second wait.
+	var ready := not Router.room.is_empty()
+	names = [""]+(Router.room if ready else Names.draw(SEATS-1,random))
+	Router.room = []
 	places = Grid.deal(random)
 	desk.order = [seat]
 	desk.purses = PackedInt32Array()
@@ -85,7 +89,7 @@ func deal() -> void:
 	for i in SEATS:
 		roster.append([VACANT,0])
 	roster[seat] = [Vehicle.NAMES.find(Vehicle.chosen().id),3]
-	enter(Phase.WAITING,GATHER)
+	enter(Phase.WAITING,0.0 if ready else GATHER)
 	tour.restart()
 
 func enter(next: int,seconds: float) -> void:

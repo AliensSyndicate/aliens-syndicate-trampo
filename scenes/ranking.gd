@@ -1,20 +1,17 @@
 extends "sheet.gd"
-# Match leaderboard in the top right corner: bold outlined "Classificação" title,
-# then uniform-width borderless frosted rows with a pointy-top rounded hexagon for
+# Match leaderboard in the top right corner: uniform-width borderless frosted rows with a pointy-top rounded hexagon for
 # the rank number, a circular seat avatar nestled inside the left pill cap, the
 # player name, and the right-aligned R$ purse. The local player's hexagon and pill
 # are highlighted in bright mint-teal; overtakes animate smoothly.
-const WIDE := 224.0
-const HEAD := 25.0
-const LINE := 24.5
-const PILL_H := 21.5
-const HEX_R := 11.8
+const WIDE := 290.0
+const LINE := 31.0
+const PILL_H := 28.5
+const HEX_R := 15.2
 const HEX_GAP := 2.0
 const NAME_GAP := 7.0
 const PAD_R := 9.0
-const TITLE_SIZE := 17
-const RANK_SIZE := 13
-const LETTERS := 13
+const RANK_SIZE := 19
+const LETTERS := 19
 const VACANT := 255
 # Seconds between two looks, that new money shines, and speed of rank swaps.
 const LOOK := 0.2
@@ -25,7 +22,7 @@ const OTHER_BG := Color(0.95, 0.965, 0.985, 0.86)
 const DIM_BG := Color(0.95, 0.965, 0.985, 0.42)
 var net: Node
 var work: Node
-# Right end and top of the list (including the title header).
+# Right end and top of the list.
 var corner := Vector2.ZERO
 var rows := []
 var wait := 0.0
@@ -50,7 +47,7 @@ func place(at: Vector2) -> void:
 	queue_redraw()
 
 func height_of(count: int) -> float:
-	return HEAD+LINE*count
+	return LINE*count
 
 func box() -> Rect2:
 	return Rect2(corner-Vector2(WIDE,0),Vector2(WIDE,height_of(rows.size())))
@@ -176,12 +173,6 @@ static func _hex_points(center: Vector2,r: float,cut := 0.24) -> PackedVector2Ar
 
 func _draw() -> void:
 	draw_set_transform(corner,0.0,Vector2.ONE)
-	var title: String = lang.msg("ranking_title")
-	var title_y := font.get_ascent(TITLE_SIZE)-1.0
-	var title_at := Vector2(-WIDE+1.0,title_y).round()
-	draw_string_outline(font,title_at,title,HORIZONTAL_ALIGNMENT_LEFT,-1,TITLE_SIZE,4,INK)
-	draw_string(font,title_at,title,HORIZONTAL_ALIGNMENT_LEFT,-1,TITLE_SIZE,Color.WHITE)
-
 	var hex_w := HEX_R*sqrt(3.0)
 	var pill_x := -WIDE+hex_w+HEX_GAP
 	var pill_w := WIDE-(hex_w+HEX_GAP)
@@ -203,7 +194,7 @@ func _draw() -> void:
 		var pos_y: float = slot_y.get(seat,float(idx))
 		var boost: float = flash.get(seat,0.0)
 		var slide_x := -6.0*sin(boost*PI) if moving_up.get(seat,false) and boost>0 else 0.0
-		var mid_y := HEAD+LINE*pos_y+LINE*0.5
+		var mid_y := LINE*pos_y+LINE*0.5
 		var pulse := 0.0
 		if me and shine>0:
 			pulse = maxf(pulse,0.75*shine/SHINE)
@@ -237,7 +228,7 @@ func _draw() -> void:
 			seat_col.a = 0.48
 		draw_circle(avatar_c,avatar_r,seat_col,true,-1,true)
 		var seat_num := str(seat+1)
-		var seat_fs := 9 if seat_num.length()>1 else 10
+		var seat_fs := 14 if seat_num.length()>1 else 16
 		var seat_y := mid_y-font.get_height(seat_fs)*0.5+font.get_ascent(seat_fs)
 		draw_string(font,Vector2(avatar_c.x-avatar_r,seat_y).round(),seat_num,HORIZONTAL_ALIGNMENT_CENTER,avatar_r*2.0,seat_fs,text_col)
 

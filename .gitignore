@@ -13,3 +13,6 @@ __pycache__/
 /art/fleet/
 # Prototype voices of macOS: see tools/voices.py. Not to be distributed.
 audio/banco/gente/fala_*
+
+# Animações do Mixamo: a licença não permite redistribuir os arquivos soltos
+art/gente/mixamo/

@@ -5,9 +5,12 @@ static var play_text := ""
 static var session: Node
 # The match is played on this phone, with made-up players: see net/local_match.gd.
 static var simulate := false
+# The names of the others in the room just filled, for that match: see scenes/room.gd.
+static var room: Array = []
 
 static func leave() -> void:
 	simulate = false
+	room = []
 	if is_instance_valid(session):
 		session.quit()
 	session = null

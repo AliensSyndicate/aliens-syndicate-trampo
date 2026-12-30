@@ -141,6 +141,7 @@ func _ready() -> void:
 	var network: Network = load(Network.HERE)
 	streets = Streets.open(network)
 	traffic.settle_in(streets)
+	add_child(preload("../world/flora/flora.gd").new(false))
 	traffic.ruins.changed.connect(func(e: RefCounted):
 		if playing:
 			tell_all(ruin([e],traffic.gust),true))

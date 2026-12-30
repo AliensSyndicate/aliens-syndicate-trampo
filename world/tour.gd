@@ -9,6 +9,7 @@ const Streets = preload("streets.gd")
 const Walks = preload("crowd/walks.gd")
 const Profile = preload("view/profile.gd")
 const Traffic = preload("traffic.gd")
+const Flora = preload("flora/flora.gd")
 const VehicleMaterials = preload("materials/vehicle_materials.gd")
 # The automatic drives start near these places.
 const SIGHTS := [Vector2(-470,688),Vector2(-556,-141),Vector2(-251,-351),Vector2(205,300)]
@@ -77,7 +78,6 @@ var aerial_sky: Environment
 
 func _ready() -> void:
 	var labels := preload("city_labels.gd").new()
-	labels.markers = $"../Centro".markers
 	add_child(labels)
 	aerial_sky = $"../World".environment.duplicate()
 	aerial_sky.fog_enabled = false
@@ -93,7 +93,7 @@ func _ready() -> void:
 		table = preload("../net/local_match.gd").new()
 		table.tour = self
 	car.collision_layer = 4
-	car.collision_mask = 17
+	car.collision_mask = 17|Flora.TRUNKS
 	add_child(car)
 	add_child(traffic)
 	if table and not net:
@@ -124,6 +124,8 @@ func _ready() -> void:
 	$Camera.position = car.position + Vector3(0,4.7,9)
 	$Camera.look_at(car.position + Vector3.FORWARD*6)
 	add_child(stage)
+	# After the ground was surveyed: a trunk is not ground.
+	add_child(Flora.new())
 	add_child(preload("weather.gd").new())
 
 # Hands the streets of a map to everybody who lives in them.

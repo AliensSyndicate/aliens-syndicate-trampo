@@ -15,7 +15,7 @@ const Walks = preload("../world/crowd/walks.gd")
 const Agent = preload("../world/crowd/agent.gd")
 const Mode = Agent.Mode
 const Mesher = preload("../world/mesher.gd")
-const TINT := {"69":Color("35d0f2"),"ifome":Color("ff5b45"),"mercado":Color("62d66b")}
+const TINT := {"69":Color("ffdf00"),"ifome":Color("e2010f"),"mercado":Color("ffeb00")}
 const REACH := Market.REACH
 const STOPPED := Market.STOPPED
 const LEVEL := Market.LEVEL
@@ -28,6 +28,8 @@ const SLOWEST := 8.0
 # Seconds until the server is asked again, when it does not answer.
 const AGAIN := 1.0
 const BAGS := 24
+# The paint of the stop zone, made at the first one.
+static var zone: ShaderMaterial
 signal offered(job: Job)
 signal accepted(job: Job)
 # Somebody else was quicker.
@@ -83,8 +85,6 @@ var streets: Streets
 var routes: Routes
 var bags: Array[Bag] = []
 var mark := MeshInstance3D.new()
-var pin := MeshInstance3D.new()
-var pins := {}
 var sack: ArrayMesh
 var parcel: ArrayMesh
 var waited := 0.0
@@ -115,12 +115,9 @@ func _ready() -> void:
 		market = Market.new()
 		market.choice = 1
 	market.told.connect(hear)
-	for app: String in Job.APPS:
-		pins[app] = arrow_mesh(TINT[app])
-	for node: MeshInstance3D in [mark,pin]:
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.visible = false
-		add_child(node)
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mark.visible = false
+	add_child(mark)
 	sack = bag_mesh()
 	parcel = parcel_mesh()
 	for i in BAGS:
@@ -147,53 +144,61 @@ static func parcel_mesh() -> ArrayMesh:
 	m.box(Vector3(0.13,0.03,0),Vector3(0.12,0.12,0.36),TINT.mercado)
 	return m.commit()
 
-# An arrow that points down at whoever waits.
-static func arrow_mesh(tint: Color) -> ArrayMesh:
-	var m := Mesher.new()
-	m.box(Vector3(0,1.15,0),Vector3(0.42,0.8,0.42),tint)
-	m.tool.set_color(tint.srgb_to_linear())
-	var rim := [Vector3(-0.62,0.75,-0.62),Vector3(0.62,0.75,-0.62),Vector3(0.62,0.75,0.62),Vector3(-0.62,0.75,0.62)]
-	for i in 4:
-		for v: Vector3 in [rim[i],rim[(i+1)%4],Vector3.ZERO]:
-			m.tool.add_vertex(v)
-	m.quad(rim[3],rim[2],rim[1],rim[0])
-	return m.commit()
-
-# A dashed ring on the ground, as far as the car may stop.
+# Where the car may stop: a see-through disc on the ground and a low wall around it
+# that fades upwards.
 static func ring_mesh(middle: Vector2,tint: Color) -> ArrayMesh:
-	var m := Mesher.new()
-	m.tool.set_color(tint.srgb_to_linear())
-	const PARTS := 60
+	const PARTS := 64
+	const BANDS := 8
+	const WALL := 1.8
+	const RAISED := 0.09
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var color := tint.srgb_to_linear()
+	# Four corners, each one as [position, how solid].
+	var quad := func(corners: Array) -> void:
+		for i: int in [0,1,2,0,2,3]:
+			st.set_color(Color(color,corners[i][1]))
+			st.add_vertex(corners[i][0])
+	var ground := func(turn: int,radius: float) -> Vector3:
+		return Soil.ground(middle+Vector2.from_angle(turn*TAU/PARTS)*radius)+Vector3.UP*RAISED
 	for i in PARTS:
-		if i%3==2:
-			continue
-		var corners := []
-		for edge: Array in [[i,REACH-0.45],[i+1,REACH-0.45],[i+1,REACH],[i,REACH]]:
-			var p: Vector2 = middle+Vector2.from_angle(edge[0]*TAU/PARTS)*edge[1]
-			corners.append(Soil.ground(p)+Vector3.UP*0.09)
-		m.quad(corners[0],corners[3],corners[2],corners[1])
-	return m.commit()
+		for k in BANDS:
+			var corners := []
+			for edge: Array in [[i,k],[i+1,k],[i+1,k+1],[i,k+1]]:
+				var radius: float = REACH*edge[1]/BANDS
+				corners.append([ground.call(edge[0],radius),0.55])
+			quad.call(corners)
+		var low: Vector3 = ground.call(i,REACH)
+		var next: Vector3 = ground.call(i+1,REACH)
+		quad.call([[low,0.6],[next,0.6],[next+Vector3.UP*WALL,0.0],[low+Vector3.UP*WALL,0.0]])
+	st.set_material(zone_paint())
+	return st.commit()
+
+static func zone_paint() -> ShaderMaterial:
+	if not zone:
+		var shader := Shader.new()
+		shader.code = """shader_type spatial;
+render_mode unshaded,blend_mix,cull_disabled,depth_draw_never;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a;
+}"""
+		zone = ShaderMaterial.new()
+		zone.shader = shader
+	return zone
 
 func show_mark() -> void:
 	var stop := job.target()
 	mark.mesh = ring_mesh(stop.place,TINT[job.app])
 	level = tour.stream==null or tour.stream.solid(stop.place)
 	mark.visible = true
-	pin.mesh = pins[job.app]
-	pin.visible = true
 	aim()
 
 func hide_mark() -> void:
 	mark.visible = false
-	pin.visible = false
 	route = null
 
 func _process(_dt: float) -> void:
-	if pin.visible:
-		var stop := job.target()
-		var now := Agent.now
-		pin.position = Vector3(stop.place.x,stop.high+2.5+sin(now*4)*0.18,stop.place.y)
-		pin.rotation.y = now*2.2
 	for bag in bags:
 		carry(bag)
 
@@ -504,7 +509,6 @@ func arrive() -> void:
 				crowd.shouted.emit(inside[0],"thanks")
 		else:
 			welcome(true)
-	pin.visible = false
 
 const DOORS := [0.55,-0.4,0.55,-0.4]
 

@@ -329,6 +329,15 @@ Parque Trianon, FIESP e Conjunto Nacional ficam na fachada que fecha o mapa (se�
 
 **Ambientação (atividade 15, 29/12/2026):** nos canteiros das seis áreas verdes há 130 árvores, bancos voltados para os caminhos e carrinhos de ambulante, todos destrutíveis como os das calçadas. Ficam na grama, então não fecham os caminhos das pessoas nem a largada.
 
+**Vegetação (30/12/2026):** o pacote principal de vegetação do TRAMPO é o **Stylized Nature MegaKit Standard, da Quaternius** (CC0, versão gratuita, https://quaternius.itch.io/stylized-nature-megakit). Não se misturam pacotes de vegetação de outro estilo. Onde este parágrafo difere dos anteriores, vale este.
+
+- **Árvores finas (destrutíveis):** 5 modelos do kit, pré-cortados em três pedaços no Blender, nos mesmos lugares e com o mesmo colisor e a mesma quebra das antigas. A Praça da República é um bosque, com 249 delas nos canteiros.
+- **Árvores grossas (indestrutíveis):** 2 modelos de tronco cinza e retorcido nas praças, e 353 árvores altas (cerca de 15 m) nas calçadas, no lugar de árvores finas. Têm uma camada de colisão própria e param o carro.
+- **Arbustos, grama e flores:** só desenho, sem colisor. Canteiros no Vale do Anhangabaú, pé verde nas árvores de calçada e jardineira na Avenida Paulista. A Rua 25 de Março não recebe esses enfeites.
+- **Árvore quebrada não volta** até o fim da partida (exceção à regeneração da seção 11). Longe de todos, os pedaços viram um desenho parado no mesmo lugar.
+- **Vento e chuva:** o balanço é feito no shader, mais forte com chuva, e as superfícies escurecem e brilham quando molhadas. Folhas a poucos metros da câmera ficam ralas para não tapar a rua.
+- **Feito por:** art/vegetacao/src/build.py (Blender), tools/flora.gd (lugares) e world/flora/. Depois de mudar o mapa, rodar tools/flora.gd de novo.
+
 ## 6. Texturas e materiais
 
 ### 6.1 Linguagem de materiais
@@ -481,20 +490,22 @@ Aceleração automática, direção manual, botão de freio e derrapagem com fre
 
 O tocar e soltar deve responder imediatamente. Curva de input e suavização precisam ser mínimas; o jogador não deve sentir atraso para iniciar uma deriva. Não lotar a tela com marchas, acelerador, embreagem, mapa grande e menus.
 
-**Atividade 07.** Dois layouts, selecionáveis nas configurações:
+**Atividade 07.** Três layouts, selecionáveis nas configurações:
 
 | Layout | Grupo esquerdo | Grupo direito | Ordem da esquerda para a direita |
 |---|---|---|---|
-| 01, padrão | Virar à esquerda, freio | Nitro, virar à direita | Virar à esquerda, freio, nitro, virar à direita |
-| 02, alternativo | Freio, nitro | Virar à esquerda, virar à direita | Freio, nitro, virar à esquerda, virar à direita |
+| 01, padrão | Virar à esquerda, freio | Freio, virar à direita | Virar à esquerda, freio, freio, virar à direita |
+| 02, alternativo | Freio | Virar à esquerda, virar à direita | Freio, virar à esquerda, virar à direita |
+| 03, invertido | Virar à esquerda, virar à direita | Freio | Virar à esquerda, virar à direita, freio |
 
 A preferência é guardada no aparelho e restaurada nas próximas partidas.
 
 **Implementado (29/12/2026):**
 
-- **Configurações:** a Home abre uma tela com o desenho dos dois layouts. A mesma tela tem o perfil gráfico, que antes ficava na Home, e a vibração.
-- **Botões:** quatro de 166 × 120 pixels de referência, dois para cada polegar, a 20 pixels da borda inferior.
-- **Um dedo, dois botões:** no layout 01, virar à esquerda e freio ficam no mesmo polegar. Tocar na divisa entre os dois aciona ambos, e assim um só polegar derrapa para a esquerda. Nenhum outro par de botões faz isso, para não gastar nitro sem querer.
+- **Configurações:** a Home abre uma tela com o desenho dos três layouts. A mesma tela tem o perfil gráfico, que antes ficava na Home, e a vibração.
+- **Botões:** de 166 × 120 pixels de referência (quatro no layout 01, três no 02 e no 03), a 20 pixels da borda inferior.
+- **Nitro (pedido do idealizador em 30/12/2026):** em nenhum layout tem botão no canto; a barra central de nitro e velocidade é o botão. No layout 01 o freio aparece nos dois polegares. Sobre a barra reta fica sempre a contagem em segundos: 5s com o nitro pronto, os 5 s de uso e os 30 s de recarga.
+- **Um dedo, dois botões:** no layout 01, cada polegar tem uma seta e um freio. Tocar na divisa entre os dois aciona ambos, e assim um só polegar derrapa para aquele lado. Nenhum par com nitro faz isso, para não gastar nitro sem querer.
 - **Vibração (pedido do idealizador em 29/12/2026):** toda batida vibra, conforme o tamanho do que foi atingido. Objeto grande vibra forte, objeto pequeno vibra fraco. Ligada por padrão, pode ser desligada. A tabela está na seção 18.6.
 - **Testado com toques simulados:** ordem e lado dos botões em quatro formatos de tela e nos três idiomas, três dedos ao mesmo tempo, deslizar entre botões, pausa e resposta do carro. As mesmas verificações passaram no Galaxy S10. Conforto dos polegares e vibração precisam de uma pessoa com o aparelho na mão.
 
@@ -788,7 +799,7 @@ Preparar: parado, caminhando, correndo, pulando, usando celular, entrando e sain
 
 A velocidade de deslocamento acompanha a reprodução da animação, para que ninguém deslize pelo chão.
 
-**Situação (29/12/2026):** todos os movimentos da lista existem. Foram feitos por código próprio, com o mesmo esqueleto dos personagens; nada veio do Mixamo. Novos nesta atividade: usar o celular parado e andando, levar sacola, entregar e recolher, entrar e sair do veículo, pular, tropeçar, e cair rolando. Reclamar e xingar têm um gesto cada, com a fala nos balões.
+**Situação (29/12/2026):** todos os movimentos da lista existem. Foram feitos por código próprio, com o mesmo esqueleto dos personagens. Em 30/12/2026, parado, espera, conversa, andar, correr, celular, sacola, gestos de reclamação, entrega, embarque, pulo de alegria, tropeço e rolamento das pessoas passaram a vir do Mixamo, com comemoração, palmas, dança, discussão e boxe sem contato novos. Bengala, vassoura, cadeira de rodas, animais, susto e salto de esquiva continuam com o código próprio. Novos nesta atividade: usar o celular parado e andando, levar sacola, entregar e recolher, entrar e sair do veículo, pular, tropeçar, e cair rolando. Reclamar e xingar têm um gesto cada, com a fala nos balões. Ainda em 30/12/2026, entrar e sair do veículo passou a ser o movimento completo, pelo lado da porta, e há gente sentada nos bancos, que senta e levanta. A porta que abre fica para os veículos novos.
 
 - Só quem combina com o movimento o faz: idosos, gari e cadeirante não tropeçam nem pulam, e só cinco tipos jovens caem e rolam.
 - Tropeços e quedas são raros e só acontecem longe de qualquer veículo em movimento.
@@ -922,7 +933,7 @@ O ranking usa o saldo, com pagamentos, descontos e gorjetas. Não há outra font
 
 **Um jogo só (decidido em 29/12/2026).** Não há um modo de partida em rede separado: jogar é entrar numa partida. O botão "Partida em rede" saiu da tela inicial.
 
-**Partida simulada (implementada em 29/12/2026).** Enquanto não há servidor em produção, "Jogar" abre uma partida no próprio aparelho com a mesma forma da partida em rede: sala enchendo, contagem, dez minutos, classificação, tela de resultado e, 12 s depois, outra partida. Os nove adversários têm nomes sorteados de uma lista de 50 jogadores fictícios (net/names.gd), andam de carro pelas ruas, recebem por serviços e podem ser abalroados. O ganho deles é sorteado (R$ 35 a 90 a cada 45 a 90 s): eles não disputam as suas ofertas. Com o endereço de um servidor configurado, "Jogar" vai para a partida em rede.
+**Partida simulada (implementada em 29/12/2026).** Enquanto não há servidor em produção, "Jogar" abre a tela da sala (papel de parede em tela cheia, trocado a cada sala, com as imagens de scenes/wallpapers; no centro só os jogadores entrando; sem relógio), onde os jogadores entram um a um, e depois a partida no próprio aparelho com a mesma forma da partida em rede: contagem, dez minutos, classificação, tela de resultado e, 12 s depois, outra partida. Os nove adversários têm nomes sorteados de uma lista de 50 jogadores fictícios (net/names.gd), andam de carro pelas ruas, recebem por serviços e podem ser abalroados. O ganho deles é sorteado (R$ 35 a 90 a cada 45 a 90 s): eles não disputam as suas ofertas. Com o endereço de um servidor configurado, "Jogar" vai para a partida em rede.
 
 **No servidor (implementado em 29/12/2026):** se a sala não encher em 30 s de espera (`fill=` na linha de comando), os lugares que sobram vão para jogadores fictícios, que o próprio servidor dirige, paga e deixa serem abalroados. Os aparelhos recebem o nome deles. O protocolo passou à versão 6.
 
@@ -1049,7 +1060,7 @@ Abaixo do minimapa, do lado de fora, aparece o nome do lugar atual, como Avenida
 **Implementado (28 e 29/12/2026):**
 
 - **Adversários:** seta na cor do jogador, a mesma do ranking. A até 130 m, mostra a posição e a direção do carro. Mais longe, fica menor, na borda, e aponta para o lado em que ele está.
-- **Serviços:** círculo para a coleta e losango para a entrega, na cor do aplicativo. As ofertas ainda não aceitas aparecem como anéis no lugar da coleta.
+- **Serviços:** círculo para a coleta e losango para a entrega, na cor do aplicativo (69 e Mercado Aberto em amarelo, iFome em vermelho; a mesma cor vale para a seta de navegação e a zona de parada: disco translúcido de cor lisa, sem borda, e uma parede baixa que esmaece para cima; sobre o centro, um losango na cor do aplicativo com a etiqueta "Iniciar corrida" ou "Finalizar corrida" e a instrução numa faixa preta; o símbolo é um hexágono arredondado, e as mensagens de corrida finalizada ou perdida usam o mesmo conjunto). As ofertas ainda não aceitas aparecem como anéis no lugar da coleta.
 - **Nome do lugar:** a rua em que o carro está, ou a praça, quando ele está dentro dela. Distingue viaduto, rua e túnel no mesmo ponto. Só troca depois de 0,55 s no lugar novo, para não piscar nos cruzamentos. Ruas conhecidas por número aparecem assim: Rua 25 de Março, Avenida 23 de Maio, Rua 24 de Maio.
 
 ### 18.3 Ranking
@@ -1469,7 +1480,7 @@ Substitui as fases da versão 2.1. Cada atividade só começa com aprovação ex
 | 15 | Ambientação, vegetação, animais e torcedores | 5.6, 13.5 | Implementada em 29/12/2026 com uniformes e camisas provisórios, sem escudos. Aguarda as artes e a aprovação |
 | 16 | Sistema climático | 7.1 | Implementada em 29/12/2026. Aguarda aprovação |
 | 17 | Áudio e dublagem | 19 | Implementada com vozes provisórias em 29/12/2026. A dublagem final depende da licença de vozes |
-| 18 | Testes finais e balanceamento | 23 | Rodada no computador em 29/12/2026. Não concluída: falta o resto da bateria e a partida de dez minutos no S10, o iOS e o equilíbrio jogado por pessoas |
+| 18 | Testes finais e balanceamento | 23 | Rodada no computador e no S10 em 30/12/2026. Não concluída: quatro conjuntos falham no S10, falta medir chuva e torcida, o iOS e o equilíbrio jogado por pessoas |
 
 A estrutura viária e geográfica antecede a modelagem definitiva dos monumentos e o detalhamento da cidade. Se a física ou o controle não forem divertidos num único cruzamento, não será a Avenida Paulista inteira que resolverá o problema.
 
@@ -1482,8 +1493,9 @@ A estrutura viária e geográfica antecede a modelagem definitiva dos monumentos
 | Computador, bateria completa (62 conjuntos) | 61 passaram. `market` falhou uma vez (um motorista ficou 129 s sem serviço, limite de 120) e passou nas quatro repetições: o resultado varia de uma rodada para outra |
 | Corrigido na rodada | 58 bancos e carrinhos das praças flutuavam 10 a 14 cm; a visão distante estava desatualizada; 45 pontos do trânsito ficavam até 9 cm fora do piso em dois viadutos inclinados de lado |
 | Partida simulada inteira, no computador | Sem erros. Adversários com 8 ou 9 serviços e R$ 454 a 672, nenhum parado por 10 s ou mais, torcida de 36, os três climas, memória de 209 para 211 MB |
-| Galaxy S10 | Bateria interrompida a pedido do idealizador depois de 33 conjuntos: passaram todos, menos `level`. **Não rodaram no S10** os demais conjuntos, a partida de dez minutos, e a medida de desempenho com chuva e torcida |
-| iOS | Nada testado |
+| Galaxy S10 (30/12/2026) | Rodaram os 29 conjuntos que faltavam: 24 passaram de primeira e `places` na repetição. Falham: `life` (uma pessoa parada 2,9 s dentro de um objeto) e `audio_crash`, `audio_break` e `audio_sky` (os três já falhavam no aparelho em 28/12). A partida de dez minutos em rede passou |
+| Desempenho no S10 | 29 a 30 quadros por segundo no início da partida e cerca de 27 no 1º minuto. O resto da medição caiu na tela de pausa e não vale. Chuva e torcida continuam sem medida |
+| iOS | O jogo não roda no simulador (tentado em 30/12/2026, iPhone 17 Pro, iOS 26.5): o Godot 4.8 oficial só traz a biblioteca de simulador para Intel; adaptada a de iPhone, o app compila e fecha ao abrir nos três modos de desenho. Precisa de um iPhone para testar |
 
 ### 23.0 Mapa
 

@@ -5,6 +5,9 @@ extends Node3D
 # broken, is taken out of its MultiMesh and put back later.
 const Streets = preload("../streets.gd")
 const Profile = preload("profile.gd")
+const Body = preload("../traffic_body.gd")
+# Columns of art/vegetacao/tex/cards.png.
+const COLUMNS := 7.0
 const SIDE := 200.0
 # From the middle of a square to where its things may be.
 const HALF := 100.0
@@ -33,7 +36,7 @@ func lay(streets: Streets,meshes: Dictionary,talls: Array) -> void:
 	hidden.clear()
 	var groups := {}
 	for s in streets.spots:
-		if meshes.has(s.kind):
+		if meshes.has(s.kind) and not s.gone:
 			groups.get_or_add([s.kind,floori(s.at.x/SIDE),floori(s.at.y/SIDE)],[]).append(s)
 	for key: Array in groups:
 		# In an order that has nothing to do with where they are: the first ones are
@@ -44,10 +47,13 @@ func lay(streets: Streets,meshes: Dictionary,talls: Array) -> void:
 		p.middle = (Vector2(key[1],key[2])+Vector2.ONE*0.5)*SIDE
 		p.many.transform_format = MultiMesh.TRANSFORM_3D
 		p.many.mesh = meshes[key[0]]
+		p.many.use_custom_data = key[0]==Body.Kind.TREE
 		p.many.instance_count = spots.size()
 		p.count = spots.size()
 		for i in spots.size():
 			p.many.set_instance_transform(i,spots[i].frame(talls[key[0]]))
+			if p.many.use_custom_data:
+				p.many.set_instance_custom_data(i,Color(float(Body.variant_of(spots[i].id))/COLUMNS,0,0))
 			places[spots[i]] = [p,i,talls[key[0]]]
 		p.node.multimesh = p.many
 		p.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

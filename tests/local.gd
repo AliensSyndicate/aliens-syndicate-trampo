@@ -105,4 +105,21 @@ func run() -> void:
 	var names: Array = table.names.duplicate()
 	await run_for.call(13.0)
 	check(table.phase!=table.Phase.OVER and table.names!=names and table.desk.purses[1]==0,"another match follows",table.phase)
+	await room(router)
 	quit(int(failed))
+
+# From "Play" the room fills up on its own screen, and those in it are in the match.
+func room(router: GDScript) -> void:
+	router.leave()
+	change_scene_to_file("res://scenes/home.tscn")
+	await scene_changed
+	current_scene.play.pressed.emit()
+	var sheet: Control = current_scene.sheet
+	var shown: Array = sheet.names
+	check(sheet.there==0,"play opens a room, still empty")
+	await scene_changed
+	var tour: Node3D = current_scene.get_node("Tour")
+	for i in 5:
+		await physics_frame
+	var table = tour.table
+	check(table.names.slice(1)==shown and table.bots.size()==9 and table.phase==table.Phase.GRID,"and its players start the count",[table.bots.size(),table.phase])

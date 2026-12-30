@@ -103,6 +103,11 @@ var stride := 0.0
 var frame := 0.0
 var rhythm := 1.0
 var began := 0.0
+var picks := 0
+# On a bench: where one sits (the seat), and at which point of sitting down and getting up.
+var seat := Vector2.INF
+var phase := 0
+var pew := -1
 var old_frame := 0
 
 # Shared clock of the crowd, in seconds.
@@ -121,7 +126,7 @@ func play(title: String,tempo := 1.0) -> void:
 
 func start(title: String) -> void:
 	clip = title
-	var data: Array = clips[title]
+	var data: Array = clips[variant(title)]
 	first = int(data[0])
 	frames = int(data[1])
 	rate = data[2]
@@ -130,6 +135,18 @@ func start(title: String) -> void:
 	frame = 0.0
 	rhythm = 1.0
 	began = now
+
+# A movement may have other ways of being done, stored as "name~0", "name~1"...
+# They take turns, the same way for everybody who plays the match.
+func variant(title: String) -> String:
+	var count := 0
+	while clips.has(title+"~%d"%count):
+		count += 1
+	if count==0:
+		return title
+	picks += 1
+	var turn := (id+picks)%(count+1)
+	return title if turn==0 else title+"~%d"%(turn-1)
 
 # Row of the current pose in the table of movements. Walking follows the
 # distance covered, so feet never skate; the rest follows the clock.
@@ -161,6 +178,8 @@ func face(direction: Vector2,limit: float) -> void:
 # A fresh start somewhere else.
 func settle(at: Vector2,facing: float,first_mode: Mode) -> void:
 	mode = first_mode
+	seat = Vector2.INF
+	phase = 0
 	place = at
 	yaw = facing
 	home = at

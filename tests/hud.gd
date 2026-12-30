@@ -247,7 +247,7 @@ func list() -> void:
 	ranking._process(0.01)
 	check(ranking.rows.size()==10 and ranking.rows[0]==[3,120,true,true] and ranking.rows[1]==[8,95,false,true],"ten rows, best first",ranking.rows.slice(0,2))
 	check(ranking.shine>0 and ranking.rows.filter(func(r): return not r[3]).map(func(r): return r[0])==[7],"new money shines, who left is dimmed")
-	check(ranking.box().get_area()/(hud.size.x*hud.size.y)<0.07,"small on the screen",snappedf(ranking.box().get_area()/(hud.size.x*hud.size.y),0.001))
+	check(ranking.box().get_area()/(hud.size.x*hud.size.y)<0.11,"small on the screen",snappedf(ranking.box().get_area()/(hud.size.x*hud.size.y),0.001))
 	var clock := Clock.new()
 	hud.board.add_child(clock)
 	clock.setup(hud.lang,fake)
@@ -289,7 +289,7 @@ func menu(tools: bool) -> void:
 	hud.sheet.take("alternative")
 	hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await frames()
-	check(hud.sheet==null and hud.menu.visible and hud.sides[0]==["brake","nitro"],"the back button closes them, and the new layout is there",hud.sides)
+	check(hud.sheet==null and hud.menu.visible and hud.sides[0]==["brake"],"the back button closes them, and the new layout is there",hud.sides)
 	if tools:
 		await press("areas")
 		check(hud.inspection.layers.areas and hud.buttons.areas.button_pressed,"a tool stays on")

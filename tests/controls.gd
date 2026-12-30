@@ -1,11 +1,11 @@
 class_name TestControls
 extends SceneTree
-# The two layouts of the buttons: chosen in the settings, remembered, in the right
+# The layouts of the buttons: chosen in the settings, remembered, in the right
 # order on every kind of screen, and doing the same under any combination of fingers.
 const Router = preload("../services/scene_router.gd")
 const Preferences = preload("../services/preferences.gd")
 const Controls = preload("../scenes/controls.gd")
-const ORDER := {"default":["left","brake","nitro","right"],"alternative":["brake","nitro","left","right"]}
+const ORDER := {"default":["left","brake","brake2","right"],"alternative":["brake","left","right"],"reversed":["left","right","brake"]}
 var failed := false
 var hud: Control
 var tour: Node3D
@@ -24,7 +24,7 @@ func run() -> void:
 	Preferences.write("controls","something else")
 	check(Controls.chosen()=="default","and for a choice that no longer exists")
 	Preferences.write("vehicle","van")
-	for id: String in ["alternative","default"]:
+	for id: String in ["alternative","reversed","default"]:
 		change_scene_to_file("res://scenes/home.tscn")
 		await scene_changed
 		current_scene.open(preload("../scenes/settings.gd"))
@@ -101,13 +101,14 @@ func place(id: String) -> void:
 			for i in 3:
 				await process_frame
 			var x := -1.0
-			for i in 4:
+			for i in ORDER[id].size():
 				var key: String = ORDER[id][i]
 				var box: Rect2 = hud.buttons[key].get_global_rect()
 				if box.position.x<=x:
 					wrong.append([extent,language,key,"order"])
 				x = box.end.x
-				if (i<2 and box.end.x>hud.size.x*0.4) or (i>1 and box.position.x<hud.size.x*0.6) or box.position.y<hud.size.y*0.7:
+				var first: bool = key in Controls.LAYOUTS[id][0]
+				if (first and box.end.x>hud.size.x*0.4) or (not first and box.position.x<hud.size.x*0.6) or box.position.y<hud.size.y*0.7:
 					wrong.append([extent,language,key,"side",box])
 				if not Rect2(Vector2.ZERO,hud.size).grow(-20).encloses(box) or box.size!=Vector2(166,144):
 					wrong.append([extent,language,key,"size",box])
@@ -115,9 +116,11 @@ func place(id: String) -> void:
 	hud.lang.messages = texts
 	for i in 3:
 		await process_frame
-	check(wrong.is_empty(),id+": in its order, two for each thumb, on every screen",wrong.slice(0,4))
+	check(wrong.is_empty(),id+": in its order, each under its thumb, on every screen",wrong.slice(0,4))
 
 func at(key: String) -> Vector2:
+	if key=="nitro":
+		return hud.dash.nitro_area().get_center()
 	return hud.buttons[key].get_global_rect().get_center()
 
 func touch(finger: int,where: Vector2,down: bool) -> void:
@@ -139,11 +142,12 @@ func held() -> Array:
 	return keys
 
 func fingers(id: String) -> void:
-	for key: String in ORDER[id]:
+	var keys: Array = ORDER[id]+["nitro"]
+	for key: String in keys:
 		touch(0,at(key),true)
 		var one := held()
 		touch(0,at(key),false)
-		check(one==[key] and held().is_empty(),id+": "+key+" answers at once and lets go at once",one)
+		check(one==[key.trim_suffix("2")] and held().is_empty(),id+": "+key+" answers at once and lets go at once",one)
 	tour.trigger = false
 	touch(0,at("brake"),true)
 	touch(1,at("right"),true)
@@ -154,7 +158,7 @@ func fingers(id: String) -> void:
 	touch(0,at("brake"),false)
 	touch(2,at("nitro"),false)
 	# Every spot from one side of the group to the other answers something.
-	for side: Array in hud.sides:
+	for side: Array in hud.sides.filter(func(s): return s.size()>1):
 		var from: Vector2 = at(side[0])
 		var to: Vector2 = at(side[1])
 		var seen := []
@@ -164,10 +168,12 @@ func fingers(id: String) -> void:
 			if seen.is_empty() or seen.back()!=held():
 				seen.append(held())
 		touch(0,to,false)
-		var both: Array = side.duplicate()
+		var one: Array = [side[0].trim_suffix("2")]
+		var other: Array = [side[1].trim_suffix("2")]
+		var both: Array = one+other
 		both.sort()
-		var drift := "brake" in side and not "nitro" in side
-		check(seen==([[side[0]],both,[side[1]]] if drift else [[side[0]],[side[1]]]) ,id+": sliding from "+side[0]+" to "+side[1],seen)
+		var drift := ("brake" in side or "brake2" in side) and not "nitro" in side
+		check(seen==([one,both,other] if drift else [one,other]) ,id+": sliding from "+side[0]+" to "+side[1],seen)
 	# Nitro is asked for once for each touch, however much the finger moves.
 	tour.trigger = false
 	touch(0,at("nitro"),true)

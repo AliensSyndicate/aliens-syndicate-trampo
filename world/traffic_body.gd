@@ -29,6 +29,7 @@ const STEEL := Color("4b5566")
 const WOOD := Color("a8743f")
 const STONE := Color("a9a59b")
 const LEAVES := Color("3f8f52")
+const Flora = preload("flora/flora.gd")
 static var library := {}
 static var rolling: PhysicsMaterial
 var kind: int
@@ -183,7 +184,7 @@ func setup(type: int,paint: Color) -> void:
 	freeze = true
 	freeze_mode = FREEZE_MODE_KINEMATIC
 	collision_layer = 2
-	collision_mask = 51
+	collision_mask = 51|Flora.TRUNKS
 	# Pausing already stops physics. The default would also pull every body out of
 	# the world and back, which breaks when both happen within one tick.
 	disable_mode = DISABLE_MODE_KEEP_ACTIVE
@@ -217,6 +218,9 @@ func modelled() -> float:
 
 # One intact mesh, plus the same geometry cut into sections for breakable kinds.
 static func build(type: int,paint: Color) -> Dictionary:
+	# Trees are models of the kit: see tools/flora.gd.
+	if type==Kind.TREE:
+		return tree(0)
 	var lift: Vector3 = Vector3.UP*SIZES[type].y/2
 	var is_veh := drives(type)
 	var whole := Mesher.new(is_veh,SIZES[type].y)
@@ -244,6 +248,25 @@ static func build(type: int,paint: Color) -> Dictionary:
 		if type in FRAGILE:
 			cut.append({mesh=part.commit(),center=center-lift,size=bounds.size})
 	return {whole=whole.commit(simpler,Ranges.open().vehicle),parts=cut,card=null if drives(type) else picture(type,paint),lean=lean}
+
+# A tree of thin trunk: whole, in three pieces and as a card.
+static func tree(variant: int) -> Dictionary:
+	var data := Flora.open()
+	var look: Dictionary = data.thin[variant]
+	return {whole=look.whole,parts=look.parts,card=look.card,lean=data.far}
+
+# Which tree stands at a place of the streets: the same everywhere.
+static func variant_of(id: int) -> int:
+	return id*7%Flora.open().thin.size()
+
+# Changes the looks of a pooled tree to that of the place where it stands now.
+func dress(variant: int) -> void:
+	key = [kind,Color.WHITE,variant]
+	if not library.has(key):
+		library[key] = tree(variant)
+	parts = library[key].parts
+	model.mesh = library[key].whole
+	distant = false
 
 # The same boxes with less detail. 1: wheels with six sides, thin posts without ends.
 # 2: square wheels and no small pieces. 3: no wheels.
@@ -496,7 +519,7 @@ func strike(incoming: Vector3,origin: Vector3,blow: Blow = null,weight := 1000.0
 		collision_layer = 16
 	elif kind in FRAGILE:
 		collision_layer = 8
-		collision_mask = 33
+		collision_mask = 33|Flora.TRUNKS
 	watch(not kind in FRAGILE)
 	freeze = false
 	sleeping = false
@@ -564,7 +587,7 @@ func break_apart(impact: Vector3) -> void:
 		var piece := RigidBody3D.new()
 		piece.mass = maxf(4,mass/parts.size())
 		piece.collision_layer = 8
-		piece.collision_mask = 33
+		piece.collision_mask = 33|Flora.TRUNKS
 		piece.continuous_cd = true
 		piece.angular_damp = 0.6
 		piece.disable_mode = DISABLE_MODE_KEEP_ACTIVE
@@ -651,7 +674,7 @@ func repair() -> void:
 	model.show()
 	watch(false)
 	collision_layer = 2
-	collision_mask = 51
+	collision_mask = 51|Flora.TRUNKS
 	freeze = true
 	loose = false
 	unseen = 0

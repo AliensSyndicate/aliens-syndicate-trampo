@@ -8,6 +8,8 @@ const Soil = preload("soil.gd")
 const Tiers = preload("tiers.gd")
 const Ruins = preload("ruins.gd")
 const Scatter = preload("view/scatter.gd")
+const Ranges = preload("view/ranges.gd")
+const Flora = preload("flora/flora.gd")
 const Shades = preload("view/shades.gd")
 const Profile = preload("view/profile.gd")
 const FleetScaler = preload("view/fleet_scaler.gd")
@@ -45,7 +47,7 @@ const SNUG := 1.6
 # more, they leave as soon as they are out of the picture: no junction fills up for good.
 const PILE := 10
 # Enough for 19 out of 20 places of the city; elsewhere the nearest ones are bodies.
-const STOCK := {Body.Kind.POLE:30,Body.Kind.TREE:40,Body.Kind.CART:8,Body.Kind.CONE:32,Body.Kind.BARRICADE:6,Body.Kind.SIGNAL:16,
+const STOCK := {Body.Kind.POLE:30,Body.Kind.TREE:90,Body.Kind.CART:8,Body.Kind.CONE:32,Body.Kind.BARRICADE:6,Body.Kind.SIGNAL:16,
 	Body.Kind.BIN:30,Body.Kind.CRATES:20,Body.Kind.BENCH:34,Body.Kind.SIGN:12,Body.Kind.VASE:20,Body.Kind.BOOTH:11,Body.Kind.STALL:12}
 # Metres from the driver: where vehicles show up and where they are given up.
 const CLOSE := 45.0
@@ -92,6 +94,7 @@ var shares: Array[PackedFloat32Array] = []
 var bays: Array[Array] = []
 # Kinds that are drawn beyond REACH.
 var drawing := {}
+var debris := Node3D.new()
 var scatter := Scatter.new()
 var shades := Shades.new()
 var scaler := FleetScaler.new()
@@ -127,6 +130,7 @@ func _ready() -> void:
 	room.collision_mask = 22
 	sight.collision_mask = 1
 	add_child(lights)
+	add_child(debris)
 	for i in VEHICLES*seats+extra:
 		var look := looks(i)
 		var npc := spawn(look[0],look[1])
@@ -186,6 +190,11 @@ func spawn(kind: int,paint: Color) -> Body:
 # Moves everything to the streets of a map.
 func settle_in(map: Streets) -> void:
 	streets = map
+	Flora.sow(map)
+	# Sidewalk trees all face the same way as they were measured: turn each one.
+	for s in map.spots:
+		if s.kind==Body.Kind.TREE:
+			s.turn = fposmod(s.id*2.39996,TAU)
 	flow.streets = map
 	if is_node_ready():
 		scatter.lay(streets,drawing,Body.SIZES.map(func(v): return v.y))
@@ -195,6 +204,16 @@ func restore(npc: Body) -> void:
 	npc.transform = npc.next_slot
 	npc.motion = Vector3.ZERO
 
+# What is left of a tree when its body is needed elsewhere: only a drawing, lying where
+# the pieces came to rest, until the match ends.
+func leave_debris(npc: Body) -> void:
+	for source: Node in (npc.fragments.map(func(f): return f.get_child(1)) if npc.fragments else [npc.model]):
+		var copy := MeshInstance3D.new()
+		copy.mesh = source.mesh
+		copy.visibility_range_end = Ranges.open().fragment[0]
+		debris.add_child(copy)
+		copy.global_transform = source.global_transform
+
 # Under the city, each one in a place of its own. For the engine a body that is put
 # somewhere is still where it was during the next step: hundreds of them in one place
 # would all touch each other then.
@@ -203,6 +222,8 @@ func below(npc: Body) -> Vector3:
 
 # Out of the way until there is a place for it.
 func put_away(npc: Body) -> void:
+	if npc.kind==Body.Kind.TREE and npc.loose and npc.spot and not ruins.standing(npc.spot.id):
+		leave_debris(npc)
 	npc.repair()
 	npc.collision_layer = 0
 	npc.collision_mask = 0
@@ -247,6 +268,8 @@ func reset() -> void:
 	random.seed = 41
 	broken.clear()
 	lights.reset()
+	for left in debris.get_children():
+		left.queue_free()
 	flow.streets = streets
 	flow.reset()
 	var fallen := ruins.down()
@@ -464,7 +487,8 @@ func arrange() -> void:
 func mend() -> void:
 	for e: Ruins.Entry in ruins.down():
 		var s := streets.spots[e.spot]
-		if s.owner:
+		# A broken tree stays broken until the end of the match.
+		if s.owner or s.kind==Body.Kind.TREE:
 			continue
 		if Tiers.away(s.at)<PRESENCE:
 			s.back = maxf(s.back,clock+MENDS)
@@ -477,6 +501,8 @@ func occupy(prop: Body,s: Streets.Spot) -> void:
 	s.owner = prop
 	prop.original = s.frame(prop.size.y)
 	prop.next_slot = prop.original
+	if s.kind==Body.Kind.TREE:
+		prop.dress(Body.variant_of(s.id))
 	Furniture.place(prop,streets)
 	prop.show()
 	scatter.mask(s,true)
@@ -650,6 +676,8 @@ func asleep(npc: Body) -> bool:
 
 # Wrecks and debris return to their place only far away and out of sight.
 func recover(npc: Body,dt: float) -> void:
+	if npc.spot and npc.kind==Body.Kind.TREE:
+		return
 	steady(npc,dt)
 	if npc.lane>=0:
 		if npc.unseen>=(5.0 if excess<=0 else 1.0):

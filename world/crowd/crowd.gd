@@ -11,6 +11,7 @@ const Cast = preload("cast.gd")
 const Flow = preload("../flow.gd")
 const Tiers = preload("../tiers.gd")
 const Body = preload("../traffic_body.gd")
+const Furniture = preload("../gataki/furniture.gd")
 const Signals = preload("../signals.gd")
 const Soil = preload("../soil.gd")
 const Streets = preload("../streets.gd")
@@ -51,6 +52,14 @@ const SWIFT := [Mode.DODGE,Mode.RUN,Mode.FLY,Mode.LAND,Mode.COME,Mode.IN,Mode.OU
 # Getting in or out: part of the car for a moment.
 const ABOARD := [Mode.IN,Mode.OUT]
 const BOARDING := 0.5
+# Those who can, open-door style: seconds to get in and out, and how far from the seat
+# they stand beside the car. The same numbers as in art/gente/src/mocap.py.
+const ENTER := 1.5
+const LEAVE := 1.6
+const ABEAM := 1.0
+# Benches: how far in front of the seat one stands.
+const AHEAD := 0.44
+const BENCHES := 14
 # Those who take rides or hand over orders, see work/shift.gd.
 # How often somebody who passes by goes into a square, onto the shared roadway or into a
 # shop, and how many of those who arrive come out of one.
@@ -64,6 +73,8 @@ const FARES := ["director","clerk","cook","uncle","tourist","student","cook","mu
 # Room that the car of the player takes besides its own size, mirrors included.
 const MARGIN := Vector2(0.205,0.08)
 signal shouted(agent: Agent,group: String)
+# For vehicles with doors: the one at that side (-1 or 1) and that far back opens or shuts.
+signal door_moved(side: float,back: float,open: bool)
 
 # Anything that moves and could reach a living being.
 class Mover:
@@ -275,7 +286,13 @@ func populate() -> void:
 				who = "wheels"
 			var away := 0.62 if who!="wheels" else 0.85
 			var third := "phone" if n%4==0 and types[names[who]].clips.has("phone") else "idle"
-			act(talk,who,cos(angle)*away,sin(angle)*away,atan2(-cos(angle),-sin(angle)),"talk" if i<2 else third)
+			var doing := "talk" if i<2 else third
+			# Some groups argue, others spar without touching, and in a few somebody dances.
+			var mood: String = "argue" if n%6==2 and i<2 else ("fight" if n%12==5 and i<2 else ("dance" if n%8==3 and i==1 else ""))
+			if types[names[who]].clips.has(mood):
+				doing = mood
+				away = 0.85 if mood=="fight" else away
+			act(talk,who,cos(angle)*away,sin(angle)*away,atan2(-cos(angle),-sin(angle)),doing)
 	for n in SWEEPERS:
 		act(stage(Company.SWEEP),"sweeper",0,0,PI/2 if n%2 else -PI/2,"wait")
 	# Cats rest by the walls.
@@ -307,6 +324,13 @@ func populate() -> void:
 		var fan := create("fanwoman" if n%3==0 else "fan")
 		fan.fixed = true
 		fans.append(fan)
+	# People on the benches of the squares and sidewalks, some in pairs. They come last and
+	# are chosen without chance, so that everybody else turns out the same with or without.
+	var sitters := talkers.filter(func(n): return types[names[n]].clips.has("sit"))
+	for n in BENCHES:
+		var bench := stage(Body.Kind.BENCH)
+		for i in (2 if n%3==0 else 1):
+			act(bench,sitters[(n*5+i*3)%sitters.size()],-0.4 if i==0 else 0.4,0.0,0.0,"sit")
 
 # --- where they are now -----------------------------------------------------
 
@@ -342,7 +366,7 @@ func gather_fans(club: int,spot: int) -> Vector2:
 		var to := gathered-at
 		a.look = types[a.type].look+club+4*(i%2)
 		a.tag = a.look+a.height*0.1
-		a.home_clip = ["hop","talk","hop","idle"][i%4] if a.clips.has("hop") else "talk"
+		a.home_clip = ["cheer","clap","dance","talk"][i%4] if a.clips.has("cheer") else "talk"
 		a.settle(at,atan2(-to.x,-to.y) if to.length()>0.5 else 0.0,Mode.STAND)
 		a.frame = random.randf()*a.frames
 		a.perch = at
@@ -553,7 +577,20 @@ func set_scene(scene: Scene,s: Streets.Spot) -> void:
 	for i in scene.members.size():
 		var a := scene.members[i]
 		var p: Array = scene.places[i]
-		a.settle(s.at+along*p[0]+inward*p[1],turn+p[2],Mode.STAND)
+		if scene.kind==Body.Kind.BENCH:
+			# The bench of the kit has its back on its own -z; the plain one of boxes, that
+			# stands in for it without the kit, on +z. Whoever sits looks away from the back.
+			var kit := Furniture.enabled and Furniture.mesh("M112")!=null
+			var front := Vector2(sin(s.turn),cos(s.turn))*(1.0 if kit else -1.0)
+			var seat: Vector2 = s.at+Vector2(cos(s.turn),-sin(s.turn))*p[0]+front*(0.03 if kit else -0.02)
+			a.settle(seat,atan2(front.x,front.y),Mode.STAND)
+			a.seat = seat
+			a.home = seat+front*AHEAD
+			a.wander = 8+a.id*7%23
+			a.pew = s.id
+			a.home_clip = "sit"
+		else:
+			a.settle(s.at+along*p[0]+inward*p[1],turn+p[2],Mode.STAND)
 		a.loop = s.loop
 		a.frame = random.randf()*a.frames
 		a.perch = s.at-inward*8.5
@@ -663,7 +700,7 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node,steps
 	for i in kept:
 		var a := alert[i]
 		a.last = a.place
-		if a.mode==Mode.STAND and a.kind!=Kind.DOG and a.yaw==a.home_yaw:
+		if a.mode==Mode.STAND and a.kind!=Kind.DOG and a.seat==Vector2.INF and a.yaw==a.home_yaw:
 			a.done = tick
 			continue
 		var away := a.place.distance_squared_to(driver.at)
@@ -698,7 +735,7 @@ func stroll_on(now: int,unit: float,traffic: Node) -> void:
 			roll.get_or_add(Vector2i(a.loop,int(a.along)/STRETCH),[]).append(a)
 		if not a.listed and a.mode in SWIFT:
 			rouse(a)
-		elif not a.listed and (a.mode!=Mode.STAND or a.kind==Kind.DOG):
+		elif not a.listed and (a.mode!=Mode.STAND or a.kind==Kind.DOG or a.seat!=Vector2.INF):
 			var long := SLICE
 			if a.place.distance_squared_to(focus)>REMOTE*REMOTE:
 				long = SLICE*2
@@ -1119,7 +1156,10 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 			else:
 				stroll(a,dt)
 		Mode.STAND:
-			a.play(a.home_clip)
+			if a.seat!=Vector2.INF:
+				bench(a,dt)
+			else:
+				a.play(a.home_clip)
 			a.face(Vector2(sin(a.home_yaw),cos(a.home_yaw)),dt*5)
 			if a.kind==Kind.DOG:
 				a.wander -= dt
@@ -1183,6 +1223,8 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 			fly(a,dt)
 		Mode.COME:
 			come(a,dt)
+		Mode.IN,Mode.OUT when a.clips.has("enter_l"):
+			ride(a,dt)
 		Mode.IN,Mode.OUT:
 			a.clock += dt
 			var u := clampf(a.clock/BOARDING,0,1)
@@ -1519,6 +1561,10 @@ func arrive(a: Agent) -> void:
 		leave(a)
 		return
 	a.mode = a.after
+	if a.seat!=Vector2.INF and a.mode==Mode.STAND:
+		# Back in front of the bench: a moment, then down again.
+		a.phase = 2
+		a.wander = 0.3
 	a.patience = 0
 	if a.mode==Mode.WALK:
 		a.play("walk")
@@ -1530,6 +1576,10 @@ func arrive(a: Agent) -> void:
 # Back to the routine after a fright.
 func resume(a: Agent) -> void:
 	a.clock = 0
+	# Done getting up or sitting down: whoever runs the bench takes it from here.
+	if a.mode==Mode.ACT and a.seat!=Vector2.INF and a.phase in [1,3]:
+		a.mode = Mode.STAND
+		return
 	if a.fixed:
 		a.goal = a.home
 		a.after = Mode.STAND
@@ -1722,6 +1772,9 @@ func come(a: Agent,dt: float) -> void:
 	a.play("run")
 	if travel(a,doorway(to),maxf(a.haste*0.9,2.6),dt) and to==a.door:
 		if a.after==Mode.IN:
+			if a.clips.has("enter_l"):
+				board(a,true)
+				return
 			a.mode = Mode.IN
 			a.clock = 0
 			a.from = a.place
@@ -1730,12 +1783,87 @@ func come(a: Agent,dt: float) -> void:
 		else:
 			a.there = true
 
+# Sitting, getting up, standing for a while and sitting down again. The agent is on the
+# seat while the pose says so, and in front of it while standing.
+func bench(a: Agent,dt: float) -> void:
+	# Knocked over: whoever was on it gets on their feet and stays there.
+	if town and not town.ruins.standing(a.pew):
+		a.place = a.home
+		a.seat = Vector2.INF
+		a.home_clip = "idle"
+		return
+	a.wander -= dt
+	match a.phase:
+		0:
+			a.play("sit")
+			if a.wander<0:
+				a.phase = 1
+				gesture(a,"standup")
+		1:
+			# Up: from now on the agent is where the pose left the body.
+			a.place = a.home
+			a.last = a.place
+			a.play("idle")
+			a.old_frame = a.pose()
+			a.phase = 2
+			a.wander = random.randf_range(3,8)
+		2:
+			a.play("idle")
+			if a.wander<0:
+				a.place = a.seat
+				a.last = a.place
+				a.phase = 3
+				gesture(a,"sitdown")
+				a.old_frame = a.pose()
+		3:
+			a.play("sit")
+			a.phase = 0
+			a.wander = random.randf_range(12,35)
+
+# Getting in or out of the car, by the side of the door. The pose carries the body from
+# one to the other; the agent stays on the seat, and goes along if the car creeps.
+func ride(a: Agent,dt: float) -> void:
+	var car := movers[0]
+	var side := signf(a.door.x)
+	var inward := a.mode==Mode.IN
+	a.clock += dt
+	a.place = doorway(Vector2(a.door.x-side*ABEAM,a.door.y))
+	a.yaw = atan2(-car.axis_z.x,-car.axis_z.y)
+	if a.clock<(ENTER if inward else LEAVE) and (inward or car.speed<3):
+		return
+	door_moved.emit(side,a.door.y,false)
+	if inward:
+		leave(a)
+		return
+	a.place = doorway(a.door)
+	a.yaw = atan2(car.axis_x.x*side,car.axis_x.y*side)
+	a.play("idle")
+	a.old_frame = a.pose()
+	walk_off(a)
+
+func board(a: Agent,inward: bool) -> void:
+	var side := signf(a.door.x)
+	a.mode = Mode.IN if inward else Mode.OUT
+	a.clock = 0
+	a.play(("enter_" if inward else "exit_")+("r" if side>0 else "l"))
+	a.old_frame = a.pose()
+	a.place = doorway(Vector2(a.door.x-side*ABEAM,a.door.y))
+	a.yaw = atan2(-movers[0].axis_z.x,-movers[0].axis_z.y)
+	door_moved.emit(side,a.door.y,true)
+	rouse(a)
+
 # Out of the car by a door and on to a place on the sidewalk.
 func drop_off(a: Agent,door: Vector2,home: Vector2,loop: int) -> void:
 	var out := doorway(door)
 	var facing := out-movers[0].at
 	a.fixed = false
 	a.settle(doorway(Vector2(0,door.y)),atan2(facing.x,facing.y),Mode.OUT)
+	a.door = door
+	if a.clips.has("exit_l"):
+		a.home = home
+		a.loop = loop
+		board(a,false)
+		return
 	a.size = 0.4
 	a.from = a.place
 	a.goal = out

@@ -12,7 +12,7 @@ const HERE := "res://world/view/ranges.tres"
 @export var person := PackedFloat32Array([11,30])
 @export var animal := PackedFloat32Array([8,22])
 # The model, then a card.
-@export var tree := PackedFloat32Array([75])
+@export var tree := PackedFloat32Array([40])
 @export var post := PackedFloat32Array([75])
 @export var small := PackedFloat32Array([75])
 # Pieces of what was broken: nothing after this.
