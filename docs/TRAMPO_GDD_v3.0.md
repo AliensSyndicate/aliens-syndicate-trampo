@@ -773,7 +773,7 @@ O comportamento de reclamação é humor urbano, não incentivo a perseguir pess
 
 **Atividades 13, 14 e 15.** Estética anime 3D, coerente com a referência visual. Muitos tipos, idades e roupas, com personagens originais. Não há bebês.
 
-**Situação (30/12/2026):** os 19 tipos de pessoa passaram a ser modelos criados no VRoid Studio, com os rostos, cabelos e roupas que a ferramenta oferece, sem fantasias. Pele, cabelo e cor das roupas continuam vindo das tabelas do jogo, e o esqueleto, as animações, os acessórios (bolsas, chapéus, óculos, bengala, vassoura, cadeira de rodas) e as regras não mudaram. Os animais continuam os feitos por código. Falta medir o desempenho e validar no celular.
+**Situação (30/12/2026):** os 19 tipos de pessoa passaram a ser modelos criados no VRoid Studio, com os rostos, cabelos e roupas que a ferramenta oferece, sem fantasias. Pele, cabelo e cor das roupas continuam vindo das tabelas do jogo, e o esqueleto, as animações, os acessórios (bolsas, chapéus, óculos, bengala, vassoura, cadeira de rodas) e as regras não mudaram. Os animais continuam os feitos por código. Em 30/12/2026, no Galaxy S10, o FPS da Paulista, do Centro e da Sé ficou parecido com o do elenco anterior (duas medições de cada; de 24 a 31 FPS). As suítes de multidão têm falhas que mudam com o sorteio e, em 24 sorteios no Mac, não são mais frequentes com o elenco novo.
 
 **Situação anterior (29/12/2026):** os 16 tipos de pessoa tinham o rosto no estilo anime: olhos altos com íris grande e brilho, nariz e boca simples, queixo fino e cabeça um pouco maior que a real. O corpo, o esqueleto e as animações não mudaram.
 
