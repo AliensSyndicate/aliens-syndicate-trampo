@@ -277,7 +277,9 @@ func stand_in_grass(what: int,q: Vector2,turn: float,park: RefCounted,out: Array
 	if not roomy(q,{Kind.TREE:1.6,Kind.BENCH:1.0,Kind.CART:2.2}[what]) or out.any(func(s): return Vector2(s[1],s[2]).distance_to(q)<3.2):
 		return
 	var found: Vector2i = streets.walk_near(q,120)
-	out.append([what,q.x,q.y,turn,found.x,found.y,-1,Soil.height(q),0.0,0.0])
+	# The squares are not flat: it leans with the ground under it.
+	var slope := Vector2(Soil.height(q+Vector2(0.8,0))-Soil.height(q-Vector2(0.8,0)),Soil.height(q+Vector2(0,0.8))-Soil.height(q-Vector2(0,0.8)))/1.6
+	out.append([what,q.x,q.y,turn,found.x,found.y,-1,Soil.height(q),-slope.x,-slope.y])
 
 # In the place of a car at the start of a match, or right ahead of it?
 func starts_here(p: Vector2) -> bool:

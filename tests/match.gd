@@ -22,6 +22,17 @@ func run() -> void:
 	course()
 	wire()
 	await circle()
+	var m := Match.new()
+	m.fill = 30
+	m.join(1,"alone","hatch")
+	pass_time(m,29)
+	var early: int = m.phase
+	pass_time(m,2)
+	var bots: Array = m.present().filter(func(p): return p.bot)
+	var names := {}
+	for p in bots:
+		names[p.name] = true
+	check(early==Phase.WAITING and m.phase==Phase.LOADING and bots.size()==9 and names.size()==9,"after half a minute made-up players take the seats left",[m.phase,bots.size(),names.size()])
 	quit(int(failed))
 
 func pass_time(m: Match,seconds: float) -> void:
@@ -30,6 +41,8 @@ func pass_time(m: Match,seconds: float) -> void:
 
 func course() -> void:
 	var m := Match.new()
+	# Waiting for ten real players, as long as it takes.
+	m.fill = INF
 	var seen := []
 	m.began.connect(func(p): seen.append(p))
 	for i in 9:

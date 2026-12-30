@@ -3,6 +3,8 @@ extends RefCounted
 # Only the server has one; the phones are told.
 signal began(phase: int)
 const Grid = preload("grid.gd")
+const Names = preload("names.gd")
+const Vehicle = preload("../world/vehicle.gd")
 const SEATS := 10
 # WAITING for players, LOADING the city in every phone, on the GRID with the countdown,
 # RUNNING against the clock, and OVER, with everybody stopped, until the next one.
@@ -21,8 +23,14 @@ class Player:
 	var token: String
 	var vehicle: String
 	var ready := false
+	# A made-up player who takes a seat that nobody took, and the name: see names.gd.
+	var bot := false
+	var name := 255
 
 var needed := SEATS
+# Seconds that a room waits before made-up players take the seats that are left.
+var fill := 30.0
+var waited := 0.0
 var length := 600.0
 var players: Array[Player] = []
 var phase := Phase.WAITING
@@ -98,7 +106,10 @@ func step(dt: float) -> void:
 		return
 	match phase:
 		Phase.WAITING:
-			if connected().size()>=needed:
+			waited = waited+dt if not connected().is_empty() else 0.0
+			if waited>=fill:
+				complete()
+			if present().size()>=needed:
 				enter(Phase.LOADING)
 		Phase.LOADING:
 			if clock>=LOAD or connected().all(func(p): return p.ready):
@@ -113,16 +124,34 @@ func step(dt: float) -> void:
 			if clock>=REST:
 				enter(Phase.WAITING)
 
+# The seats that are left go to made-up players.
+func complete() -> void:
+	var names := Names.draw(SEATS,random)
+	var missing := needed-present().size()
+	for i in SEATS:
+		if missing<=0:
+			return
+		if not players[i]:
+			var p := Player.new()
+			p.seat = i
+			p.bot = true
+			p.name = Names.ALL.find(names[i])
+			p.ready = true
+			p.vehicle = Vehicle.NAMES[random.randi()%Vehicle.NAMES.size()]
+			players[i] = p
+			missing -= 1
+
 func enter(next: Phase) -> void:
 	phase = next
 	clock = 0
 	if phase==Phase.WAITING:
+		waited = 0
 		for p: Player in present():
 			if p.peer==0:
 				players[p.seat] = null
 	elif phase==Phase.LOADING:
 		for p: Player in present():
-			p.ready = false
+			p.ready = p.bot
 	elif phase==Phase.GRID:
 		round_of += 1
 		places = Grid.deal(random)

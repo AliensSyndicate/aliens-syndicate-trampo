@@ -11,6 +11,7 @@ const Link = preload("link.gd")
 const Match = preload("match.gd")
 const Clash = preload("clash.gd")
 const Grid = preload("grid.gd")
+const Names = preload("names.gd")
 const Desk = preload("desk.gd")
 const Vehicle = preload("../world/vehicle.gd")
 const Car = preload("../world/car.gd")
@@ -204,6 +205,11 @@ func quit() -> void:
 	else:
 		queue_free()
 
+# The name of whoever has one of the made-up names, or nothing.
+func who(k: int) -> String:
+	var name: int = roster[k][2] if k<roster.size() else 255
+	return Names.ALL[name] if name<Names.ALL.size() else ""
+
 func online() -> bool:
 	return state==State.IN
 
@@ -288,7 +294,7 @@ func got(bytes: PackedByteArray) -> void:
 		Tell.ROSTER:
 			roster.clear()
 			for i in Wire.SEATS:
-				roster.append([b.get_u8(),b.get_u8()])
+				roster.append([b.get_u8(),b.get_u8(),b.get_u8()])
 			cast()
 			news.emit()
 		Tell.PHASE:

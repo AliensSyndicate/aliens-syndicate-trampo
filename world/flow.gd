@@ -96,6 +96,8 @@ func trace(npc: Body,ahead: float) -> void:
 	course = (b-points[maxi(i-1,0)]).normalized().lerp((points[mini(i+2,last)]-a).normalized(),k).normalized()
 	spot = a.lerp(b,k)+Vector2(-course.y,course.x)*way.lanes[lane]
 	rise = NAN if way.deck.is_empty() else lerpf(way.deck[i],way.deck[i+1],k)
+	if not way.bank.is_empty():
+		rise += lerpf(way.bank[i],way.bank[i+1],k)*(way.lanes[lane]-(way.lanes[0]+way.lanes[-1])/2)
 	if d>way.length:
 		spot += course*(d-way.length)
 	elif d<0:

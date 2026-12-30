@@ -42,7 +42,7 @@ suite() {
 	grep '^\[bench\]' "$out/log"
 	[ -z "$why" ] && [ -z "$VERBOSE" ] || grep -v -E '^$|Godot Engine|database|^\[perf\]' "$out/log" | tail -60 | cut -c1-240
 }
-for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge roads_jumps level level_steps blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners blocks_visits streets minimap view view_look view_play view_steady drive vehicles impacts clash garage controls alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck places places_more market work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
+for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edge roads_jumps level level_steps blocks blocks_scrape1 blocks_scrape2 blocks_scrape3 blocks_corners blocks_visits streets minimap view view_look view_play view_steady drive vehicles impacts clash garage controls local alley traffic flow flow_odd flow60 flow60_odd chaos life life_east crowd crowd_cross crowd_push crowd_wreck places places_more market work work_board work_rides work_meals work_shift audio_mix audio_drive audio_tires audio_crash audio_break audio_city audio_life audio_sky}; do
 	case $name in
 		start) suite $name TestStart false 60 ;;
 		map) suite $name TestMap false 90 ;;
@@ -90,6 +90,7 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 			suite $name TestBench false 900 $BENCH
 			kill $clock ;;
 		minimap) suite $name TestMinimap false 90 ;;
+		local) suite $name TestLocal false 200 ;;
 		view) suite $name TestView false 400 streaming ranges ;;
 		view_look)
 			suite $name TestView false 400 occluders holes

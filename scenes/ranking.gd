@@ -37,7 +37,7 @@ var _pill := StyleBoxFlat.new()
 
 func setup(language: RefCounted,tour: Node3D) -> void:
 	prepare(language)
-	net = tour.net
+	net = tour.table
 	work = tour.work
 	_pill.set_corner_radius_all(int(ceilf(PILL_H*0.5)))
 	_pill.set_border_width_all(0)
@@ -133,6 +133,10 @@ func _process(dt: float) -> void:
 			dirty = true
 	if dirty:
 		queue_redraw()
+
+func name_of(seat: int) -> String:
+	var name: String = net.who(seat) if net and net.has_method("who") else ""
+	return name if name else lang.msg("result_player") % (seat+1)
 
 static func mine(list: Array) -> int:
 	for row: Array in list:
@@ -241,7 +245,7 @@ func _draw() -> void:
 		var money: String = money_fmt.replace("%d",_group_int(row[1]))
 		var val_w := width(money,LETTERS)
 		var name_x := strip.position.x+PILL_H+NAME_GAP
-		var label: String = lang.msg("result_you") if me else lang.msg("result_player") % (seat+1)
+		var label: String = lang.msg("result_you") if me else name_of(seat)
 		var fitted := fit(label,LETTERS,strip.end.x-PAD_R-val_w-8.0-name_x)
 		var y := mid_y-font.get_height(LETTERS)*0.5+font.get_ascent(LETTERS)
 		draw_string(font,Vector2(name_x,y).round(),fitted,HORIZONTAL_ALIGNMENT_LEFT,-1,LETTERS,text_col)

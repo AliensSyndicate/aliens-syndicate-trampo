@@ -42,6 +42,8 @@ var menu := preload("menu.gd").new()
 # Only in a match on the network, which is what has an end.
 var clock: Control
 var results: Control
+var notice := ""
+var notice_ends := 0
 # Top-bar nitro countdown hexagon badge, styled after the HUD palette.
 var nitro_timer := Control.new()
 var _nt_secs := 0
@@ -87,10 +89,10 @@ func _ready() -> void:
 	shouts.taken = busy
 	add_pedals()
 	add_buttons()
-	if tour.net:
+	if tour.table:
 		clock = preload("clock.gd").new()
 		board.add_child(clock)
-		clock.setup(lang,tour.net)
+		clock.setup(lang,tour.table)
 		board.add_child(banner)
 		banner.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
 		banner.grow_horizontal = GROW_DIRECTION_BOTH
@@ -102,8 +104,11 @@ func _ready() -> void:
 		banner.mouse_filter = MOUSE_FILTER_IGNORE
 		results = preload("results.gd").new()
 		board.add_child(results)
-		results.setup(lang,tour.net)
-		tour.net.lost.connect(func(_why): action("back"))
+		results.setup(lang,tour.table)
+		tour.table.lost.connect(func(_why): action("back"))
+		tour.gathering.connect(func(club: String,_at: Vector2):
+			notice = lang.msg("rally") % club
+			notice_ends = Time.get_ticks_msec()+6000)
 	board.add_child(menu)
 	menu.setup(self,tools)
 	arrange()
@@ -275,7 +280,7 @@ func close() -> void:
 
 func action(key: String) -> void:
 	# On the network only the server starts again, and nobody lets go of the wheel.
-	if tour.net and key in ["route","restart"]:
+	if tour.table and key in ["route","restart"]:
 		return
 	if key in ["route","view","restart"]:
 		shouts.clear()
@@ -310,7 +315,7 @@ func action(key: String) -> void:
 			if sheet:
 				close()
 			# The others go on playing: only this car stops.
-			if tour.net:
+			if tour.table:
 				tour.menu = not tour.menu
 			else:
 				tour.paused = not tour.paused
@@ -467,7 +472,9 @@ func state_of(net: Node) -> String:
 		net.Phase.LOADING: return lang.msg("net_loading")
 		net.Phase.GRID: return str(ceili(net.left()))
 		net.Phase.OVER: return lang.msg("net_over")
-	return lang.msg("net_go") if net.now-net.began<1200 else ""
+	if net.now-net.began<1200:
+		return lang.msg("net_go")
+	return notice if Time.get_ticks_msec()<notice_ends else ""
 
 func _process(_dt: float) -> void:
 	if not menu.hud:
@@ -482,8 +489,8 @@ func _process(_dt: float) -> void:
 		buttons.layer.text = name_of("roads")
 	pad.visible = tour.manual and not stopped
 	dash.visible = not (tour.aerial and stopped)
-	if tour.net:
-		banner.text = "" if results.visible or menu.visible or sheet else state_of(tour.net)
+	if tour.table:
+		banner.text = "" if results.visible or menu.visible or sheet else state_of(tour.table)
 	var timer: float = maxf(tour.car.boost,tour.car.cooldown)
 	var secs := 0 if timer<=0 else ceili(timer)
 	var fuel: float = Dash.left(tour.car)

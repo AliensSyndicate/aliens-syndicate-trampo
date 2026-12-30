@@ -395,6 +395,9 @@ func draw_arrow() -> void:
 	var side_mid := base.darkened(0.24)
 	for i in n:
 		var j := (i+1)%n
+		# Seen edge on, a side has no area: nothing to draw, and no polygon to make of it.
+		if absf((top[j]-top[i]).cross(depth))<1.0:
+			continue
 		var edge_dir := (top[j]-top[i]).normalized()
 		var facing := clampf(edge_dir.x*0.5+0.5,0.0,1.0)
 		var wall := side_dark.lerp(side_mid,facing)

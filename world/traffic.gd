@@ -64,6 +64,8 @@ var extra := 0
 # Their cars, where they are and what they look through, in the same order. The
 # first one is the player of this phone.
 var cars: Array = []
+# Cars of other players that are driven somewhere else: see net/local_match.gd.
+var neighbours: Array = []
 var places := PackedVector2Array()
 var eyes: Array[Camera3D] = []
 var focus := Vector2.ZERO
@@ -508,7 +510,7 @@ func can_break() -> bool:
 func step(dt: float,car: CharacterBody3D,cam: Camera3D) -> void:
 	var began := Time.get_ticks_usec()
 	driver = car
-	cars = [car]
+	cars = [car]+neighbours
 	eyes = [cam]
 	look_from(car.position)
 	live(dt)
@@ -691,7 +693,7 @@ func hit(car: CharacterBody3D) -> void:
 		if npc.loose:
 			var lost: Vector3 = npc.shove(car.velocity,origin,Body.Blow.between(probe.transform,box,npc.transform,npc.size),car.mass)
 			car.velocity -= lost
-			if vehicle and lost.length()>1:
+			if vehicle and lost.length()>1 and car==driver:
 				felt.emit(npc.position,lost,npc)
 			continue
 		# Beside each other, or going apart: nothing happened yet.
@@ -706,7 +708,9 @@ func hit(car: CharacterBody3D) -> void:
 			if vehicle:
 				var push: Vector3 = blow.way*maxf(0,closing.dot(blow.way))
 				car.velocity -= push*npc.resistance(car.mass)
-				felt.emit(blow.at,push,npc)
+				if car==driver:
+					felt.emit(blow.at,push,npc)
 			else:
 				car.velocity *= 1-npc.resistance(car.mass)
-				felt.emit(npc.position,closing,npc)
+				if car==driver:
+					felt.emit(npc.position,closing,npc)

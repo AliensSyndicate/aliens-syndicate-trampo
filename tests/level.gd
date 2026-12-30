@@ -440,7 +440,7 @@ func footing() -> void:
 				var p := w.at(k)+Vector2(-u.y,u.x)*lane
 				looked[1] += 1
 				# On a viaduct and in a tunnel the wheels follow the way and not the ground.
-				var wheel := Soil.height(p) if w.deck.is_empty() else w.rise(k)
+				var wheel := Soil.height(p) if w.deck.is_empty() else w.across(k,lane)
 				var off := wheel-(earth(p) if w.deck.is_empty() else below(p,wheel+0.6,1.5))
 				if is_nan(off) or absf(off)>FLOATS and not (absf(off)<BREAK and breaks_off(Vector3(p.x,0,p.y))):
 					wheels.append([9.0 if is_nan(off) else absf(off),"%s %+.2f m" % [w.title,off],Vector3(p.x,wheel,p.y)])

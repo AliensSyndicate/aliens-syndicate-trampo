@@ -13,8 +13,6 @@ func _ready() -> void:
 	if not Router.play_text.is_empty():
 		play.text = Router.play_text
 	var small := []
-	if Env.development() or not Env.MATCHES.is_empty():
-		small.append(button("online",open.bind(preload("lobby.gd"))))
 	garage = button("garage",open.bind(preload("garage.gd")))
 	small.append_array([garage,button("settings",open.bind(preload("settings.gd")))])
 	for b: Button in small:
@@ -35,6 +33,11 @@ func layout() -> void:
 
 # Building the street holds the screen for a moment: say so before it starts.
 func enter() -> void:
+	# There is one game: a match. With a server it is on the network.
+	if not Env.MATCHES.is_empty():
+		open(preload("lobby.gd"))
+		return
+	Router.simulate = true
 	play.mouse_filter = MOUSE_FILTER_IGNORE
 	play.text = lang.msg("loading")
 	await get_tree().process_frame

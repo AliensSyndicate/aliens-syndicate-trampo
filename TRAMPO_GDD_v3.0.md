@@ -375,6 +375,8 @@ Godot Mobile é a primeira opção a validar no hardware real. Compatibility pod
 
 ### 7.1 Clima
 
+**Implementado (29/12/2026).** Cada partida sorteia como começa e até duas mudanças, sempre um passo de cada vez (ensolarado, nublado, chuvoso), com transição de 40 s. O sorteio sai dos dados que todos os jogadores da partida já têm, então todos veem o mesmo céu. Mudam o céu, o sol e as sombras, a luz ambiente, a névoa, o asfalto molhado, a chuva que cai e o som. A aderência dos pneus não muda (seção 24, item 8).
+
 **Atividade 16.** Três condições: ensolarado, nublado e chuvoso. A condição pode mudar gradualmente durante a mesma partida: uma partida pode começar ensolarada e terminar chuvosa.
 
 As transições afetam progressivamente a iluminação, a cobertura de nuvens, a intensidade das sombras, a aparência do asfalto, a umidade das superfícies, as partículas de chuva e os efeitos sonoros.
@@ -762,7 +764,9 @@ O comportamento de reclamação é humor urbano, não incentivo a perseguir pess
 
 **Situação (29/12/2026):** os 16 tipos de pessoa têm o rosto no estilo anime: olhos altos com íris grande e brilho, nariz e boca simples, queixo fino e cabeça um pouco maior que a real. O corpo, o esqueleto e as animações não mudaram.
 
-**Atividade 15 (29/12/2026):** há um 17º tipo, o policial a pé, de uniforme azul-escuro e boné, sem brasão nem nome de corporação. Os uniformes escolares, os torcedores e as camisas esperam as artes do idealizador.
+**Atividade 15 (29/12/2026):** há um policial a pé, de uniforme azul-escuro e boné, sem brasão nem nome de corporação; as crianças usam uniforme escolar branco com faixa azul-marinho e filete vermelho; e há torcedor e torcedora dos quatro clubes, **só com as cores, sem escudo, patrocínio ou letras**. Uniformes e camisas são provisórios até chegarem as artes do idealizador.
+
+**Evento de torcida (implementado):** três em cada quatro partidas têm um, entre o 1º e o 7º minuto, com 36 torcedores de um clube juntos numa praça, por 150 s, com aviso na tela.
 
 | Grupo | Definição |
 |---|---|
@@ -916,6 +920,12 @@ O ranking usa o saldo, com pagamentos, descontos e gorjetas. Não há outra font
 
 ### 17.1 Regras da partida
 
+**Um jogo só (decidido em 29/12/2026).** Não há um modo de partida em rede separado: jogar é entrar numa partida. O botão "Partida em rede" saiu da tela inicial.
+
+**Partida simulada (implementada em 29/12/2026).** Enquanto não há servidor em produção, "Jogar" abre uma partida no próprio aparelho com a mesma forma da partida em rede: sala enchendo, contagem, dez minutos, classificação, tela de resultado e, 12 s depois, outra partida. Os nove adversários têm nomes sorteados de uma lista de 50 jogadores fictícios (net/names.gd), andam de carro pelas ruas, recebem por serviços e podem ser abalroados. O ganho deles é sorteado (R$ 35 a 90 a cada 45 a 90 s): eles não disputam as suas ofertas. Com o endereço de um servidor configurado, "Jogar" vai para a partida em rede.
+
+**No servidor (implementado em 29/12/2026):** se a sala não encher em 30 s de espera (`fill=` na linha de comando), os lugares que sobram vão para jogadores fictícios, que o próprio servidor dirige, paga e deixa serem abalroados. Os aparelhos recebem o nome deles. O protocolo passou à versão 6.
+
 - Dez jogadores e duração fixa de dez minutos (600 segundos), com relógio do servidor.
 - Vence quem tiver o maior saldo de dinheiro ao fim da partida.
 - **Desempate (decidido em 29/12/2026):** mais serviços concluídos. Se ainda houver empate, quem chegou primeiro àquele saldo.
@@ -963,7 +973,7 @@ Servidor dedicado autoritativo sobre serviços, relógio, dinheiro, aceite de of
 | Objetos quebrados | Servidor | Registro da seção 11. Quem entra ou volta recebe tudo o que está quebrado |
 | Pedestres, partículas, pedaços e som | Cada aparelho | Não mudam o resultado e não passam pela rede |
 
-- **Estados:** a partida começa com dez jogadores. Quem demora mais de 40 s para carregar entra com ela em andamento. Depois do início, ninguém novo entra.
+- **Estados:** a partida começa com dez jogadores, reais ou fictícios. Quem demora mais de 40 s para carregar entra com ela em andamento. Depois do início, ninguém novo entra.
 - **Conexão perdida:** o aparelho tenta voltar por 45 s, e o lugar fica guardado até o fim da partida. Quem escolhe sair não volta.
 - **Pausa:** o menu freia só o carro de quem o abriu. O mesmo acontece quando o jogo perde o foco.
 - **Correção feita na atividade 09:** um carro que subia num destroço podia ganhar a velocidade dele a cada passo e saltar de 24 para 140 m/s. Isso não acontece mais, e um teste próprio vigia o caso.
@@ -1109,6 +1119,8 @@ Priorizar sons próximos e usar atenuação e mixagem por importância, com limi
 
 ### 19.1 Dublagem
 
+**Protótipo (29/12/2026).** As falas dos pedestres e passageiros em português são geradas pelas vozes do macOS (tools/voices.py) e tocam no lugar de onde a pessoa está. São **provisórias**: a licença dessas vozes não permite distribuição comercial, por isso os arquivos ficam fora do git. A dublagem final depende da escolha do serviço de vozes (seção 24, item 11).
+
 **Atividade 17.** Toda a dublagem dos NPCs é em português brasileiro, qualquer que seja o idioma da interface.
 
 - Avaliar o ElevenLabs para gerar as vozes, com perfis, idades, entonações, personalidades e emoções diferentes.
@@ -1121,6 +1133,8 @@ Várias versões de frases, como: "Aprende a dirigir!", "Idiota!", "Aqui não é
 Quando o jogador passa perto de uma multidão, só um ou dois NPCs sorteados falam. Os demais reagem com animação. Evitar sobreposição de diálogos e repetição seguida da mesma frase.
 
 ### 19.3 Reações dos passageiros
+
+**Implementado (29/12/2026).** Quem vai no carro comenta a velocidade alta e as batidas, o atraso (só quando o prazo está acabando) e, na chegada, a gorjeta ou o atraso, nos três idiomas.
 
 Durante o transporte, os passageiros reagem ao comportamento do motorista e ao andamento do serviço. As falas seguem o contexto real: ninguém reclama de demora numa viagem adiantada.
 
@@ -1452,14 +1466,24 @@ Substitui as fases da versão 2.1. Cada atividade só começa com aprovação ex
 | 12 | Trânsito e semáforos | 12, 4.6 | Executada em 29/12/2026 e validada no computador e no Galaxy S10, inclusive numa partida de dez minutos. Não concluída: falta a aprovação do idealizador |
 | 13 | NPCs, navegação e animações | 13, 4.6 | Executada em 29/12/2026 e validada no computador e no Galaxy S10: esquiva a cerca de 2 m, veículo que passa sem contato, praças, 25 de Março, lojas e todos os movimentos da seção 13.6. No S10 passaram as dez suítes de pessoas, animais, trabalhos e rede, com 29,7 FPS na partida em rede. Não concluída: falta a aprovação do idealizador |
 | 14 | Identidade visual, texturas e materiais | 5, 6 | Executada em 29/12/2026: fachadas, lojas, 18 marcos, calçadas, praças, luz, rostos anime e pontos turísticos abertos ao carro. Validada no computador e no Galaxy S10, com cerca de 30 FPS no perfil Médio (seção 20.5). Pendências: `level` reprova por 45 pontos de viaduto, anteriores a esta atividade, e a licença dos 7 modelos `awbme_*` não está confirmada. **Concluída:** aprovada pelo idealizador em 29/12/2026 |
-| 15 | Ambientação, vegetação, animais e torcedores | 5.6, 13.5 | Em execução (29/12/2026): árvores, bancos e carrinhos nas praças e policiais prontos. **Pendente:** uniformes escolares, torcedores, camisas e eventos de torcida, que dependem das artes do idealizador |
-| 16 | Sistema climático | 7.1 | Aguarda aprovação |
-| 17 | Áudio e dublagem | 19 | Efeitos implementados, sem dublagem |
-| 18 | Testes finais e balanceamento | 23 | Aguarda aprovação |
+| 15 | Ambientação, vegetação, animais e torcedores | 5.6, 13.5 | Implementada em 29/12/2026 com uniformes e camisas provisórios, sem escudos. Aguarda as artes e a aprovação |
+| 16 | Sistema climático | 7.1 | Implementada em 29/12/2026. Aguarda aprovação |
+| 17 | Áudio e dublagem | 19 | Implementada com vozes provisórias em 29/12/2026. A dublagem final depende da licença de vozes |
+| 18 | Testes finais e balanceamento | 23 | Rodada no computador em 29/12/2026. Não concluída: falta o resto da bateria e a partida de dez minutos no S10, o iOS e o equilíbrio jogado por pessoas |
 
 A estrutura viária e geográfica antecede a modelagem definitiva dos monumentos e o detalhamento da cidade. Se a física ou o controle não forem divertidos num único cruzamento, não será a Avenida Paulista inteira que resolverá o problema.
 
 ## 23. Critérios de aceitação e testes
+
+### Rodada final de 29/12/2026 (atividade 18)
+
+| Verificação | Resultado |
+|---|---|
+| Computador, bateria completa (62 conjuntos) | 61 passaram. `market` falhou uma vez (um motorista ficou 129 s sem serviço, limite de 120) e passou nas quatro repetições: o resultado varia de uma rodada para outra |
+| Corrigido na rodada | 58 bancos e carrinhos das praças flutuavam 10 a 14 cm; a visão distante estava desatualizada; 45 pontos do trânsito ficavam até 9 cm fora do piso em dois viadutos inclinados de lado |
+| Partida simulada inteira, no computador | Sem erros. Adversários com 8 ou 9 serviços e R$ 454 a 672, nenhum parado por 10 s ou mais, torcida de 36, os três climas, memória de 209 para 211 MB |
+| Galaxy S10 | Bateria interrompida a pedido do idealizador depois de 33 conjuntos: passaram todos, menos `level`. **Não rodaram no S10** os demais conjuntos, a partida de dez minutos, e a medida de desempenho com chuva e torcida |
+| iOS | Nada testado |
 
 ### 23.0 Mapa
 
@@ -1538,7 +1562,7 @@ A estrutura viária e geográfica antecede a modelagem definitiva dos monumentos
 9. Hospedagem do servidor da partida: provedor, região, custo e quantas partidas ao mesmo tempo. O desenho da autoridade e a capacidade para dez jogadores foram definidos na atividade 08 (seção 17.3).
 10. Densidade de cada região (seção 12.3.1), depois de medida no aparelho.
 11. Direito de uso de uniformes, escudos e marcas de clubes, e licença do serviço de vozes.
-12. O que acontece quando faltam jogadores para completar dez: esperar, começar com menos ou completar com adversários do jogo. Hoje a partida espera.
+12. Resolvida em 29/12/2026: a sala é completada com jogadores fictícios (seção 17.1), depois de 30 s de espera. Falta confirmar o tempo.
 
 ## 25. Fundação Start, conteúdo remoto e persistência
 

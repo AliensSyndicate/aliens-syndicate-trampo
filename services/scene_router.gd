@@ -3,8 +3,11 @@ static var unlocked := false
 static var play_text := ""
 # The match on the network that is being played, or null: see net/client.gd.
 static var session: Node
+# The match is played on this phone, with made-up players: see net/local_match.gd.
+static var simulate := false
 
 static func leave() -> void:
+	simulate = false
 	if is_instance_valid(session):
 		session.quit()
 	session = null

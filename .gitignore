@@ -11,3 +11,5 @@ __pycache__/
 /art/gataki/
 # Third-party itch.io vehicle packs and their normalized resources stay local.
 /art/fleet/
+# Prototype voices of macOS: see tools/voices.py. Not to be distributed.
+audio/banco/gente/fala_*

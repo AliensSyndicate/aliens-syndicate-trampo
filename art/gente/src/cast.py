@@ -296,21 +296,29 @@ def student():
         top=["f7f2e6 f2a21e e4572e", "2a2d38 f0569a ffe27a", "7fd0c0 fff8e0 f07a4a", "f0b7c8 7a3fb0 ffffff"], legs=["7fa3c8 e0b060 ffffff", "33405a c08a3e ffffff", "c8d6e6 e0b060 ffffff"],
         shoes=["d8432f ffffff ffffff", "23262e ffffff f4f0e8", "f2c33c 2a2a2a ffffff"], extra=["fbf8f0 d8432f ffffff", "fbf8f0 2f6fb0 ffffff", "23262e f0569a ffffff"], gear=["7a4fb5 f2c33c ffffff", "e4572e 2a2d38 ffffff", "2f9e8f f7f2e6 ffffff"])
 
+def uniform_shirt(fig):
+    """White school shirt with a navy band and collar line, with no crest."""
+    def paint(i, p, n):
+        placket(i, fig, p, n, buttons=False)
+        i.second = over(i.second, (np.abs(p[:, 1] - fig.at(.74)) < .022) * 1.0)
+        i.accent = over(i.accent, (np.abs(p[:, 1] - fig.at(.69)) < .006) * 1.0)
+    return paint
+
+SCHOOL = ["f4f5f7 1f3f8f c8262c"]
+
 def boy():
     f = Figure(1.24, "m", head=.95, legs=.465, shoulders=.95, chest=1.0, waist=1.10, belly=.012, arm=1.0, leg=1.04, neck=.72, face=dict(kid=1, eye=1.42, nose=.72, brow=.75, jaw=.92, smile=1.0, lips=.4, **FULL))
-    tee = shirt(f, .014, -.12, .85, hang=1.0, paint=lambda i, p, n: stripes(i, p, .052, .5))
+    tee = shirt(f, .014, -.12, .85, hang=1.0, paint=uniform_shirt(f))
     return f, [skin_head(f), skin_arms(f, .75, 280), skin_legs(f, .7), tee, trousers(f, end=.85, wide=.030, waist=.16, tris=340),
                socks(f, 1.72, 90), shoes(f), hair(f, scalp(.035, .30), 200), cap(f), backpack(f, [tee], size=(.15, .20, .08), tris=230)], looks(7, shift=1,
-        top=["e4572e fff2d8 ffffff", "2f7fd0 f7f2e6 ffffff", "f2c33c 2f7d59 ffffff", "3aa86a f7f2e6 ffffff"], legs=["33405a ffffff ffffff", "8a7a52 ffffff ffffff", "4b5563 ffffff ffffff"], shoes=["f4f0e8 2f7fd0 ffffff", "d8432f ffffff ffffff"],
+        top=SCHOOL, legs=["1d2a52 ffffff ffffff"], shoes=["f4f0e8 2f7fd0 ffffff", "d8432f ffffff ffffff"],
         extra=["2f7fd0 f2c33c ffffff", "d8432f f7f2e6 ffffff", "2a2d38 3ad0a0 ffffff"], gear=["3aa86a f2c33c ffffff", "7a4fb5 f0b7c8 ffffff", "f07a2e 2a2d38 ffffff"])
 
 def girl():
     f = Figure(1.18, "f", head=.94, legs=.465, shoulders=1.02, chest=1.12, waist=1.34, hips=.98, arm=1.08, leg=1.05, neck=.72, face=dict(kid=1, eye=1.48, lash=.6, nose=.66, brow=.7, jaw=.95, smile=1.0, lips=.5, **FULL))
-    apron = lambda i, p, n: (denim(i, p), stitch(i, p[:, 1] - f.at(.86), p[:, 0]))
-    return f, [skin_head(f), skin_arms(f, .6, 280), skin_legs(f, .5), shirt(f, .010, .20, .62, hang=.6, flare=.020, paint=lambda i, p, n: dots(i, p, n, .042)),
-               shirt(f, .017, .12, 0, region=LEGS, hang=.8, name="bib", neck=(.118, .10), tris=320, paint=apron, ease=.004), skirt(f, .72, waist=.24, flare=.11, pleats=9, off=.018, paint=lambda i, p, n: denim(i, p)),
+    return f, [skin_head(f), skin_arms(f, .6, 280), skin_legs(f, .5), shirt(f, .012, -.10, .62, hang=.9, paint=uniform_shirt(f)), skirt(f, .72, waist=.24, flare=.11, pleats=9, off=.018),
                socks(f, 1.55, 90), shoes(f), hair(f, pigtails(), 420)], looks(7, shift=3,
-        top=["fbf6ec f0569a ffffff", "ffe08a e4572e ffffff", "c8ecff 2f7fd0 ffffff"], legs=["4f7fb8 f2c33c ffffff", "e0567a ffd9a0 ffffff", "8a5fc0 f2c33c ffffff", "f0a030 fff2d8 ffffff"], shoes=["f0569a ffffff ffffff", "f4f0e8 8a5fc0 ffffff", "f2c33c ffffff ffffff"],
+        top=SCHOOL, legs=["1d2a52 1d2a52 1d2a52"], shoes=["f0569a ffffff ffffff", "f4f0e8 8a5fc0 ffffff", "f2c33c ffffff ffffff"],
         extra=["fbf8f0 f0569a ffffff", "fbf8f0 2f9e8f ffffff"])
 
 def wheels():
@@ -349,6 +357,33 @@ def police():
     return f, [skin_head(f), skin_arms(f, .60, 260, grip=.8), shirt(f, .012, -.06, .62, hang=.85, extra=collar(f), paint=uniform), trousers(f, wide=.012, off=.008, paint=belt), shoes(f, "boot"), hair(f, scalp(.022, .29), 170), cap(f)], looks(6, shift=1,
         top=["27365c 141a2c c9d2e0"], legs=["1c2438 0d0f16 ffffff"], shoes=["17171c 111111 0c0c10"], extra=["1c2438 c9d2e0 ffffff"])
 
+# Supporters of the four clubs: the colours only, with no crest, sponsor or lettering.
+# The order of the looks is the order of the clubs: see CLUBS in world/crowd/crowd.gd.
+JERSEYS = ["1b1b20 f4f4f2 f4f4f2", "f4f4f2 1b1b20 1b1b20", "f4f4f2 d12a2f 1b1b20", "1f7a45 f4f4f2 f4f4f2"]
+
+def jersey(fig):
+    def paint(i, p, n):
+        i.second = over(i.second, (np.abs(p[:, 1] - fig.at(.70)) < .048) * 1.0)
+        i.accent = over(i.accent, (np.abs(np.abs(p[:, 1] - fig.at(.70)) - .062) < .010) * 1.0)
+    return paint
+
+def clubs(**regions):
+    out = looks(8, shift=2, **regions)
+    # Look number n wears the colours of club n % 4: the gathering counts on it.
+    for n, row in enumerate(out):
+        row[2] = tuple(JERSEYS[n % 4].split())
+    return out
+
+def fan():
+    f = Figure(1.76, "m", chest=1.02, face=dict(beard=.4, smile=1.0, **FULL))
+    return f, [skin_head(f), skin_arms(f, .60, 260, grip=.6), skin_legs(f, .75), shirt(f, .014, -.12, .66, hang=.9, paint=jersey(f)), trousers(f, end=.88, wide=.028, waist=.16, tris=420), socks(f, 1.72, 90), shoes(f), hair(f, scalp(.03, .29), 200), cap(f)], clubs(
+        legs=["1d1f27 ffffff ffffff", "33405a c08a3e ffffff", "4b5563 ffffff ffffff"], shoes=["f4f0e8 23262e ffffff", "23262e ffffff f4f0e8"], extra=["1b1b20 f4f4f2 ffffff", "f4f4f2 1b1b20 ffffff", "d12a2f f4f4f2 ffffff", "1f7a45 f4f4f2 ffffff"])
+
+def fanwoman():
+    f = Figure(1.66, "f", bust=.9, hips=1.04, face=dict(eye=1.1, lash=.7, lips=.6, smile=1.0, jaw=.96, **FULL))
+    return f, [skin_head(f), skin_arms(f, .60), skin_legs(f, .5), shirt(f, .012, -.10, .62, hang=.85, neck=(.090, .07), paint=jersey(f)), trousers(f, end=.55, waist=.24, kind="denim", tris=380), shoes(f), hair(f, tail(), 420, bones=("head", "chest"), soft=.10)], clubs(
+        legs=["7fa3c8 e0b060 ffffff", "33405a c08a3e ffffff"], shoes=["f4f0e8 23262e ffffff", "23262e ffffff f4f0e8"])
+
 def uncle():
     """Big belly, sleeveless shirt, waist pouch."""
     f = Figure(1.74, "m", belly=.085, waist=1.22, chest=1.10, hips=1.08, arm=1.18, leg=1.06, neck=.85, face=dict(moustache=1.0, beard=.30, jaw=1.18, nose=1.2, brow=1.3, smile=.5, age=.35))
@@ -386,4 +421,4 @@ def musician():
         gear=["2a2420 d8a04a ffffff", "5a2a24 e8d0a0 ffffff"])
 
 CAST = dict(tourist=tourist, cook=cook, clerk=clerk, director=director, grandpa=grandpa, grandma=grandma, skater=skater, student=student, boy=boy, girl=girl,
-            wheels=wheels, sweeper=sweeper, police=police, uncle=uncle, courier=courier, runner=runner, musician=musician)
+            wheels=wheels, sweeper=sweeper, police=police, fan=fan, fanwoman=fanwoman, uncle=uncle, courier=courier, runner=runner, musician=musician)

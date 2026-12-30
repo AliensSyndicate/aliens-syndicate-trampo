@@ -44,6 +44,8 @@ class Way:
 	var turns: Array = []
 	# Height at each point, in a tunnel or on a viaduct. On the ground, none.
 	var deck: PackedFloat32Array
+	# How much higher the road gets for each metre to the right, where it leans.
+	var bank: PackedFloat32Array
 	# How much traffic it is meant to have next to an avenue, and how fast it goes.
 	var share := 1.0
 	# For each lane, 1 if trucks may take it and 2 if buses may.
@@ -67,6 +69,12 @@ class Way:
 	# Height of the road, or NAN on the ground, which soil.gd knows.
 	func rise(distance: float) -> float:
 		return NAN if deck.is_empty() else level(deck,distance/step)
+
+	# The road in one of its lanes: `right` metres from the middle of the way.
+	func across(distance: float,right: float) -> float:
+		if bank.is_empty():
+			return rise(distance)
+		return rise(distance)+level(bank,distance/step)*(right-(lanes[0]+lanes[-1])/2)
 
 	# The road under a place of it, that far to the right of its middle.
 	func ground(distance: float,right := 0.0) -> Vector3:
@@ -311,11 +319,16 @@ func climb(space: PhysicsDirectSpaceState3D) -> void:
 	var ray := PhysicsRayQueryParameters3D.new()
 	ray.collision_mask = 1
 	var found := {}
+	data.banks = {}
 	for w in ways:
 		if w.deck.is_empty():
 			continue
 		# In the middle of its lanes: where it meets a street the road leans to a side.
 		var middle: float = (w.lanes[0]+w.lanes[-1])/2
+		var wide: float = w.lanes[-1]-w.lanes[0]
+		var lean := PackedFloat32Array()
+		lean.resize(w.deck.size())
+		var leans := false
 		for i in w.deck.size():
 			var u := w.heading(i*w.step)
 			var p := w.points[i]+Vector2(-u.y,u.x)*middle
@@ -324,7 +337,24 @@ func climb(space: PhysicsDirectSpaceState3D) -> void:
 			var hit := space.intersect_ray(ray)
 			if not hit.is_empty():
 				w.deck[i] = hit.position.y
+			# Lanes side by side may be at different heights.
+			if wide<1:
+				continue
+			var sides := []
+			for lane: float in [w.lanes[0],w.lanes[-1]]:
+				var q := w.points[i]+Vector2(-u.y,u.x)*lane
+				ray.from = Vector3(q.x,w.deck[i]+0.5,q.y)
+				ray.to = Vector3(q.x,w.deck[i]-0.5,q.y)
+				var side := space.intersect_ray(ray)
+				if not side.is_empty():
+					sides.append(side.position.y)
+			if sides.size()==2 and absf(sides[1]-sides[0])>0.04:
+				lean[i] = (sides[1]-sides[0])/wide
+				leans = true
 		data.ways[w.id][12] = w.deck
+		if leans:
+			w.bank = lean
+			data.banks[w.id] = lean
 	for w in ways:
 		for lane in w.lanes.size():
 			for t: Turn in ways_out(w,lane):
@@ -365,6 +395,7 @@ func unfold() -> void:
 		way.light = w[9]
 		way.next = w[11]
 		way.deck = w[12]
+		way.bank = data.get("banks",{}).get(way.id,PackedFloat32Array())
 		way.share = w[13]
 		way.pace = w[14]
 		way.long = data.long[way.id] if data.has("long") else PackedByteArray()

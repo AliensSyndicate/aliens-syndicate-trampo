@@ -31,7 +31,7 @@ func setup(screen: Control,tools: bool) -> void:
 	column.add_child(note)
 	note.add_theme_font_size_override("font_size",19)
 	note.add_theme_color_override("font_color",PALE)
-	note.visible = hud.tour.net!=null
+	note.visible = hud.tour.table!=null
 	if tools:
 		add_child(caption)
 		caption.add_theme_font_size_override("font_size",19)
@@ -42,7 +42,7 @@ func setup(screen: Control,tools: bool) -> void:
 		grid.add_theme_constant_override("v_separation",12)
 		for key: String in TOOLS:
 			# These would change the match, or show what is not part of it.
-			if not (hud.tour.net and key in ["route","restart"]):
+			if not (hud.tour.table and key in ["route","restart"]):
 				grid.add_child(tool(key))
 	hide()
 

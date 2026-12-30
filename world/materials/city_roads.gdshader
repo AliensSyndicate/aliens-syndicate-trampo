@@ -15,6 +15,8 @@ const float FLOOR_SLABS = 34.0;
 // how far into the round place with a pattern. See world/roads/gardens.gd.
 uniform sampler2D gardens : filter_linear, repeat_disable;
 const float MAP = 1600.0;
+// How wet the street is, from 0 to 1: see world/weather.gd.
+global uniform float street_wet;
 // The sidewalks and slabs are light, and the sun is strong: this keeps their drawing.
 const vec3 SUNNY = vec3(0.66, 0.64, 0.60);
 const vec3 STONE = vec3(0.64, 0.61, 0.56);
@@ -181,8 +183,11 @@ void fragment() {
 		rough = mix(rough, 0.56, m_mark);
 	}
 
-	ALBEDO = alb;
-	ROUGHNESS = rough;
+	// Wet ground is darker and mirrors the sky; puddles gather here and there.
+	float wet = is_up ? street_wet : street_wet * 0.4;
+	float pool = smoothstep(0.55, 0.95, sin(v_world_pos.x * 0.31) * sin(v_world_pos.z * 0.23) * 0.5 + 0.5);
+	ALBEDO = alb * (1.0 - wet * (0.28 + 0.14 * pool));
+	ROUGHNESS = mix(rough, mix(0.34, 0.12, pool), wet);
 	METALLIC = 0.0;
 	bump_amt *= near;
 	if (bump_amt > 0.02) {

@@ -425,3 +425,11 @@ tools/godot --headless -s tests/audio.gd -- crash roll
 No Galaxy S10 a suíte inteira passou. A gravação da saída do próprio aparelho, dirigindo no mapa novo, ficou entre -15 e -16,5 LUFS, com pico de -0,8 dB e sem cortes. O áudio custa de 0,5 a 0,8 ms por passo de física e de 0,4 a 1,2 ms por quadro. A taxa ficou entre 28 e 41 FPS, com o mínimo na tempestade.
 
 As suítes de física rodam em tests/arena.gd, uma pista própria que não muda com o mapa. A parte ground, tests/drive.gd, tests/life.gd, tests/flow.gd e tests/streets.gd usam o mapa de verdade.
+
+## Uma partida só
+
+"Jogar" abre uma partida simulada no aparelho (net/local_match.gd): nove adversários fictícios, dez minutos, classificação e resultado. A partida em rede continua existindo para quando houver um servidor, que completa a sala com os mesmos jogadores fictícios depois de `fill=30` segundos de espera.
+
+Clima (world/weather.gd) e evento de torcida (net/rally.gd) saem do sorteio da largada, iguais para todos.
+
+As falas em português são um protótipo com vozes do macOS e não entram no git: rode `tools/voices.py` e depois `tools/godot --headless --import` antes de exportar.

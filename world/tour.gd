@@ -41,6 +41,11 @@ var controls := {}
 var trigger := false
 # The match on the network, or null when the player drives alone.
 var net: Node = preload("../services/scene_router.gd").session
+# Who the match is: the network, the local one or nobody.
+var table: Node
+const Rally = preload("../net/rally.gd")
+signal gathering(club: String,at: Vector2)
+var rallied := false
 # In such a match the menu stops this car, and nothing else.
 var menu := false
 var traffic: Traffic = preload("../net/guest.gd").new() if net else Traffic.new()
@@ -83,10 +88,16 @@ func _ready() -> void:
 		net.tour = self
 		traffic.net = net
 		car.home = net.place()
+	table = net
+	if not net and preload("../services/scene_router.gd").simulate:
+		table = preload("../net/local_match.gd").new()
+		table.tour = self
 	car.collision_layer = 4
 	car.collision_mask = 17
 	add_child(car)
 	add_child(traffic)
+	if table and not net:
+		add_child(table)
 	add_child(crowd)
 	add_child(work)
 	traffic.struck.connect(crowd.crash)
@@ -113,6 +124,7 @@ func _ready() -> void:
 	$Camera.position = car.position + Vector3(0,4.7,9)
 	$Camera.look_at(car.position + Vector3.FORWARD*6)
 	add_child(stage)
+	add_child(preload("weather.gd").new())
 
 # Hands the streets of a map to everybody who lives in them.
 func settle_in(map: Streets) -> void:
@@ -122,8 +134,8 @@ func settle_in(map: Streets) -> void:
 	restart()
 
 func restart() -> void:
-	if net:
-		car.home = net.place()
+	if net or table and table.phase!=table.Phase.WAITING or table and not table.roster.is_empty():
+		car.home = table.place()
 	car.reset()
 	gather()
 	traffic.visible = manual
@@ -148,6 +160,7 @@ func gather() -> void:
 	owed = 0
 	traffic.reset()
 	crowd.reset()
+	rallied = false
 
 func next() -> void:
 	if manual:
@@ -178,7 +191,7 @@ func _physics_process(delta: float) -> void:
 			var steer := float(controls.has("right") or Input.is_action_pressed("ui_right"))-float(controls.has("left") or Input.is_action_pressed("ui_left"))
 			var brake := controls.has("brake") or Input.is_action_pressed("ui_down")
 			var before: Transform3D = car.transform
-			car.held = work.holding or net!=null and (menu or net.stopped())
+			car.held = work.holding or table!=null and (menu or table.stopped())
 			var began := Time.get_ticks_usec()
 			car.drive(delta,steer,brake,trigger)
 			costs.drive += Time.get_ticks_usec()-began
@@ -187,6 +200,10 @@ func _physics_process(delta: float) -> void:
 				net.step(delta)
 				crowd.others = net.cars()
 				costs.net += Time.get_ticks_usec()-began
+			elif table:
+				table.step(delta)
+				crowd.others = table.cars()
+				traffic.neighbours = crowd.others
 			if owed==0:
 				was = before
 			traffic.step(delta,car,$Camera)
@@ -194,7 +211,9 @@ func _physics_process(delta: float) -> void:
 			# Called by hand, as tests do, there is no picture to wait for.
 			if not is_physics_processing():
 				people(delta)
-			work.step(delta)
+			# Nobody is offered a job before the start or paid after the end.
+			if not table or net or not table.stopped():
+				work.step(delta)
 			trigger = false
 			smoke()
 		else:
@@ -215,12 +234,32 @@ func _process(_dt: float) -> void:
 	if owed>0 and not paused:
 		people(1.0/Engine.physics_ticks_per_second)
 
+# A gathering of supporters begins and ends at the same time for everybody.
+func rally() -> void:
+	var on: bool = table.phase==table.Phase.RUNNING
+	var plan := Rally.draw(table.places)
+	var since: float = (table.now-table.began)/1000.0
+	on = on and plan.happens and since>=plan.at and since<plan.at+Rally.LASTS
+	if on==rallied:
+		return
+	rallied = on
+	if on:
+		var at: Vector2 = crowd.gather_fans(plan.club,plan.spot)
+		if at!=Vector2.INF:
+			gathering.emit(Rally.CLUBS[plan.club],at)
+	else:
+		crowd.disband()
+
 func people(step: float) -> void:
 	if net:
 		traffic.catch_up()
 		var began := Time.get_ticks_usec()
 		net.dress(step*owed)
 		costs.net += Time.get_ticks_usec()-began
+	elif table:
+		table.dress(step*owed)
+	if table:
+		rally()
 	crowd.step(step*owed,car,was,traffic,owed)
 	owed = 0
 

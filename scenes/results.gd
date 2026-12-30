@@ -49,7 +49,9 @@ func _draw() -> void:
 		var color := INK if mine else Color.WHITE
 		text(at+Vector2(0,3),"%d" % row[0],24,color,34,HORIZONTAL_ALIGNMENT_RIGHT)
 		var kind: int = net.roster[row[1]][0]
-		var who: String = lang.msg("result_you") if mine else lang.msg("result_player") % (row[1]+1)
+		var who: String = lang.msg("result_you") if mine else net.who(row[1])
+		if who=="":
+			who = lang.msg("result_player") % (row[1]+1)
 		if kind<Vehicle.NAMES.size():
 			who += " · "+lang.msg("vehicle_"+Vehicle.NAMES[kind])
 		text(at+Vector2(54,3),who,24,color,300)

@@ -90,7 +90,7 @@ func setup(scene: Node3D) -> void:
 		north.draw_circle(Vector2.ZERO,10,RIM,false,2.0,true)
 		north.draw_string(font,Vector2(-10,6),"N",HORIZONTAL_ALIGNMENT_CENTER,20,16,RIM))
 	north.visible = true
-	for seat in Sheet.CREW.size() if tour.net else 0:
+	for seat in Sheet.CREW.size() if tour.table else 0:
 		others[seat] = Control.new()
 		mark(others[seat],pointer.bind(others[seat],Sheet.CREW[seat]))
 	for i in Market.MOST:
@@ -188,13 +188,13 @@ func follow() -> void:
 		if waiting[i].visible:
 			put(waiting[i],offers[i].from.place)
 			waiting[i].modulate = tour.work.TINT[offers[i].app]
-	if tour.net:
+	if tour.table:
 		meet()
 
 # The other players: where they are and where they point, or on the rim, smaller, which
 # way they are.
 func meet() -> void:
-	var rivals: Dictionary = tour.net.rivals
+	var rivals: Dictionary = tour.table.rivals
 	for seat: int in others:
 		var sign_of: Control = others[seat]
 		var rival: RefCounted = rivals.get(seat)

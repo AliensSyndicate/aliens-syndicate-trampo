@@ -18,6 +18,7 @@ const Company = preload("../surveyor.gd").Scene
 const SEED := 2126
 const ELDERS := ["grandpa","grandma"]
 const KIDS := ["boy","girl"]
+const Rally = preload("../../net/rally.gd")
 const CELL := 8.0
 # Metres that a vehicle has yet to cover when somebody starts to get out of its way.
 const REACT := 2.0
@@ -111,6 +112,9 @@ var scenes: Array[Scene] = []
 # Whoever walks the streets: people and stray dogs, not their pets.
 var roamers: Array[Agent] = []
 var pets := {}
+# Who turns up at a gathering of supporters, and where it is while there is one.
+var fans: Array[Agent] = []
+var gathered := Vector2.INF
 # Out of the world until somebody calls them.
 var fares: Array[Agent] = []
 var focus := Vector2.ZERO
@@ -283,7 +287,7 @@ func populate() -> void:
 			var angle := i*2.4
 			act(flock,"pigeon",cos(angle)*(0.22+0.13*i),sin(angle)*(0.22+0.13*i),random.randf()*TAU,"wait" if i%3 else "idle").along = flocks.size()
 		flocks.append(flock.members)
-	var cast_list := ["clerk","director","tourist","student","skater","runner","musician","courier","cook","uncle","boy","girl","grandpa","grandma","wheels","police"]
+	var cast_list := ["clerk","director","tourist","student","skater","runner","musician","courier","cook","uncle","boy","girl","grandpa","grandma","wheels","police","fan","fanwoman"]
 	for n in WALKERS:
 		var a := create(cast_list[(n+n/15*4)%cast_list.size()])
 		a.way = 1 if n%2 else -1
@@ -299,8 +303,56 @@ func populate() -> void:
 		roamers.append(dog)
 	for title: String in FARES:
 		fares.append(create(title))
+	for n in Rally.CROWD:
+		var fan := create("fanwoman" if n%3==0 else "fan")
+		fan.fixed = true
+		fans.append(fan)
 
 # --- where they are now -----------------------------------------------------
+
+# Supporters of one club fill a part of a square: see net/rally.gd.
+func gather_fans(club: int,spot: int) -> Vector2:
+	disband()
+	var squares := []
+	for ground in Walks.streets.grounds:
+		if not ground.shared and ground.nodes.size()>=fans.size():
+			squares.append(ground)
+	if squares.is_empty():
+		return Vector2.INF
+	var ground = squares[spot%squares.size()]
+	# Away from where the match starts, on the paths that people already walk.
+	var open: Array = Array(ground.nodes).filter(func(p: Vector2): return p.length()>40)
+	if open.size()<fans.size():
+		return Vector2.INF
+	gathered = open[spot/7%open.size()]
+	# Close together around one of those places, off the roadway and near the paths.
+	var places := []
+	for i in 400:
+		var p: Vector2 = gathered+Vector2.from_angle(i*2.4)*0.75*sqrt(i)
+		if Walks.streets.kerb(p)>0.8 and open.any(func(q: Vector2): return q.distance_squared_to(p)<49):
+			places.append(p)
+			if places.size()==fans.size():
+				break
+	if places.size()<fans.size()/2:
+		gathered = Vector2.INF
+		return gathered
+	for i in places.size():
+		var a := fans[i]
+		var at: Vector2 = places[i]
+		var to := gathered-at
+		a.look = types[a.type].look+club+4*(i%2)
+		a.tag = a.look+a.height*0.1
+		a.home_clip = ["hop","talk","hop","idle"][i%4] if a.clips.has("hop") else "talk"
+		a.settle(at,atan2(-to.x,-to.y) if to.length()>0.5 else 0.0,Mode.STAND)
+		a.frame = random.randf()*a.frames
+		a.perch = at
+		file(a)
+	return gathered
+
+func disband() -> void:
+	gathered = Vector2.INF
+	for a in fans:
+		leave(a)
 
 func leave(a: Agent) -> void:
 	free_corner(a)
@@ -542,6 +594,7 @@ func reset() -> void:
 		a.listed = false
 		a.nook = Vector2i.MAX
 		leave(a)
+	gathered = Vector2.INF
 	if not Walks.streets:
 		return
 	arrange()

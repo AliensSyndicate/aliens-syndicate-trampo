@@ -8,7 +8,7 @@ const Kind = Agent.Kind
 const Body = preload("../world/traffic_body.gd")
 const VOICES := {"director":"mulher","cook":"mulher","student":"mulher","runner":"mulher","grandma":"idosa","grandpa":"idoso","boy":"crianca","girl":"crianca"}
 const CRIES := ["ei","opa","oh","ah"]
-const JOBS := ["hail","order","hungry","thanks","parcel","expecting"]
+const JOBS := ["hail","order","hungry","thanks","parcel","expecting","ride_rush","ride_late","ride_happy","ride_unhappy"]
 var speech: Sound.Voice
 var started := -1
 var phrase := ""
@@ -143,13 +143,14 @@ func silence() -> void:
 		speech.player.stop()
 	speech = null
 
-func speak(a: Agent,group: String,index: int) -> float:
+# `from` is where the voice is when the speaker rides in the car.
+func speak(a: Agent,group: String,index: int,from := Vector3.INF) -> float:
 	if speaking() or a.kind not in [Kind.PERSON,Kind.SEAT]:
 		return 0.0
 	phrase = speech_key(a,group,index)
 	if not hub.has(phrase):
 		phrase = "gente/%s_%s" % [voice_of(a),hub.one_of(CRIES)]
-	speech = hub.at(phrase,spot(a),1)
+	speech = hub.at(phrase,spot(a) if from==Vector3.INF else from,1)
 	if not speech:
 		return 0.0
 	started = speech.born

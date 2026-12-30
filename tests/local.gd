@@ -1,0 +1,108 @@
+class_name TestLocal
+extends SceneTree
+# The one game, as it is entered from the first screen: a match with made-up players.
+const Names = preload("../net/names.gd")
+var failed := false
+
+func check(good: bool,what: String,detail: Variant = "") -> void:
+	failed = failed or not good
+	print("%s %s %s" % ["PASS" if good else "FAIL",what,detail])
+
+func _initialize() -> void:
+	run()
+
+func run() -> void:
+	var router = preload("../services/scene_router.gd")
+	router.unlocked = true
+	router.simulate = true
+	change_scene_to_file("res://scenes/game.tscn")
+	await scene_changed
+	var tour: Node3D = current_scene.get_node("Tour")
+	for i in 3:
+		await physics_frame
+	tour.set_physics_process(false)
+	var table = tour.table
+	check(table!=null and tour.net==null,"a match of this phone")
+	var dt := 1.0/60
+	var run_for := func(seconds: float):
+		for i in int(seconds*60):
+			tour._physics_process(dt)
+			if i%20==19:
+				await physics_frame
+	var unique := {}
+	for n in Names.ALL:
+		unique[n] = true
+	check(unique.size()==50,"fifty made-up players",unique.size())
+	await run_for.call(5.0)
+	check(table.bots.size()==9 and table.phase==table.Phase.GRID,"the room fills up and the count starts",[table.bots.size(),table.phase])
+	var all := {}
+	for k in range(1,10):
+		all[table.who(k)] = true
+	check(all.size()==9 and not all.has(""),"nine different names",all.keys())
+	var from: Array = table.bots.map(func(b): return b.car.position)
+	var own: Vector3 = tour.car.position
+	await run_for.call(6.0)
+	check(table.phase==table.Phase.RUNNING,"the match runs")
+	await run_for.call(100.0)
+	var gone := 0
+	var sunk := 0
+	for i in 9:
+		var car: Node3D = table.bots[i].car
+		gone += int(car.position.distance_to(from[i])>60)
+		sunk += int(car.position.y<-20)
+	check(gone>=8 and sunk==0,"the others drive around the city",[gone,sunk])
+	var paid: int = 0
+	for k in range(1,10):
+		paid += int(table.desk.purses[k]>0)
+	check(paid>=8,"the others earn money",Array(table.desk.purses))
+	var crowd: Node3D = tour.crowd
+	var centre: Vector2 = crowd.gather_fans(2,7)
+	var near: int = crowd.fans.filter(func(a): return a.place.distance_to(centre)<50).size()
+	var colours := {}
+	for a in crowd.fans:
+		colours[(a.look-crowd.types[a.type].look)%4] = true
+	check(centre!=Vector2.INF and near==crowd.fans.size() and colours.keys()==[2],"a gathering of one club in a square",[near,colours.keys(),centre,crowd.fans.map(func(a): return a.place.distance_to(centre)).max()])
+	crowd.disband()
+	check(crowd.fans.all(func(a): return a.mode==crowd.Mode.AWAY),"and it goes home")
+	var Rally = preload("../net/rally.gd")
+	check(Rally.draw(table.places)==Rally.draw(table.places.duplicate()),"every player draws the same gathering")
+	var Weather = preload("../world/weather.gd")
+	var seen := {}
+	var sudden := 0.0
+	for k in 200:
+		var list: Array = Weather.plan(PackedInt32Array([k,k*7%10,k*3%10]))
+		for change in list:
+			seen[change[1]] = true
+		for t in 600:
+			var a: Vector2 = Weather.at(list,t)
+			sudden = maxf(sudden,(Weather.at(list,t+1)-a).length())
+			if a.y>0.01 and a.x<0.99:
+				sudden = 9
+	check(seen.size()==3 and sudden<0.06,"three weathers that change little by little, and rain only from a covered sky",[seen.keys(),sudden])
+	check(Weather.plan(table.places)==Weather.plan(table.places.duplicate()),"every player sees the same sky")
+	var Fauna = preload("../audio/fauna.gd")
+	var shouts: Control = current_scene.get_node("HUD").shouts
+	var lang: RefCounted = shouts.lang
+	var missing := []
+	for group: String in ["people","ride_rush","ride_late","ride_happy","ride_unhappy","thanks"]:
+		for n in lang.lines("shouts_"+group).size():
+			var key := "gente/fala_%shomem_%s_l%02d" % ["job_" if group in Fauna.JOBS else "",group,n]
+			if not tour.stage.hub.has(key):
+				missing.append(key)
+	# The prototype voices are made by tools/voices.py and are not in git.
+	check(missing.is_empty() or not FileAccess.file_exists("res://audio/banco/gente/fala_homem_people_l00.wav.import"),"every line has its voice",missing.slice(0,3))
+	table.length = 1
+	table.until = table.now+200
+	await run_for.call(1.0)
+	var order: Array = table.desk.order
+	var sorted := true
+	for i in order.size()-1:
+		sorted = sorted and table.desk.purses[order[i]]>=table.desk.purses[order[i+1]]
+	check(table.phase==table.Phase.OVER and sorted and order.size()==10,"the result, best first",order)
+	var results: Control = current_scene.get_node("HUD").results
+	await process_frame
+	check(results.visible,"the result shows")
+	var names: Array = table.names.duplicate()
+	await run_for.call(13.0)
+	check(table.phase!=table.Phase.OVER and table.names!=names and table.desk.purses[1]==0,"another match follows",table.phase)
+	quit(int(failed))

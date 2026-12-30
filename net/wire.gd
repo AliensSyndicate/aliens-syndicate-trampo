@@ -1,7 +1,7 @@
 extends RefCounted
 # What travels between the phones and the server of a match, and how it is written.
 # Anything that changes here needs another VERSION: different ones do not play together.
-const VERSION := 5
+const VERSION := 6
 const PORT := 7777
 const SEATS := 10
 # From a phone.

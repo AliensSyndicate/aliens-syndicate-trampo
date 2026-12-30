@@ -8,6 +8,7 @@ const Link = preload("link.gd")
 const Match = preload("match.gd")
 const Clash = preload("clash.gd")
 const Grid = preload("grid.gd")
+const Pilot = preload("pilot.gd")
 const Host = preload("host.gd")
 const Body = preload("../world/traffic_body.gd")
 const Plan = preload("../world/city_plan.gd")
@@ -66,6 +67,8 @@ class Seat:
 	var claims := 0
 	# Metres per second that the phone said last.
 	var tried := 0.0
+	# Set for a made-up player, whom the server drives itself.
+	var pilot: Pilot.Driver
 
 	func _init(p: Match.Player) -> void:
 		player = p
@@ -106,6 +109,7 @@ var began := 0
 var beat := 0
 var playing := false
 var rays := PhysicsRayQueryParameters3D.new()
+var random := RandomNumberGenerator.new()
 # What it costs, for whoever measures it: microseconds of all steps, of the worst one,
 # and how many.
 var cost := 0
@@ -123,7 +127,9 @@ func _ready() -> void:
 			"port": port = int(pair[1])
 			"players": course.needed = clampi(int(pair[1]),1,Wire.SEATS)
 			"minutes": course.length = maxf(0.1,float(pair[1]))*60
+			"fill": course.fill = maxf(0,float(pair[1]))
 	Engine.max_fps = 60
+	random.randomize()
 	seats.resize(Wire.SEATS)
 	rays.collision_mask = 1
 	town = preload("../world/blockout.gd").new()
@@ -213,6 +219,9 @@ func line_up() -> void:
 		pose.flags = Is.HELD
 		s.stand(pose)
 		s.heard = int(now)
+		if p.bot:
+			s.pilot = Pilot.Driver.new()
+			Pilot.start(s.pilot,s,streets,random)
 	playing = false
 	market.reset()
 	for s: Seat in here():
@@ -235,6 +244,10 @@ func gather() -> void:
 
 func play(dt: float) -> void:
 	for s: Seat in here():
+		if s.pilot:
+			if course.phase==Phase.RUNNING:
+				ride(s,dt)
+			continue
 		# Until the next news it goes on as it was going, for a moment.
 		if s.player.peer==0 or now-s.heard>400:
 			s.velocity = Vector3.ZERO
@@ -252,6 +265,27 @@ func play(dt: float) -> void:
 			traffic.lean(s)
 	if course.phase==Phase.RUNNING:
 		market.step(dt)
+
+# A made-up player: where it goes this step, and what it earns.
+func ride(s: Seat,dt: float) -> void:
+	var d := s.pilot
+	if beat%8==s.player.seat%8:
+		Pilot.look_ahead(d,s,traffic.vehicles,8*dt)
+	Pilot.drive(d,s,dt,streets)
+	s.pose = Wire.Pose.new()
+	s.pose.time = int(now)
+	s.pose.at = s.position
+	s.pose.yaw = s.rotation.y
+	s.pose.speed = s.velocity
+	s.pose.lock = d.lock
+	s.pose.flags = Is.PEDAL if d.braking else 0
+	var pay := Pilot.earn(d,dt,random)
+	if pay>0:
+		var w: Market.Worker = market.workers[s.player.seat]
+		w.earned += pay
+		w.done += 1
+		w.since = market.tick
+		tell_money()
 
 # --- who comes and goes -----------------------------------------------------
 
@@ -468,7 +502,7 @@ func bump(s: Seat,b: StreamPeerBuffer) -> void:
 	if seat>=seats.size() or not seats[seat] or seats[seat]==s or not speed.is_finite() or not arm.is_finite():
 		return
 	var other := seats[seat]
-	if other.player.peer==0 or s.position.distance_to(other.position)>(s.size.z+other.size.z)/2+DOUBT:
+	if other.player.peer==0 and not other.pilot or s.position.distance_to(other.position)>(s.size.z+other.size.z)/2+DOUBT:
 		return
 	# The other phone may have told the same blow already.
 	if now-s.rest.get(seat,-100000)<Clash.APART*1000:
@@ -490,7 +524,10 @@ func bump(s: Seat,b: StreamPeerBuffer) -> void:
 	Wire.put(out,way*given)
 	Wire.put(out,arm.limit_length(other.size.length()/2))
 	out.put_float(closing)
-	link.send(other.player.peer,out,true)
+	if other.pilot:
+		Pilot.shove(other.pilot,way*given)
+	else:
+		link.send(other.player.peer,out,true)
 
 # --- what the phones are told -----------------------------------------------
 
@@ -522,7 +559,8 @@ func roster() -> StreamPeerBuffer:
 	var b := Wire.start(Tell.ROSTER)
 	for p in course.players:
 		b.put_u8(Vehicle.NAMES.find(p.vehicle) if p else 255)
-		b.put_u8(int(p!=null and p.peer!=0)|int(p!=null and p.ready)<<1)
+		b.put_u8(int(p!=null and (p.peer!=0 or p.bot))|int(p!=null and p.ready)<<1)
+		b.put_u8(p.name if p else 255)
 	return b
 
 func entry(id: int) -> RefCounted:
@@ -558,7 +596,7 @@ func picture() -> void:
 		for o: Seat in cars:
 			b.put_u8(o.player.seat)
 			var flags := o.pose.flags
-			if o.player.peer==0:
+			if o.player.peer==0 and not o.pilot:
 				o.pose.flags |= Is.AWAY
 			o.pose.write(b)
 			o.pose.flags = flags
