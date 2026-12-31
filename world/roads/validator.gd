@@ -447,7 +447,7 @@ func drive_over(net: Network,e: Dictionary) -> void:
 				if minf(d,whole-d)<30:
 					continue
 				var q: Vector2 = p+side*f*(half+e.walk*0.6)
-				var want := Relief.height(q.x,q.y)+0.1
+				var want := Relief.height(q.x,q.y)+preload("paving.gd").KERB
 				see("calçadas")
 				var hit := cast(Vector3(q.x,want+2.5,q.y),Vector3(q.x,want-2,q.y))
 				if hit.is_empty() or absf(hit.position.y-want)>limits.desvio:

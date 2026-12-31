@@ -8,13 +8,13 @@ extends Resource
 const HERE := "res://world/view/ranges.tres"
 # Distant version of a square of the city, with the storeys of each wall in one face.
 @export var building := PackedFloat32Array([800])
-@export var vehicle := PackedFloat32Array([22,55,120])
-@export var person := PackedFloat32Array([11,30])
-@export var animal := PackedFloat32Array([8,22])
+@export var vehicle := PackedFloat32Array([35,80,150])
+@export var person := PackedFloat32Array([18,46])
+@export var animal := PackedFloat32Array([12,32])
 # The model, then a card.
-@export var tree := PackedFloat32Array([80])
-@export var post := PackedFloat32Array([75])
-@export var small := PackedFloat32Array([75])
+@export var tree := PackedFloat32Array([130])
+@export var post := PackedFloat32Array([96])
+@export var small := PackedFloat32Array([96])
 # Pieces of what was broken: nothing after this.
 @export var fragment := PackedFloat32Array([120])
 static var shared: Resource

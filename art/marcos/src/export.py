@@ -22,8 +22,8 @@ for module in (historico, paulista, centro, bairros):
 
 # Who is kept, and the part of the model that is the building itself, without what stood
 # around it: x from and to, y from (the front) and to, z from.
-WHO = {'se': (historico.se, -19.6, 19.6, -9.6, 40), 'theatro': (historico.theatro, -25.4, 25.4, -11.5, 40),
-       'mosteiro': (historico.mosteiro, -33, 33, -13, 40), 'patio': (historico.patio, -33, 33, -24.2, 40),
+# A Catedral da Sé sai de art/marcos/src/se.py e o Theatro Municipal de art/marcos/src/theatro.py.
+WHO = {'mosteiro': (historico.mosteiro, -33, 33, -13, 40), 'patio': (historico.patio, -33, 33, -24.2, 40),
        'masp': (paulista.masp, -38, 38, -14.6, 14.6), 'fiesp': (paulista.fiesp, -36, 36, -21, 30), 'nacional': (paulista.nacional, -39, 39, -33, 33),
        'copan': (paulista.copan, -39, 39, -24, 24), 'italia': (paulista.italia, -29, 29, -22.5, 24),
        'mercadao': (centro.mercadao, -32.5, 32.5, -29.5, 30), 'martinelli': (centro.martinelli, -26, 26, -29.6, 30), 'altino': (centro.altino, -23, 23, -29, 30),

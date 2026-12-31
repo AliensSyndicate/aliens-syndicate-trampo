@@ -139,6 +139,8 @@ func planned() -> void:
 	for e in net.edges:
 		if e.structure=="viaduto":
 			names.append("sob o "+e.name)
+		# Nor beside the mouth of a tunnel or of any other way that leaves the ground.
+		names.append("ao lado do "+e.name)
 	var strange := []
 	var count := 0
 	var mass := 0.0

@@ -36,15 +36,16 @@ func open(group: int) -> float:
 
 # Lenses follow the intact post and vanish with it when it breaks.
 func mount(post: Node3D,height: float) -> void:
+	var grounded: bool = preload("gataki/furniture.gd").enabled
 	for i in 3:
 		var bulb := SphereMesh.new()
-		bulb.radius = 0.28
-		bulb.height = 0.56
+		bulb.radius = 0.26 if grounded else 0.28
+		bulb.height = 0.52 if grounded else 0.56
 		bulb.radial_segments = 10
 		bulb.rings = 5
 		var node := MeshInstance3D.new()
 		node.mesh = bulb
-		node.position = Vector3(-4.4,6.33-0.65*i-height/2,0.3)
+		node.position = Vector3(-4.85,7.18-0.68*i,0.25) if grounded else Vector3(-4.4,6.33-0.65*i-height/2.0,0.3)
 		post.add_child(node)
 
 # A post that moves to another junction shows the lights of that one.

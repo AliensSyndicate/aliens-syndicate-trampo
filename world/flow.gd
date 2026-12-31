@@ -214,7 +214,8 @@ func park(npc: Body,way: Streets.Way,distance: float) -> void:
 	npc.parked = true
 	npc.cruise = 0
 	npc.target_speed = 0
-	npc.offset = way.bay-way.lanes[-1]
+	# Wider than a car, it keeps as far from the kerb as a car would.
+	npc.offset = way.bay-way.lanes[-1]-maxf(0,npc.size.x-1.8)
 	npc.target_offset = npc.offset
 	npc.next_slot = slot(npc)
 

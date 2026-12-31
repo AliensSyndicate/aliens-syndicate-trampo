@@ -317,8 +317,8 @@ func steps() -> void:
 					if not is_nan(over[i]-over[i-2]):
 						rise = maxf(rise,over[i-2]-over[i])
 				seen[0] += 1
-				if absf(rise-0.1)>0.04:
-					kerbs.append([9.0 if is_inf(rise) else absf(rise-0.1),"meio-fio de %.2f m" % rise,Vector3(p.x,Relief.height(p.x,p.y),p.y)])
+				if absf(rise-preload("../world/roads/paving.gd").KERB)>0.04:
+					kerbs.append([9.0 if is_inf(rise) else absf(rise-preload("../world/roads/paving.gd").KERB),"meio-fio de %.2f m" % rise,Vector3(p.x,Relief.height(p.x,p.y),p.y)])
 			for lane in 4:
 				if open and l.paths[lane][k]!=0:
 					var q := walk.point(l.id,k,lane)

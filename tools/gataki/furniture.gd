@@ -5,7 +5,7 @@ const Ranges = preload("../../world/view/ranges.gd")
 const SOURCE := "res://build/gataki/"
 const TARGET := "res://art/gataki/"
 const MODELS := ["M061","M112","M123","M124","M127","M159","M163","M168"]
-const METRES := [12.0,28.0,56.0]
+const METRES := [22.0,46.0,90.0]
 
 func _initialize() -> void:
 	quit(0 if bake() else 1)

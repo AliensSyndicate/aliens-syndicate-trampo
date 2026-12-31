@@ -5,6 +5,7 @@ extends RefCounted
 # grounds.gd keeps the people on the paths.
 const Plan = preload("../city_plan.gd")
 const Massing = preload("massing.gd")
+const Se = preload("../se/layout.gd")
 const HERE := "res://world/roads/gardens.png"
 # Pixels on each side of the picture, which shows all of the map.
 const SIDE := 1024
@@ -27,6 +28,8 @@ class Park:
 	var ways: Array[Vector2] = []
 	# Buildings in the square.
 	var built: Array[Rect2] = []
+	# A Praça da Sé tem desenho próprio: world/se.
+	var se := false
 
 var parks: Array[Park] = []
 
@@ -51,6 +54,7 @@ func _init(lines: Array) -> void:
 		var many := 8 if size>10000 else (6 if size>5000 else 5)
 		if Geometry2D.is_point_in_polygon(Vector2.ZERO,line):
 			# The Praça da Sé: the ten cars in the middle.
+			p.se = true
 			p.middle = Vector2.ZERO
 			p.place = START
 			p.ring = 0
@@ -81,6 +85,8 @@ func around(at: Vector2) -> Park:
 func bed(at: Vector2,p := around(at)) -> float:
 	if not p:
 		return -REACH
+	if p.se:
+		return Se.bed(at)
 	var u := at-p.middle
 	var away := u.length()
 	var in_ := minf(edge(p,at)-BORDER,away-p.place)
@@ -95,7 +101,7 @@ func bed(at: Vector2,p := around(at)) -> float:
 
 # Metres into the round place, where the ground has its pattern.
 func pattern(at: Vector2,p := around(at)) -> float:
-	return p.place-1.2-at.distance_to(p.middle) if p else -REACH
+	return p.place-1.2-at.distance_to(p.middle) if p and not p.se else -REACH
 
 # Points along the paths of a square, about so far apart.
 func trails(line: PackedVector2Array,step: float) -> PackedVector2Array:

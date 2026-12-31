@@ -77,6 +77,10 @@ signal shouted(agent: Agent,group: String)
 signal door_moved(side: float,back: float,open: bool)
 
 # Anything that moves and could reach a living being.
+# Side of a square of the grid for finding another way, and the room around it.
+const STEP_GRID := 0.45
+const DETOUR_ROOM := 5.0
+
 class Mover:
 	var at: Vector2
 	var dir: Vector2
@@ -1268,7 +1272,7 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 
 # To a point, around whatever stands in between; true on arrival.
 func travel(a: Agent,to: Vector2,pace: float,dt: float) -> bool:
-	var next := around(a,to)
+	var next := next_step(a,to)
 	var way := next-a.place
 	var length := way.length()
 	var reach := pace*dt
@@ -1278,6 +1282,73 @@ func travel(a: Agent,to: Vector2,pace: float,dt: float) -> bool:
 	a.face(way,dt*9)
 	a.place += way/length*reach
 	return false
+
+# With nothing in the way, or nothing but what a corner gets round, `around` is enough.
+# Shut in by a wall, a post, a bench or a parked car, one looks for another way.
+func next_step(a: Agent,to: Vector2) -> Vector2:
+	if a.route_to.distance_squared_to(to)>0.36:
+		a.route.clear()
+		a.route_to = to
+	while not a.route.is_empty() and a.place.distance_squared_to(a.route[0])<0.04:
+		a.route.remove_at(0)
+	# Only who has somewhere to be: to the car, to a door, back to their way.
+	if tick>=a.replan and (a.mode==Mode.COME or a.mode==Mode.GO and a.seeking):
+		# Something has been put across the way that was found.
+		if not a.route.is_empty() and way_out(a.place,a.route[0])<0.97:
+			a.route.clear()
+		if a.route.is_empty() and a.place.distance_squared_to(to)>0.36:
+			a.replan = tick+20
+			var next := around(a,to)
+			if way_out(a.place,next)<0.97 or next==a.place:
+				a.route = detour(a,to)
+	return a.route[0] if not a.route.is_empty() else around(a,to)
+
+# The shortest way over a fine grid of the ground between here and there, with room to
+# spare on the sides. Empty when there is none, or when it is too far to think about.
+func detour(a: Agent,to: Vector2) -> PackedVector2Array:
+	var low := a.place.min(to)-Vector2.ONE*DETOUR_ROOM
+	var span := ((a.place.max(to)+Vector2.ONE*DETOUR_ROOM-low)/STEP_GRID).ceil()
+	if span.x>64 or span.y>64:
+		return PackedVector2Array()
+	var map := AStarGrid2D.new()
+	map.region = Rect2i(Vector2i.ZERO,Vector2i(span)+Vector2i.ONE)
+	map.cell_size = Vector2.ONE*STEP_GRID
+	map.offset = low
+	map.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	map.update()
+	var things := obstacles(a)
+	var space := get_world_3d().direct_space_state
+	ball.motion = Vector3.ZERO
+	var start := Vector2i(((a.place-low)/STEP_GRID).round())
+	var end := Vector2i(((to-low)/STEP_GRID).round())
+	for x in map.region.size.x:
+		for y in map.region.size.y:
+			var cell := Vector2i(x,y)
+			if cell==start or cell==end:
+				continue
+			var at := low+Vector2(cell)*STEP_GRID
+			var full := things.any(func(m): return inside(a,m,at,a.radius+0.05))
+			if not full:
+				ball.transform = Transform3D(Basis.IDENTITY,Walks.ground(at)+Vector3.UP*0.4)
+				full = not space.intersect_shape(ball,1).is_empty()
+			if full:
+				map.set_point_solid(cell)
+			elif Walks.on_road(at):
+				# Out among the traffic only when the sidewalk has no way.
+				map.set_point_weight_scale(cell,4.0)
+	var cells := map.get_point_path(start,end,true)
+	# Straight from corner to corner instead of cell by cell.
+	var route := PackedVector2Array()
+	var from := a.place
+	var i := 1
+	while i<cells.size():
+		var far := i
+		while far+1<cells.size() and (Walks.on_road(from.lerp(cells[far+1],0.5))==Walks.on_road(cells[(i+far+1)/2])) and way_out(from,cells[far+1])>0.97 and not things.any(func(m): return between(from,cells[far+1],m,a.radius)):
+			far += 1
+		from = cells[far]
+		route.append(from)
+		i = far+1
+	return route
 
 # What stands still, or nearly so, close to somebody: vehicles and wreckage.
 func obstacles(a: Agent) -> Array[Mover]:
@@ -1575,6 +1646,7 @@ func follow(a: Agent,dt: float) -> void:
 		a.play("idle")
 
 func arrive(a: Agent) -> void:
+	a.seeking = false
 	if a.grudge>tick:
 		a.grudge = 0
 		complain(a)
@@ -1897,6 +1969,8 @@ func drop_off(a: Agent,door: Vector2,home: Vector2,loop: int) -> void:
 
 # From the car to the sidewalk, and from then on just another person.
 func walk_off(a: Agent) -> void:
+	# Out of the car and on their way: round whatever stands between.
+	a.seeking = true
 	a.size = 1
 	a.eager = false
 	a.goal = a.home

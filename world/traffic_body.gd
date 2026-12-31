@@ -1,25 +1,28 @@
 extends RigidBody3D
 const Mesher = preload("mesher.gd")
 const Ranges = preload("view/ranges.gd")
+const Police = preload("police.gd")
+const Rig = preload("rig.gd")
+const Ramp = preload("ramp.gd")
 const Tiers = preload("tiers.gd")
 const Impact = preload("impact.gd")
 const VehicleMaterials = preload("materials/vehicle_materials.gd")
 const FleetCatalog = preload("fleet_catalog.gd")
 
-enum Kind { BIKE, CAR, VAN, TRUCK, CONE, BARRICADE, POLE, TREE, CART, SIGNAL, BIN, CRATES, BENCH, SIGN, VASE, BOOTH, STALL, BUS }
-const SIZES := [Vector3(0.7,1.1,2),Vector3(1.8,1.45,4.1),Vector3(2,2.3,5.4),Vector3(2.4,3.1,8),Vector3(0.5,0.75,0.5),Vector3(2.4,1.1,0.55),
-	Vector3(0.3,6.4,0.3),Vector3(0.45,5.7,0.45),Vector3(1.9,2.4,1.1),Vector3(0.3,6.8,0.3),
-	Vector3(0.55,1,0.55),Vector3(1.1,1.3,0.6),Vector3(1.7,0.9,0.55),Vector3(0.7,2.6,0.14),Vector3(0.8,1.3,0.8),Vector3(0.9,2.2,0.8),Vector3(1.9,2.3,1.3),
-	Vector3(2.45,3.05,10.4)]
+enum Kind { BIKE, CAR, VAN, TRUCK, CONE, BARRICADE, POLE, TREE, CART, SIGNAL, BIN, CRATES, BENCH, SIGN, VASE, BOOTH, STALL, BUS, BAGS, TOW }
+const SIZES := [Vector3(0.7,1.1,2),Vector3(1.8,1.45,4.1),Vector3(2,2.3,5.4),Vector3(2.05,2.5,5.45),Vector3(0.5,0.75,0.5),Vector3(2.4,1.1,0.55),
+	Vector3(0.3,6.4,0.3),Vector3(0.45,5.7,0.45),Vector3(1.9,2.4,1.1),Vector3(0.3,7.8,0.3),
+	Vector3(0.55,1,0.55),Vector3(1.1,1.3,0.6),Vector3(1.7,0.9,0.55),Vector3(0.7,3.3,0.14),Vector3(0.8,1.3,0.8),Vector3(0.9,2.2,0.8),Vector3(1.9,2.3,1.3),
+	Vector3(2.6,3.4,12.8),Vector3(1.2,0.95,0.9),Vector3(2.35,2.6,8.2)]
 const MASSES := [190.0,1100.0,2100.0,5400.0,6.0,24.0,160.0,220.0,150.0,260.0,
-	14.0,30.0,60.0,22.0,70.0,80.0,90.0,9500.0]
+	14.0,30.0,60.0,22.0,70.0,80.0,90.0,9500.0,18.0,7000.0]
 # Kinds that swap to pre-cut sections when hit.
-const FRAGILE := [Kind.BARRICADE,Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL,Kind.CRATES,Kind.BENCH,Kind.SIGN,Kind.VASE,Kind.BOOTH,Kind.STALL]
+const FRAGILE := [Kind.BARRICADE,Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL,Kind.CRATES,Kind.BENCH,Kind.SIGN,Kind.VASE,Kind.BOOTH,Kind.STALL,Kind.BAGS]
 # Cards of these kinds keep their heading, since their arms point to the road.
 const FIXED := [Kind.BARRICADE,Kind.POLE,Kind.SIGNAL,Kind.BENCH,Kind.SIGN]
 # How each category of vehicle answers to a blow.
 const IMPACTS := {Kind.BIKE:preload("impacts/bike.tres"),Kind.CAR:preload("impacts/car.tres"),Kind.VAN:preload("impacts/van.tres"),
-	Kind.TRUCK:preload("impacts/truck.tres"),Kind.BUS:preload("impacts/bus.tres")}
+	Kind.TRUCK:preload("impacts/truck.tres"),Kind.BUS:preload("impacts/bus.tres"),Kind.TOW:preload("impacts/truck.tres")}
 # Whoever shares less than this part of its width with what it hits only grazes it.
 const FULL := 0.45
 const BLACK := Color("192337")
@@ -108,11 +111,18 @@ var next_slot := Transform3D.IDENTITY
 var model := MeshInstance3D.new()
 var key: Array
 var distant := false
+# Meshes baked from imported models change detail at the distances given to the bake
+# tools. This pushes each change farther from the car without baking them again.
+const BAKED := 1.6
 # Imported street furniture already carries its own distance meshes.
 var native_lods := false
 var parts: Array = []
 var hull := BoxShape3D.new()
 var fleet_entry: Dictionary = {}
+var police: Police
+# A vehicle made of parts, and the ramp of a tow truck.
+var rig: Rig
+var ramp: Ramp
 var pending_mesh := ""
 # Last dynamic light bitmask (0=off, 1=brake, 2=hazard) to avoid redundant GPU calls.
 var light_mask := -1
@@ -121,7 +131,7 @@ var echo: RefCounted
 
 # Everything else stands on the sidewalk.
 static func drives(type: int) -> bool:
-	return type<=Kind.TRUCK or type==Kind.BUS
+	return type<=Kind.TRUCK or type==Kind.BUS or type==Kind.TOW
 
 # What it is. Vehicles may turn into another one while they are out of sight.
 func become(type: int,paint: Color,fleet_seed := -1) -> void:
@@ -134,8 +144,10 @@ func become(type: int,paint: Color,fleet_seed := -1) -> void:
 		library[key] = build(kind,paint)
 	parts = library[key].parts
 	model.mesh = library[key].whole
+	model.lod_bias = 1.0
 	model.position.y = 0.0
 	pending_mesh = ""
+	undress_police()
 	light_mask = -1
 	if drives(kind):
 		assign_fleet(fleet_seed if fleet_seed>=0 else id)
@@ -143,12 +155,34 @@ func become(type: int,paint: Color,fleet_seed := -1) -> void:
 # Assigns standardized appearance (model, vibrant color, Brazilian livery, siren)
 # deterministically from the vehicle slot ID without duplicating meshes or textures.
 func assign_fleet(seed_id: int) -> void:
+	undress_police()
 	if not drives(kind):
 		return
 	fleet_entry = FleetCatalog.pick(seed_id,kind)
 	fleet_entry.seed_id = seed_id
 	var mesh_id: String = fleet_entry.id
-	if fleet_entry.pack!="procedural" and FleetCatalog.has_asset(mesh_id):
+	# A model may not be quite as big as the others of its kind.
+	size = fleet_entry.get("size",SIZES[kind])
+	hull.size = size
+	if fleet_entry.pack=="model" and FleetCatalog.enabled:
+		model.mesh = null
+		model.position.y = -size.y*0.5
+		rig = Rig.new(mesh_id)
+		model.add_child(rig)
+		rig.paint(fleet_entry.body,fleet_entry.accent)
+		rig.lights(false,kind==Kind.TOW)
+		pending_mesh = ""
+		if kind==Kind.TOW:
+			ramp = Ramp.new()
+			add_child(ramp)
+	elif mesh_id=="trampo_police" and FleetCatalog.enabled:
+		# The car draws itself, on its wheels: the ground is at the foot of the model.
+		model.mesh = null
+		model.position.y = -size.y*0.5
+		police = Police.new()
+		model.add_child(police)
+		pending_mesh = ""
+	elif fleet_entry.pack!="procedural" and FleetCatalog.has_asset(mesh_id):
 		var loaded := FleetCatalog.fetch_mesh(mesh_id)
 		if loaded:
 			_apply_fleet_mesh(loaded)
@@ -161,8 +195,24 @@ func assign_fleet(seed_id: int) -> void:
 	VehicleMaterials.set_lights(model,0.0,0.0,0.0,0.0)
 	light_mask = 0
 
+func undress_police() -> void:
+	if rig:
+		rig.free()
+		rig = null
+		model.mesh = library[key].whole
+		model.position.y = 0.0
+	if ramp:
+		ramp.free()
+		ramp = null
+	if police:
+		police.free()
+		police = null
+		model.mesh = library[key].whole
+		model.position.y = 0.0
+
 func _apply_fleet_mesh(mesh: ArrayMesh) -> void:
 	model.mesh = mesh
+	model.lod_bias = BAKED
 	# Baked fleet meshes sit on ground Y=0; Body origin sits at collider center (size.y/2).
 	model.position.y = -size.y * 0.5 - mesh.get_aabb().position.y
 
@@ -181,6 +231,9 @@ func update_lights(braking: bool,hazard: bool) -> void:
 		return
 	light_mask = mask
 	VehicleMaterials.set_lights(model,0.0,1.0 if braking else 0.0,0.0,1.0 if hazard else 0.0)
+	if rig:
+		# The amber beacons of a tow truck never stop.
+		rig.lights(braking,hazard or kind==Kind.TOW)
 
 func setup(type: int,paint: Color) -> void:
 	become(type,paint)
@@ -244,7 +297,9 @@ static func build(type: int,paint: Color) -> Dictionary:
 		var center := bounds.get_center()
 		for piece in section:
 			for target in [[whole,lift],[part,center]]:
-				if piece.size()>3:
+				if type==Kind.BAGS:
+					target[0].bag(piece[0]-target[1],piece[1],piece[2])
+				elif piece.size()>3:
 					target[0].drum(piece[0]-target[1],piece[1].y/2,piece[1].x,piece[2])
 				else:
 					target[0].box(piece[0]-target[1],piece[1],piece[2])
@@ -280,7 +335,9 @@ static func outline(type: int,paint: Color,level: int) -> Mesher:
 		for piece in section:
 			var at: Vector3 = piece[0]-lift
 			var body: Vector3 = piece[1]
-			if piece.size()>3:
+			if type==Kind.BAGS:
+				tool.bag(at,body,piece[2])
+			elif piece.size()>3:
 				if level==1:
 					tool.drum(at,body.y/2,body.x,piece[2],6)
 				elif level==2:
@@ -316,15 +373,15 @@ static func sections(type: int,paint: Color) -> Array:
 				list.append([Vector3(0,0.19+0.16*i,0),Vector3(r*2,0.16,r*2),Color.WHITE if i==2 else ORANGE])
 			return [list]
 		Kind.BARRICADE:
-			list.append([Vector3(0,0.85,0),Vector3(w,0.45,0.16),ORANGE])
+			list.append([Vector3(0,0.85,0),Vector3(w,0.45,0.16),Color("f27e22")])
 			for i in 5:
-				list.append([Vector3(i*0.48-0.96,0.85,0),Vector3(0.21,0.45,0.18),Color.WHITE])
-			return [[[Vector3(-0.9,0.5,0),Vector3(0.13,1,0.48),BLACK]],[[Vector3(0.9,0.5,0),Vector3(0.13,1,0.48),BLACK]],list]
+				list.append([Vector3(i*0.48-0.96,0.85,0),Vector3(0.21,0.45,0.18),Color("f7f2e8")])
+			return [[[Vector3(-0.9,0.5,0),Vector3(0.13,1,0.48),Color("c9641c")]],[[Vector3(0.9,0.5,0),Vector3(0.13,1,0.48),Color("c9641c")]],list]
 		Kind.POLE:
 			return [
-				[[Vector3(0,0.3,0),Vector3(0.34,0.6,0.34),BLACK],[Vector3(0,1.75,0),Vector3(0.2,2.4,0.2),STEEL]],
-				[[Vector3(0,4.55,0),Vector3(0.16,3.2,0.16),STEEL]],
-				[[Vector3(-0.9,6.2,0),Vector3(1.9,0.12,0.12),STEEL],[Vector3(-1.95,6.17,0),Vector3(0.8,0.16,0.34),BLACK],[Vector3(-1.95,6.07,0),Vector3(0.62,0.06,0.26),Color("fff1c4")]]]
+				[[Vector3(0,0.3,0),Vector3(0.38,0.6,0.38),Color("9ba2ab")],[Vector3(0,1.75,0),Vector3(0.2,2.4,0.2),Color("aeb5be")]],
+				[[Vector3(0,4.55,0),Vector3(0.16,3.2,0.16),Color("b8c0c9")]],
+				[[Vector3(-0.9,6.2,0),Vector3(1.9,0.12,0.12),Color("aeb5be")],[Vector3(-1.95,6.17,0),Vector3(0.8,0.16,0.34),Color("9ba2ab")],[Vector3(-1.95,6.07,0),Vector3(0.62,0.06,0.26),Color("fff1c4")]]]
 		Kind.TREE:
 			return [
 				[[Vector3(0,1.5,0),Vector3(0.38,3,0.38),Color("705143")]],
@@ -341,25 +398,32 @@ static func sections(type: int,paint: Color) -> Array:
 				[[Vector3(0,1.65,-0.35),Vector3(0.07,1.1,0.07),STEEL],[Vector3(0,2.25,-0.1),Vector3(2.1,0.12,1.7),Color("f7f0df")],[Vector3(0,2.34,-0.1),Vector3(1.1,0.1,0.9),Color("d8433a")]]]
 		Kind.SIGNAL:
 			return [
-				[[Vector3(0,3.4,0),Vector3(0.19,6.8,0.19),BLACK]],
-				[[Vector3(-2.3,6.7,0),Vector3(4.8,0.17,0.17),BLACK]],
-				[[Vector3(-4.4,5.68,0),Vector3(0.86,2.12,0.43),BLACK]]]
+				[[Vector3(0,3.9,0),Vector3(0.24,7.8,0.24),Color("f2b51d")]],
+				[[Vector3(-2.5,7.68,0),Vector3(5.2,0.19,0.19),Color("f2b51d")]],
+				[[Vector3(-4.85,6.50,0),Vector3(0.96,2.36,0.46),Color("2c3038")]]]
 		Kind.BIN:
-			return [[[Vector3(0,0.43,0),Vector3(0.48,0.86,0.48),Color("2f7d4f")],[Vector3(0,0.66,0),Vector3(0.5,0.12,0.5),Color.WHITE],[Vector3(0,0.93,0),Vector3(w,0.14,l),Color("1f4f36")]]]
+			return [[[Vector3(0,0.43,0),Vector3(0.48,0.86,0.48),Color("2e753e")],[Vector3(0,0.66,0),Vector3(0.5,0.12,0.5),Color("3b8e4c")],[Vector3(0,0.93,0),Vector3(w,0.14,l),Color("20592b")]]]
+		Kind.BAGS:
+			# Black rubbish bags and a blue recycling bag, one part for each.
+			for sack: Array in [[Vector3(-0.3,0.25,0.08),Vector3(0.6,0.5,0.58),Color("23272e")],[Vector3(0.28,0.23,-0.12),Vector3(0.62,0.46,0.56),Color("2e333c")],
+					[Vector3(0.18,0.2,0.22),Vector3(0.5,0.4,0.46),Color("3a8ee6")],[Vector3(-0.04,0.6,-0.02),Vector3(0.56,0.46,0.52),Color("2b2f38")],
+					[Vector3(-0.34,0.53,-0.1),Vector3(0.36,0.32,0.36),Color("3b404c")]]:
+				list.append([sack])
+			return list
 		Kind.CRATES:
-			# Fruit from the street market, a crate for each part.
-			for crate: Array in [[-0.28,0.0,Color("f08a24")],[0.28,0.0,Color("d8433a")],[-0.05,0.43,Color("6fae4e")],[0.02,0.86,Color("f2c230")]]:
-				list.append([[Vector3(crate[0],crate[1]+0.19,0),Vector3(0.53,0.38,l),WOOD],[Vector3(crate[0],crate[1]+0.39,0),Vector3(0.45,0.08,l-0.1),crate[2]]])
+			# Wooden crate and cardboard boxes, one part for each.
+			for crate: Array in [[-0.28,0.0,Color("b87d3e")],[0.28,0.0,Color("c99254")],[-0.05,0.43,Color("d9a86c")],[0.02,0.86,Color("c28c50")]]:
+				list.append([[Vector3(crate[0],crate[1]+0.19,0),Vector3(0.53,0.38,l),crate[2]],[Vector3(crate[0],crate[1]+0.39,0),Vector3(0.45,0.08,l-0.1),Color("a87039")]])
 			return list
 		Kind.BENCH:
 			return [
-				[[Vector3(-0.65,0.21,0),Vector3(0.14,0.42,0.48),STONE]],
-				[[Vector3(0.65,0.21,0),Vector3(0.14,0.42,0.48),STONE]],
-				[[Vector3(0,0.46,0),Vector3(w,0.08,l),WOOD],[Vector3(0,0.74,0.23),Vector3(w,0.32,0.07),WOOD]]]
+				[[Vector3(-0.65,0.21,0),Vector3(0.14,0.42,0.48),Color("2c3038")]],
+				[[Vector3(0.65,0.21,0),Vector3(0.14,0.42,0.48),Color("2c3038")]],
+				[[Vector3(0,0.46,0),Vector3(w,0.08,l),Color("b56530")],[Vector3(0,0.74,0.23),Vector3(w,0.32,0.07),Color("b56530")]]]
 		Kind.SIGN:
 			return [
-				[[Vector3(0,1.3,0.03),Vector3(0.08,2.6,0.08),STEEL]],
-				[[Vector3(0,2.2,-0.04),Vector3(w,0.7,0.05),Color("1f5fa8")],[Vector3(0,2.2,-0.065),Vector3(0.5,0.12,0.01),Color.WHITE]]]
+				[[Vector3(0,1.65,0.03),Vector3(0.1,3.3,0.1),STEEL]],
+				[[Vector3(0,2.98,-0.04),Vector3(w,0.42,0.05),Color("1f5fa8")],[Vector3(0,2.98,-0.068),Vector3(0.72,0.16,0.01),Color.WHITE]]]
 		Kind.VASE:
 			return [
 				[[Vector3(-0.2,0.3,0),Vector3(0.4,0.6,l),STONE]],

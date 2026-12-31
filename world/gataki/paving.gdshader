@@ -7,6 +7,7 @@ uniform sampler2D nor_asphalt : hint_normal, filter_linear_mipmap_anisotropic, r
 uniform sampler2D tex_walk : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_concrete : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform float street_wet;
+#include "../materials/street_style.gdshaderinc"
 uniform float rain_ripples : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
@@ -96,6 +97,9 @@ void fragment() {
 				}
 			}
 		}
+		if (look_on > 0.5) {
+			alb = mix(alb, alb * vec3(1.02, 0.94, 1.14) + vec3(0.008, 0.006, 0.014), 1.0 - is_paint);
+		}
 		rough = mix(mix(0.86, 0.48, clamp((wear - 0.86) * 3.0, 0.0, 1.0)), 0.56, is_paint);
 		bump_sample = n_asf;
 		bump_amt = mix(1.25, 0.28, is_paint);
@@ -107,6 +111,9 @@ void fragment() {
 		float bevel_shade = clamp(lum * 1.18, 0.78, 1.06);
 		alb = mix(t_conc * 0.94, t_walk * vec3(0.74, 0.67, 0.58) * macro, 0.92) * bevel_shade;
 		rough = 0.78;
+		if (look_on > 0.5) {
+			alb = street_stone(uv_xz, length(gx) + length(gy));
+		}
 	}
 
 	float pool = smoothstep(0.50, 0.86, sin(v_world_pos.x * 0.27 + sin(v_world_pos.z * 0.11)) * sin(v_world_pos.z * 0.21 + 0.6) * 0.5 + 0.5);

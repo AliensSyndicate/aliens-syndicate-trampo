@@ -153,10 +153,39 @@ func car_arrow(on: Control,tint: Color) -> void:
 
 func sketch(pen: Node2D) -> void:
 	pen.draw_rect(Rect2(-SPAN/2.0,-SPAN/2.0,SPAN,SPAN),Color.BLACK)
+	# Where streets meet: node -> [direction out of it, half width] of each.
+	var joints := {}
 	for s: Array in strips:
 		pen.draw_line(s[0],s[1],Color.WHITE,s[2],true)
-		for end: Vector2 in [s[0],s[1]]:
-			pen.draw_circle(end,s[2]/2,Color.WHITE,true,-1,true)
+		var u: Vector2 = (s[1]-s[0]).normalized()
+		joints.get_or_add(s[0],[]).append([u,s[2]/2])
+		joints.get_or_add(s[1],[]).append([-u,s[2]/2])
+	for at: Vector2 in joints:
+		for corner in corners(at,joints[at]):
+			pen.draw_colored_polygon(corner,Color.WHITE)
+
+# What is missing on the outside of a bend, up to where both kerbs would cross, and never
+# beyond: a round end there would stick out of a T.
+static func corners(at: Vector2,arms: Array) -> Array:
+	var found := []
+	if arms.size()<2:
+		return found
+	arms.sort_custom(func(a,b): return a[0].angle()<b[0].angle())
+	for i in arms.size():
+		var a: Array = arms[i]
+		var b: Array = arms[(i+1)%arms.size()]
+		var gap := fposmod(b[0].angle()-a[0].angle(),TAU)
+		if gap<=PI+0.02:
+			continue
+		var p: Vector2 = at+a[0].orthogonal()*-a[1]
+		var q: Vector2 = at+b[0].orthogonal()*b[1]
+		var cross = Geometry2D.line_intersects_line(p,a[0],q,b[0])
+		var shape := PackedVector2Array([at,p,q])
+		if cross!=null and cross.distance_to(at)<maxf(a[1],b[1])*2.5:
+			shape = PackedVector2Array([at,p,cross,q])
+		if not Geometry2D.triangulate_polygon(shape).is_empty():
+			found.append(shape)
+	return found
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color.WHITE)

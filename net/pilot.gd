@@ -30,7 +30,7 @@ static func start(d: Driver,car: Node3D,streets: Streets,random: RandomNumberGen
 	d.along = d.path.get_closest_offset(car.position)
 	d.aside = car.position-d.path.sample_baked(d.along)
 	d.aside.y = 0
-	d.cruise = random.randf_range(11,19)
+	d.cruise = random.randf_range(13.2,22.8)
 	d.pays = random.randf_range(3,20)
 
 # Now and then a job of theirs ends: they stop for a moment, are paid for it and take

@@ -11,6 +11,7 @@ const Profile = preload("view/profile.gd")
 const Traffic = preload("traffic.gd")
 const Flora = preload("flora/flora.gd")
 const VehicleMaterials = preload("materials/vehicle_materials.gd")
+const Keyboard = preload("../services/keyboard.gd")
 # The automatic drives start near these places.
 const SIGHTS := [Vector2(-470,688),Vector2(-556,-141),Vector2(-251,-351),Vector2(205,300)]
 var route_index := 0
@@ -39,6 +40,8 @@ var car := preload("car.gd").new()
 var paused := false
 var manual := true
 var controls := {}
+# The brake was touched since the last step, even if the finger is gone by now.
+var braked := false
 var trigger := false
 # The match on the network, or null when the player drives alone.
 var net: Node = preload("../services/scene_router.gd").session
@@ -53,6 +56,8 @@ var crowd := preload("crowd/crowd.gd").new()
 var work := preload("../work/shift.gd").new()
 var stage := preload("../audio/stage.gd").new()
 var sparks := preload("sparks.gd").new()
+var breakable := preload("breakable_props.gd").new()
+var skid := preload("skid.gd").new()
 var quality := preload("view/quality.gd").new()
 var pace := preload("view/pace.gd").new()
 var metrics: Node
@@ -101,6 +106,7 @@ func _ready() -> void:
 	add_child(work)
 	traffic.struck.connect(crowd.crash)
 	add_child(sparks)
+	add_child(skid)
 	traffic.felt.connect(blow)
 	car.bumped.connect(func(at: Vector3,force: float):
 		tremble(force/22)
@@ -124,8 +130,13 @@ func _ready() -> void:
 	$Camera.look_at(car.position + Vector3.FORWARD*6)
 	add_child(stage)
 	# After the ground was surveyed: a trunk is not ground.
-	add_child(Flora.new())
-	add_child(preload("weather.gd").new())
+	add_child(breakable)
+	add_child(Flora.new(true, breakable))
+	var weather := preload("weather.gd").new()
+	add_child(weather)
+	# Trees and palms break into flying pieces on impact instead of acting as solid walls.
+	var screen := DisplayServer.get_name()!="headless"
+	add_child(preload("scenery.gd").new(self if screen else null,weather if screen else null,breakable))
 
 # Hands the streets of a map to everybody who lives in them.
 func settle_in(map: Streets) -> void:
@@ -150,6 +161,7 @@ func restart() -> void:
 	controls.clear()
 	shake = 0
 	sparks.clear()
+	skid.clear()
 	restarted.emit()
 
 # Everybody and everything starts again around the car, wherever it has been put.
@@ -160,6 +172,7 @@ func gather() -> void:
 	crowd.focus = traffic.focus
 	owed = 0
 	traffic.reset()
+	breakable.reset()
 	crowd.reset()
 	rallied = false
 
@@ -189,8 +202,8 @@ func _physics_process(delta: float) -> void:
 		if stream:
 			stream.step(PackedVector3Array([car.position]),PackedVector3Array([car.velocity if manual else -car.basis.z*16]))
 		if manual:
-			var steer := float(controls.has("right") or Input.is_action_pressed("ui_right"))-float(controls.has("left") or Input.is_action_pressed("ui_left"))
-			var brake := controls.has("brake") or Input.is_action_pressed("ui_down")
+			var steer := float(controls.has("right") or Keyboard.right())-float(controls.has("left") or Keyboard.left())
+			var brake := controls.has("brake") or Keyboard.brake()
 			var before: Transform3D = car.transform
 			car.held = work.holding or table!=null and (menu or table.stopped())
 			var began := Time.get_ticks_usec()
@@ -208,6 +221,7 @@ func _physics_process(delta: float) -> void:
 			if owed==0:
 				was = before
 			traffic.step(delta,car,$Camera)
+			breakable.step(delta,car,self)
 			owed += 1
 			# Called by hand, as tests do, there is no picture to wait for.
 			if not is_physics_processing():
@@ -216,6 +230,7 @@ func _physics_process(delta: float) -> void:
 			if not table or net or not table.stopped():
 				work.step(delta)
 			trigger = false
+			braked = false
 			smoke()
 		else:
 			distance += delta*16
@@ -348,6 +363,32 @@ func touch_down(force: float) -> void:
 		for i in 4:
 			for k in 1+int(force/5):
 				sparks.puff(car.to_global(car.wheels[i].position*Vector3(1,0,1)),car.velocity*0.35+car.basis.x*(1.5 if i%2 else -1.5),sparks.DUST,0.2)
+
+# Stopped short from `fast` metres per second: rubber on the ground, smoke, the screech
+# and the nose that dives while the tail kicks up.
+func slam(fast: float,way: Vector3) -> void:
+	var hard := clampf(fast/16.0,0.45,1.0)
+	car.dive(hard)
+	var up: Vector3 = car.get_floor_normal() if car.is_on_floor() else Vector3.UP
+	way = way.slide(up).normalized()
+	if way.is_zero_approx():
+		way = -car.basis.z
+	var rear := []
+	for i in 4:
+		var w := car.to_global(car.wheels[i].position*Vector3(1,0,1))
+		skid.add(w,way,up,clampf(fast*(0.42 if i>=2 else 0.24),1.2,9.0),0.24)
+		var out: Vector3 = car.basis.x*(1.2 if i%2 else -1.2)
+		for k in 4 if i>=2 else 2:
+			sparks.puff(w+Vector3.UP*(0.2+0.08*k),way*fast*0.08+out*(0.3+0.2*k)+Vector3.UP*0.9,sparks.SMOKE,0.2+0.12*hard)
+		if i>=2:
+			rear.append(w)
+	for w: Vector3 in rear:
+		sparks.burst(w+Vector3.UP*0.1,way*fast*0.5+Vector3.UP*2,sparks.HOT)
+	if stage and stage.driver:
+		stage.driver.here("pneu/freada_forte",3.0*hard)
+		stage.driver.here("pneu/suspensao",-2,0.9)
+	if vibrates:
+		Input.vibrate_handheld(int(90+90*hard))
 
 # Of the back tires & exhaust: drift smoke + amber sparks, nitro burst, wet spray, discrete exhaust.
 func smoke() -> void:

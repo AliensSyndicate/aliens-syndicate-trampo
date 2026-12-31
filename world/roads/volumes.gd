@@ -202,11 +202,17 @@ func draw(l: Dictionary,lots: Array) -> void:
 	if l.site:
 		if l.site[0] in Plan.OPEN_SITES:
 			landmarks.dig(paving.pieces,l.site)
-		terrace(l.line,l.sides.filter(func(s): return s[2]<0),l.roof)
 		var place: Array = l.site
+		var foot: float = l.roof
+		if place[0] in Landmarks.AT_STREET:
+			# The ground at the middle of its front.
+			var front: Vector2 = Vector2(place[2],place[3])+Landmarks.WHO[place[0]][1]*place[5]/2
+			foot = Relief.height(front.x,front.y)
+		else:
+			terrace(l.line,l.sides.filter(func(s): return s[2]<0),l.roof)
 		var way: Vector2 = Landmarks.WHO[place[0]][1]
 		var size := Vector2(place[4],place[5]) if way.x==0 else Vector2(place[5],place[4])
-		landmarks.stand(fronts,place[0],Vector2(place[2],place[3]),size.x,size.y,l.roof)
+		landmarks.stand(fronts,place[0],Vector2(place[2],place[3]),size.x,size.y,foot)
 		return
 	for line: Array in Fronts.chains(l.sides.filter(func(s): return s[2]<0)):
 		# Outside is on the same side of all of them.

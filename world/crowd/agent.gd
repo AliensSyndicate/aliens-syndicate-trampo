@@ -47,6 +47,11 @@ var perch := Vector2.ZERO
 # Movement in progress.
 var from := Vector2.ZERO
 var goal := Vector2.ZERO
+# The way found around what stands in between, where it leads and when to think again.
+var route := PackedVector2Array()
+var route_to := Vector2.INF
+var replan := 0
+var seeking := false
 var after := Mode.WALK
 var clock := 0.0
 var span := 1.0

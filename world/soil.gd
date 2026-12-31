@@ -12,7 +12,7 @@ const SPAN := CELL*SIDE
 # it the ground goes on as planned.
 const BELOW := 0.12
 const ABOVE := 0.25
-const KERB := 0.1
+const KERB := 0.15
 # Without a plan it is looked for this far up and down.
 const UP := 5.0
 const DOWN := 12.0

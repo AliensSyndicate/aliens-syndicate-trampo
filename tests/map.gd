@@ -52,7 +52,7 @@ func check_city(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 		var lot: Rect2 = marker.get_meta("lot")
 		verify(not titles.has(title) and lot.has_area() and Rect2(-Plan.GRID,-Plan.GRID,Plan.GRID*2,Plan.GRID*2).encloses(lot),title)
 		titles[title] = true
-	verify(districts==14 and titles.size()==57 and stations==7,[districts,titles.size(),stations])
+	verify(districts==14 and titles.size()==58 and stations==7,[districts,titles.size(),stations])
 	# Relevo real: Paulista > Centro Histórico > Anhangabaú, com a Paulista na margem sul.
 	var paulista := Plan.point(0,690).y
 	var historic := Plan.point(0,0).y

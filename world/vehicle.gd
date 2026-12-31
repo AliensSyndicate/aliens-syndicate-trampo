@@ -14,10 +14,10 @@ const Preferences = preload("../services/preferences.gd")
 # In kg. It decides how hard it hits and how much a blow slows it down.
 @export var mass := 1000.0
 # Metres per second, without nitro.
-@export var top_speed := 24.0
+@export var top_speed := 28.8
 # Metres per second gained and lost in each second, half way to the top speed.
 @export var acceleration := 8.0
-@export var braking := 17.0
+@export var braking := 20.4
 # Radians per second that it turns when slow and at its top speed.
 @export var turn_slow := 3.0
 @export var turn_fast := 1.85

@@ -11,9 +11,12 @@ const HERE := "res://art/marcos/"
 # How high the terrace is over the highest ground beside it.
 const TERRACE := 1.0
 # Less where the building opens to a square of its own.
-const LOW := {"Pátio do Colégio":0.6}
+const LOW := {"Pátio do Colégio":0.6,"Theatro Municipal":0.25}
 # Smaller triangles are left out from afar, in square metres.
 const SPECK := 1.5
+# No terrace: their lowest step is on the ground at the front of the lot, at the level of
+# the street, and the ground rises behind them.
+const AT_STREET := ["Catedral da Sé"]
 # Shelters that follow the ground, as [height of their platforms in the model]. Those are
 # drawn almost level, because cars cross them.
 const SHELTERS := {"Terminal Parque Dom Pedro II":0.37,"Terminal Bandeira":0.56}
@@ -36,14 +39,15 @@ const TALL := 7.0
 const TREAD := 1.3
 # Name to [model, where its front looks, its height against that of the model].
 const WHO := {
-	"Catedral da Sé":["se",Vector2.UP,0.95],
-	"Theatro Municipal":["theatro",Vector2.DOWN,0.82],
+	"Catedral da Sé":["se",Vector2.UP,1.15],
+	"Theatro Municipal":["theatro",Vector2.DOWN,0.97],
 	"Mosteiro de São Bento":["mosteiro",Vector2.LEFT,0.9],
 	"Terminal Parque Dom Pedro II":["terminal",Vector2.DOWN,1.25],
 	"Mercado Municipal":["mercadao",Vector2.UP,1.05],
 	"Pátio do Colégio":["patio",Vector2.LEFT,0.95],
 	"Edifício Martinelli":["martinelli",Vector2.RIGHT,0.9],
 	"Edifício Altino Arantes":["altino",Vector2.UP,1.0],
+	"Shopping Light":["shopping_light",Vector2.UP,1.0],
 	"Galeria do Rock":["rock",Vector2.UP,0.85],
 	"Edifício Copan":["copan",Vector2.LEFT,0.95],
 	"Edifício Itália":["italia",Vector2.UP,0.9],
@@ -88,6 +92,10 @@ func stand(fronts: Fronts,title: String,middle: Vector2,wide: float,deep: float,
 	var size := high-low
 	var scale := Vector3(wide*0.985/size.x,who[2],deep*0.985/size.z)
 	var center := Vector3((low.x+high.x)/2,maxf(low.y,0),(low.z+high.z)/2)
+	if title in AT_STREET:
+		# The whole lot: nothing else is drawn under it.
+		scale = Vector3((wide+0.3)/size.x,who[2],(deep+0.3)/size.z)
+		center.y = 0
 	var way: Vector2 = facing if facing else who[1]
 	# The front of a model looks to +Z.
 	var turn := Basis(Vector3.UP,atan2(way.x,way.y))
@@ -103,8 +111,12 @@ func stand(fronts: Fronts,title: String,middle: Vector2,wide: float,deep: float,
 	if title in Plan.OPEN_SITES:
 		settle(title,spots,triangles,tones,foot)
 	var inks: Array[Color] = []
+	var pieces: Array[int] = []
 	for tone: Array in data.palette:
-		inks.append(Fronts.paint(Color(tone[0]),Fronts.VIDRO_LISO if int(tone[1])==1 else Fronts.LISO))
+		var kind := int(tone[1])
+		var piece := Fronts.VIDRO_LISO if kind==1 else (Fronts.LISO if kind==0 else kind)
+		pieces.append(piece)
+		inks.append(Fronts.paint(Color(tone[0]),piece))
 	for i in tones.size():
 		var p: Array[Vector3] = []
 		for k in 3:
@@ -115,8 +127,12 @@ func stand(fronts: Fronts,title: String,middle: Vector2,wide: float,deep: float,
 		var area := normal.length()/2
 		normal = normal.normalized()
 		var uv: Array[Vector2] = []
+		var piece_id := pieces[tones[i]]
+		# DECO / ECLETICO facade sheets hold 2 bays (7.2m) x 2 storeys (6.2m)
+		var uv_div := Vector2(7.2,6.2) if piece_id in [Fronts.DECO,Fronts.ECLETICO] and absf(normal.y)<=0.7 else Vector2(4.0,4.0)
 		for v in p:
-			uv.append((Vector2(v.x,v.z) if absf(normal.y)>0.7 else Vector2(v.x if absf(normal.z)>absf(normal.x) else v.z,-v.y))/4)
+			var raw := Vector2(v.x,v.z) if absf(normal.y)>0.7 else Vector2(v.x if absf(normal.z)>absf(normal.x) else v.z,-v.y)
+			uv.append(raw/uv_div)
 		var ink := inks[tones[i]]
 		fronts.face(fronts.near,p,uv,ink,normal)
 		if area>SPECK:

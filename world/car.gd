@@ -496,6 +496,21 @@ func contacts(before: Vector3,dt: float) -> void:
 			bumped.emit(contact.get_position(),force)
 			return
 
+# Stands still at once.
+# The body pitches forward on its springs and swings back.
+func dive(hard: float) -> void:
+	sway.x += 0.1*hard
+	sway.y -= 0.2*hard
+	swing.y -= 0.9*hard
+
+func halt() -> void:
+	velocity = Vector3.ZERO
+	speed = 0
+	slide = 0
+	drift = false
+	reversing = false
+	calm()
+
 # Thrown by another player, as a vehicle of the traffic would be, but on its wheels and
 # with somebody at the wheel: it slides away, turns according to where it was hit, may
 # leave the ground for a moment, and the driver has it back in less than a second.

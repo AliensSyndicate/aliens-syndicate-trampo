@@ -1184,7 +1184,7 @@ const ROW := [Kind.POLE,Kind.BIN,Kind.TREE,Scene.TALK,Kind.VASE,Kind.CRATES,Kind
 # Half of the room that each takes, along the sidewalk and across it.
 const ROOM := {Kind.POLE:Vector2(0.15,0.15),Kind.TREE:Vector2(0.23,0.23),Kind.CART:Vector2(2.1,1.05),Kind.BARRICADE:Vector2(1.2,0.3),Kind.CONE:Vector2(0.25,0.25),
 	Kind.BIN:Vector2(0.28,0.28),Kind.CRATES:Vector2(0.55,0.3),Kind.BENCH:Vector2(0.85,0.3),Kind.SIGN:Vector2(0.1,0.35),Kind.VASE:Vector2(0.4,0.4),
-	Kind.BOOTH:Vector2(0.45,0.45),Kind.STALL:Vector2(1.9,0.85),Scene.TALK:Vector2(1,1),Scene.FLOCK:Vector2(0.9,0.9),Scene.SWEEP:Vector2(0.8,0.55)}
+	Kind.BOOTH:Vector2(0.45,0.45),Kind.STALL:Vector2(1.9,0.85),Kind.BAGS:Vector2(0.65,0.5),Scene.TALK:Vector2(1,1),Scene.FLOCK:Vector2(0.9,0.9),Scene.SWEEP:Vector2(0.8,0.55)}
 
 func furnish(random: RandomNumberGenerator) -> void:
 	# Posts of the lights first: they have the place they need.
@@ -1260,6 +1260,47 @@ func furnish(random: RandomNumberGenerator) -> void:
 				Scene.CAT: put(l,i,k,what,1.45,out,half)
 				Scene.FLOCK: put(l,i,k,what,-0.7,out,half)
 				Scene.SWEEP: put(l,i,k,what,-0.8,out,half)
+
+	rubbish()
+
+# Heaps of rubbish bags put out by the kerb, one, two or three together, here and there.
+# With numbers of its own, so that nothing else of the city moves.
+func rubbish() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 3012
+	for i in loops.size():
+		var l := loops[i]
+		var count := l.points.size()
+		if count<16 or random.randf()>0.85:
+			continue
+		var placed := 0
+		for attempt in 60:
+			var k := random.randi()%count
+			if not free_kerb(l,k):
+				continue
+			var heaps := random.randi_range(1,3)
+			for n in heaps:
+				if not free_kerb(l,k+n*2):
+					break
+				var inward := l.inward(posmod(k+n*2,count))
+				put(l,i,k+n*2,Kind.BAGS,-1.05,atan2(inward.x,inward.y)+random.randf_range(-0.3,0.3),ROOM[Kind.BAGS])
+			placed += 1
+			if placed==2:
+				break
+
+# Sidewalk wide enough, away from crossings, and with nothing on it yet.
+func free_kerb(l: Loop,k: int) -> bool:
+	var count := l.points.size()
+	k = posmod(k,count)
+	if l.limit[k]<1.6 or l.bend(k)>0.2:
+		return false
+	for g in l.gates:
+		if absi(posmod(k-g+count/2,count)-count/2)<6:
+			return false
+	for t: Array in l.clutter:
+		if absi(posmod(k-t[0]+count/2,count)-count/2)<t[2]+0.8:
+			return false
+	return true
 
 # Is it too close to what already stands along the sidewalk?
 func crammed(l: Loop,k: int,half: float,taken: Dictionary) -> bool:

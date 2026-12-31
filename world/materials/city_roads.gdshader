@@ -22,6 +22,10 @@ uniform float rain_ripples : hint_range(0.0, 1.0) = 0.0;
 const vec3 SUNNY = vec3(0.74, 0.67, 0.58);
 const vec3 STONE = vec3(0.64, 0.57, 0.49);
 
+// The look of world/scenery.gd. rail_decks has, a metre to a pixel, the height plus 100
+// of the deck whose wall gives way to a railing.
+#include "street_style.gdshaderinc"
+uniform sampler2D rail_decks : filter_nearest, repeat_disable;
 varying vec3 v_world_pos;
 varying vec3 v_world_nor;
 // The colour of the mesh is the same in all of a triangle, so what it stands for is worked
@@ -83,8 +87,55 @@ void vertex() {
 		max(match_col(v_color, c_concrete, 0.08), match_col(v_color, c_lining, 0.05)),
 		is_soffit
 	) * (1.0 - m_road);
+	// The concrete wall of the decks goes down to a low kerb: the railing stands on it.
+	// The car is still stopped by the wall of the collision.
+	if (look_on > 0.5 && max(m_conc, max(m_kerb, match_col(v_color, c_band, 0.18))) > 0.5) {
+		float deck = textureLod(rail_decks, v_world_pos.xz / MAP + 0.5, 0.0).r - 100.0;
+		if (deck > -99.0 && v_world_pos.y > deck + 0.12 && v_world_pos.y < deck + 2.4) {
+			float drop = v_world_pos.y - (deck + 0.12);
+			VERTEX.y -= drop;
+			v_world_pos.y -= drop;
+		}
+	}
 	v_ground = vec4(m_road, m_walk, m_kerb, m_land);
 	v_other = vec3(m_yard, m_conc, m_mark);
+}
+
+// A Praça da Sé: placas rosa-lilás e a rosa dos ventos em volta do marco zero.
+vec3 se_floor(vec2 p, float blur) {
+	vec2 g = p / 1.15;
+	vec2 cell = floor(g);
+	float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+	vec3 slab = h < 0.34 ? vec3(0.33, 0.215, 0.25) : (h < 0.67 ? vec3(0.28, 0.185, 0.255) : vec3(0.37, 0.25, 0.26));
+	vec2 f = abs(fract(g) - 0.5);
+	float joint = smoothstep(0.47 - blur, 0.49 + blur, max(f.x, f.y)) * (1.0 - smoothstep(0.25, 0.7, blur));
+	vec3 c = mix(slab, vec3(0.17, 0.115, 0.15), joint);
+	float r = length(p);
+	if (r > 13.0) return c;
+	float a = atan(p.y, p.x);
+	// Disco claro, com as placas em anéis.
+	float ring_joint = smoothstep(0.42, 0.5, abs(fract(r / 1.3) - 0.5));
+	c = mix(c, mix(vec3(0.43, 0.31, 0.29), vec3(0.22, 0.155, 0.18), ring_joint * 0.6), 1.0 - smoothstep(12.2 - blur, 12.2 + blur, r));
+	// Oito pontas: quatro longas e quatro curtas, cada metade num tom.
+	for (int i = 0; i < 8; i++) {
+		float t = float(i) * 0.7853981634;
+		vec2 way = vec2(cos(t), sin(t));
+		float u = dot(p, way);
+		float v = way.x * p.y - way.y * p.x;
+		bool long_one = (i % 2) == 0;
+		float len = long_one ? 10.6 : 8.2;
+		if (u > 0.0 && u < len) {
+			float wide = (long_one ? 1.9 : 1.35) * (1.0 - u / len);
+			float m = 1.0 - smoothstep(wide - blur, wide + blur, abs(v));
+			vec3 tone = v > 0.0 ? vec3(0.24, 0.075, 0.045) : vec3(0.085, 0.055, 0.085);
+			if (!long_one) tone = v > 0.0 ? vec3(0.30, 0.13, 0.07) : vec3(0.15, 0.095, 0.12);
+			c = mix(c, tone, m);
+		}
+	}
+	float dark = 1.0 - smoothstep(0.34 - blur, 0.34 + blur, abs(r - 11.75));
+	dark = max(dark, 1.0 - smoothstep(0.13 - blur, 0.13 + blur, abs(r - 10.85)));
+	dark = max(dark, 1.0 - smoothstep(0.2 - blur, 0.2 + blur, abs(r - 3.4)));
+	return mix(c, vec3(0.07, 0.05, 0.09), dark);
 }
 
 void fragment() {
@@ -208,6 +259,21 @@ void fragment() {
 		alb = mix(alb, clamp(paint_alb * 1.06, vec3(0.05), vec3(0.94)), m_mark);
 		rough = mix(rough, 0.56, m_mark);
 		spec = mix(spec, 0.50, m_mark);
+	}
+
+	if (look_on > 0.5) {
+		// Warm, purplish charcoal.
+		alb = mix(alb, alb * vec3(1.02, 0.94, 1.14) + vec3(0.008, 0.006, 0.014), m_road);
+		float stone = (is_up ? 1.0 : 0.0) * clamp(m_walk + m_kerb + m_yard + m_land * (1.0 - bed), 0.0, 1.0);
+		if (stone > 0.01) {
+			alb = mix(alb, street_stone(uv_xz, length(gx) + length(gy)), stone);
+		}
+	}
+	if (is_up && uv_xz.x > -60.0 && uv_xz.x < 66.0 && uv_xz.y > -62.0 && uv_xz.y < 104.0) {
+		float square = clamp(m_land + m_yard + m_walk, 0.0, 1.0) * (1.0 - m_kerb);
+		if (square > 0.01) {
+			alb = mix(alb, se_floor(uv_xz, clamp(length(gx) + length(gy), 0.01, 1.0) * 0.8), square);
+		}
 	}
 
 	// Seam contact AO where road, kerb, and sidewalk meet (grounds edges without SSAO cost).

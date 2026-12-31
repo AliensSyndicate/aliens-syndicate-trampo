@@ -23,6 +23,10 @@ static func roads() -> ShaderMaterial:
 	# O piso das praças, que vem das mesmas peças dos prédios, e o desenho dos canteiros.
 	_roads.set_shader_parameter("tex_floor", load("res://world/materials/facades/cor.png"))
 	_roads.set_shader_parameter("gardens", load("res://world/roads/gardens.png"))
+	_roads.set_shader_parameter("kerb_map", ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RH)))
+	_roads.set_shader_parameter("look_on", 0.0)
+	# No railing until world/scenery.gd says where.
+	_roads.set_shader_parameter("rail_decks", ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RH)))
 	return _roads
 
 static func buildings() -> ShaderMaterial:

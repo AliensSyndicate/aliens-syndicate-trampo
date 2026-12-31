@@ -81,19 +81,28 @@ const BUS_MUNICIPAL_COLORS := [
 	Color("7b848e"), # Cinza/Prata SP
 ]
 
-# Complete normalized catalog: 22 imported itch.io models + 4 procedural categories.
+# The paints of the motorbikes, and the jackets of who rides them.
+const MOTO_COLORS := [Color("14161a"),Color("2a2d33"),Color("f4f6f8"),Color("bcc3cc"),Color("6f7782"),Color("3d444e"),
+	Color("d3231f"),Color("8c1416"),Color("2066c4"),Color("16264f"),Color("2b6fd6"),Color("2a9a4a"),Color("17533a"),
+	Color("f2c41b"),Color("ee6e1e"),Color("7b44b5"),Color("6d1a32")]
+const JACKETS := [Color("23262e"),Color("2f4a73"),Color("8a2f2a"),Color("d9a21b"),Color("3d6b4f"),Color("cfd3d9"),
+	Color("4a3b6b"),Color("e2632a")]
+
+# Complete normalized catalog: 20 imported itch.io models, 4 procedural categories
+# and the police car of the game.
 # Imported resources live under res://art/fleet/<id>.res (gitignored local build output).
 const ENTRIES := [
 	# --- AWBMECREATIONS (reference visual style, single 512x512 palette -> normalized) ---
-	{id="awbme_hatch", pack="awbme", kind=Body.Kind.CAR, role="hatch", weight=10, liveries=[Livery.PLAIN, Livery.TAXI_SP]},
+	{id="awbme_hatch", pack="awbme", kind=Body.Kind.CAR, role="hatch", weight=10, liveries=[Livery.PLAIN]},
 	{id="awbme_classic", pack="awbme", kind=Body.Kind.CAR, role="classic", weight=5, liveries=[Livery.PLAIN]},
 	{id="awbme_muscle", pack="awbme", kind=Body.Kind.CAR, role="muscle", weight=3, liveries=[Livery.PLAIN]},
 	{id="awbme_sport", pack="awbme", kind=Body.Kind.CAR, role="sport", weight=2, liveries=[Livery.PLAIN]},
 	{id="awbme_pickup", pack="awbme", kind=Body.Kind.CAR, role="pickup", weight=5, liveries=[Livery.PLAIN, Livery.SERVICOS]},
 	{id="awbme_van", pack="awbme", kind=Body.Kind.VAN, role="van", weight=7, liveries=[Livery.PLAIN, Livery.SAMU, Livery.ENTREGA, Livery.ESCOLAR, Livery.SERVICOS]},
-	{id="awbme_police", pack="awbme", kind=Body.Kind.CAR, role="police", weight=2, liveries=[Livery.PMSP]},
+	# --- Modelled for TRAMPO: see police.gd ---
+	{id="trampo_police", pack="procedural", kind=Body.Kind.CAR, role="police", weight=4, liveries=[Livery.PMSP]},
 	# --- Cosmo Art Free (CC0 1.0) ---
-	{id="cosmo_mobil", pack="cosmo", kind=Body.Kind.CAR, role="sedan", weight=10, liveries=[Livery.PLAIN, Livery.TAXI_SP]},
+	{id="cosmo_mobil", pack="cosmo", kind=Body.Kind.CAR, role="sedan", weight=10, liveries=[Livery.PLAIN]},
 	{id="cosmo_rally", pack="cosmo", kind=Body.Kind.CAR, role="hatch", weight=9, liveries=[Livery.PLAIN]},
 	{id="cosmo_coupe", pack="cosmo", kind=Body.Kind.CAR, role="coupe", weight=5, liveries=[Livery.PLAIN]},
 	{id="cosmo_jeep", pack="cosmo", kind=Body.Kind.CAR, role="suv", weight=6, liveries=[Livery.PLAIN, Livery.SERVICOS]},
@@ -103,16 +112,20 @@ const ENTRIES := [
 	{id="cosmo_fenyr", pack="cosmo", kind=Body.Kind.CAR, role="sport", weight=1, liveries=[Livery.PLAIN]},
 	{id="cosmo_lamb", pack="cosmo", kind=Body.Kind.CAR, role="sport", weight=1, liveries=[Livery.PLAIN]},
 	{id="cosmo_van", pack="cosmo", kind=Body.Kind.VAN, role="van", weight=7, liveries=[Livery.PLAIN, Livery.SAMU, Livery.ENTREGA, Livery.ESCOLAR]},
-	{id="cosmo_police", pack="cosmo", kind=Body.Kind.CAR, role="police", weight=2, liveries=[Livery.PMSP]},
 	# --- DesignerSoup Volume 1 ---
 	{id="ds_beatall", pack="designersoup", kind=Body.Kind.CAR, role="classic", weight=6, liveries=[Livery.PLAIN]},
 	{id="ds_landyroamer", pack="designersoup", kind=Body.Kind.CAR, role="suv", weight=5, liveries=[Livery.PLAIN]},
 	{id="ds_pickup", pack="designersoup", kind=Body.Kind.CAR, role="pickup", weight=5, liveries=[Livery.PLAIN, Livery.SERVICOS]},
 	{id="ds_classic_sport", pack="designersoup", kind=Body.Kind.CAR, role="sport", weight=2, liveries=[Livery.PLAIN]},
-	# --- Procedural TRAMPO heavy/moto models (standardized with Master Shader) ---
-	{id="trampo_bike", pack="procedural", kind=Body.Kind.BIKE, role="bike", weight=12, liveries=[Livery.PLAIN]},
-	{id="trampo_truck", pack="procedural", kind=Body.Kind.TRUCK, role="truck", weight=6, liveries=[Livery.PLAIN, Livery.ENTREGA, Livery.BOMBEIROS, Livery.SERVICOS]},
-	{id="trampo_bus", pack="procedural", kind=Body.Kind.BUS, role="bus", weight=5, liveries=[Livery.ONIBUS_SP, Livery.ESCOLAR]},
+	# --- Modelled for TRAMPO in parts: see rig.gd and tools/vehicles ---
+	{id="spin_taxi", pack="model", kind=Body.Kind.CAR, role="taxi", weight=14, liveries=[Livery.PLAIN],
+		size=Vector3(1.8,1.68,4.4), colors=[Color("f4f6f8")]},
+	{id="moto_scooter", pack="model", kind=Body.Kind.BIKE, role="bike", weight=6, liveries=[Livery.PLAIN], colors=MOTO_COLORS, accents=JACKETS},
+	{id="moto_street", pack="model", kind=Body.Kind.BIKE, role="bike", weight=6, liveries=[Livery.PLAIN], colors=MOTO_COLORS, accents=JACKETS},
+	{id="vuc_bongo", pack="model", kind=Body.Kind.TRUCK, role="truck", weight=1, liveries=[Livery.PLAIN],
+		colors=[Color("f4f6f8"),Color("eceef0"),Color("e4e7ea")], accents=[Color("2066c4"),Color("dc382c"),Color("228f4e"),Color("ee6e1e"),Color("6f7782")]},
+	{id="bus_eletrico", pack="model", kind=Body.Kind.BUS, role="bus", weight=1, liveries=[Livery.PLAIN], colors=[Color("56d616")]},
+	{id="guincho_accelo", pack="model", kind=Body.Kind.TOW, role="tow", weight=1, liveries=[Livery.PLAIN], colors=[Color("f4f6f8")]},
 ]
 
 const ASSET_DIR := "res://art/fleet/"
@@ -144,7 +157,7 @@ static func has_asset(id: String) -> bool:
 static func available_count() -> int:
 	var n := 0
 	for entry: Dictionary in ENTRIES:
-		if entry.pack == "procedural" or has_asset(entry.id):
+		if entry.pack in ["procedural","model"] or has_asset(entry.id):
 			n += 1
 	return n
 
@@ -159,7 +172,7 @@ static func pick(seed_id: int, kind: int) -> Dictionary:
 	var usable: Array = []
 	var total := 0
 	for e: Dictionary in pool:
-		if e.pack == "procedural" or has_asset(e.id):
+		if e.pack in ["procedural","model"] or has_asset(e.id):
 			usable.append(e)
 			total += int(e.weight)
 	if usable.is_empty():
@@ -226,7 +239,13 @@ static func pick(seed_id: int, kind: int) -> Dictionary:
 			var pair: Array = LIVERY_COLORS[liv]
 			body = pair[0]
 			accent = pair[1]
-	return {
+	if chosen.has("colors"):
+		var colors: Array = chosen.colors
+		body = colors[(h >> 4) % colors.size()]
+	if chosen.has("accents"):
+		var accents: Array = chosen.accents
+		accent = accents[(h >> 9) % accents.size()]
+	var made := {
 		id = chosen.id,
 		pack = chosen.pack,
 		kind = kind,
@@ -235,6 +254,9 @@ static func pick(seed_id: int, kind: int) -> Dictionary:
 		livery = liv,
 		siren = siren,
 	}
+	if chosen.has("size"):
+		made.size = chosen.size
+	return made
 
 static func pick_color(seed_val: int) -> Color:
 	_ensure_index()

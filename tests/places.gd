@@ -69,8 +69,10 @@ func map(tour: Node) -> void:
 	for l in streets.loops:
 		shops += l.shops.size()
 	check(shops>800,"doors of shops",shops)
-	# Trees (7) and benches (12) around the Praça da Sé: see traffic_body.gd.
-	var green := [7,12].map(func(k): return streets.spots.filter(func(s): return s.kind==k and s.at.length()<70).size())
+	# The trees of the Praça da Sé are solid ones of world/se, and its benches (12, see
+	# traffic_body.gd) are places of the streets.
+	var Se = preload("../world/se/layout.gd")
+	var green := [Se.palms().size()+Se.trees().size()+Se.jacarandas().size(),streets.spots.filter(func(s): return s.kind==12 and s.at.length()<70).size()]
 	check(green[0]>8 and green[1]>8,"trees and benches in the Praça da Sé",green)
 
 func stay(tour: Node,title: String) -> void:

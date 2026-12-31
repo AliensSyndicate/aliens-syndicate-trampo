@@ -16,6 +16,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 //   0.90 SIREN_RED - emergency lightbar red
 //   0.95 SIREN_BLU - emergency lightbar blue
 //   1.00 ACCENT    - secondary paint / roof / livery accent (instance accent_color)
+//   1.20 FIXED     - the colour of the vertex itself (vehicles of tools/vehicles)
 // UV.y encodes normalized vehicle height (0.0 bottom of tires -> 1.0 top of roof).
 
 uniform sampler2D tex_detail : source_color, filter_linear_mipmap, repeat_enable;
@@ -240,7 +241,7 @@ void fragment() {
 		rough = 0.15;
 		metal = 0.0;
 		emit = vec3(0.12, 0.48, 1.0) * (pulse * 3.2);
-	} else {
+	} else if (r < 1.1) {
 		// ACCENT / LIVERY SECONDARY
 		alb = adjust_sat(accent_color.rgb, color_saturation) * grain_mod * skirt_ao;
 		alb *= mix(1.0, 0.86, env_wet * far_detail);
@@ -248,6 +249,13 @@ void fragment() {
 		metal = body_metallic;
 		float coat_a = (0.02 + 0.22 * pow(1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0), 4.0)) * mix(1.0, 1.4, env_wet) * far_detail;
 		emit += sky_refl * coat_a * 0.36 * skirt_ao;
+	} else {
+		// FIXED: painted in the vertices, one material for any colour.
+		alb = COLOR.rgb * grain_mod * skirt_ao;
+		alb *= mix(1.0, 0.86, env_wet * far_detail);
+		rough = mix(0.42, 0.18, env_wet);
+		metal = 0.08;
+		spec = 0.5;
 	}
 
 	ALBEDO = alb;

@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/police.gd" id="1_87vkv"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_2p5eb"]
+points = PackedVector3Array(-0.895, 0.35, -2.181, 0.895, 0.35, -2.181, -0.895, 0.95, -2.12, 0.895, 0.95, -2.12, -0.895, 1.14, -0.97, 0.895, 1.14, -0.97, -0.895, 1.14, 2.11, 0.895, 1.14, 2.11, -0.895, 0.6, 2.149, 0.895, 0.6, 2.149, -0.895, 0.42, 2, 0.895, 0.42, 2, -0.895, 0.27, -2, 0.895, 0.27, -2)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_sx1mb"]
+points = PackedVector3Array(-0.66, 1.1, -0.97, 0.66, 1.1, -0.97, -0.66, 1.59, -0.2, 0.66, 1.59, -0.2, -0.66, 1.62, 0.4, 0.66, 1.62, 0.4, -0.66, 1.55, 1.5, 0.66, 1.55, 1.5, -0.66, 1.1, 2.05, 0.66, 1.1, 2.05)
+
+[node name="creta_police" type="Node3D" unique_id=1472056187]
+
+[node name="modelo" type="Node3D" parent="." unique_id=1913808137]
+script = ExtResource("1_87vkv")
+
+[node name="colisao" type="StaticBody3D" parent="." unique_id=48361466]
+
+[node name="carroceria" type="CollisionShape3D" parent="colisao" unique_id=1227447043]
+shape = SubResource("ConvexPolygonShape3D_2p5eb")
+
+[node name="cabine" type="CollisionShape3D" parent="colisao" unique_id=50743397]
+shape = SubResource("ConvexPolygonShape3D_sx1mb")

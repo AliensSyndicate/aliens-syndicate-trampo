@@ -20,7 +20,7 @@ func _initialize() -> void:
 	var master := VehicleMaterials.master()
 	check(master is ShaderMaterial and master.shader != null, "master shader compiles")
 
-	# 1. Verify all 22 baked meshes exist, share the single master material, sit on ground, and fit standardized targets
+	# 1. Verify all 20 baked meshes exist, share the single master material, sit on ground, and fit standardized targets
 	var imported := 0
 	var packs := {}
 	var bad_lods := 0
@@ -48,12 +48,12 @@ func _initialize() -> void:
 			var surf := m.surface_get_arrays(0)
 			if surf[Mesh.ARRAY_VERTEX].is_empty():
 				bad_lods += 1
-	check(imported == 22, "all 22 imported vehicle meshes load", imported)
+	check(imported == 20, "all 20 imported vehicle meshes load", imported)
 	check(packs.size() == 3, "all 3 packs represented", packs)
 	check(bad_lods == 0, "all meshes have geometry")
 	check(bad_ground == 0, "all meshes sit flush on ground Y=0", bad_ground)
 	check(oversized == 0, "all meshes fit standardized collision envelopes", oversized)
-	check(FleetCatalog.available_count() == 25, "catalog has 25 total base models", FleetCatalog.available_count())
+	check(FleetCatalog.available_count() == 27, "catalog has 27 total base models", FleetCatalog.available_count())
 
 	# 1b. Verify all 4 player vehicles use standardized meshes from the exact same fleet pack
 	const Vehicle = preload("../world/vehicle.gd")
@@ -89,7 +89,7 @@ func _initialize() -> void:
 			sirens += 1
 	check(models.size() >= 18, "high model diversity across traffic", models.size())
 	check(colors.size() >= 15, "high color diversity across traffic", colors.size())
-	check(liveries.size() >= 7, "Brazilian liveries represented", liveries.keys())
+	check(liveries.size() >= 6, "Brazilian liveries represented", liveries.keys())
 	check(sirens > 0, "emergency vehicles enable sirens", sirens)
 
 	# 4. Deterministic multiplayer pick

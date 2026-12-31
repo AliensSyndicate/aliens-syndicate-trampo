@@ -10,6 +10,7 @@ const Company = preload("surveyor.gd").Scene
 const Gardens = preload("roads/gardens.gd")
 const Kind = preload("traffic_body.gd").Kind
 const Massing = preload("roads/massing.gd")
+const Se = preload("se/layout.gd")
 const SEED := 1307
 # People walk along straight lines between points about this far apart, and as far as
 # LINK when nothing is in the way: that gives them many directions.
@@ -260,6 +261,15 @@ func gather(g: Array,out: Array) -> void:
 # Trees in the beds of a square, and by its paths benches and the carts of the vendors.
 # All of it in the grass, where nobody walks, and all of it gives way to a car.
 func plant(park: RefCounted,out: Array) -> void:
+	if park.se:
+		# Lugares fixos: as árvores são de world/se/square.gd.
+		for part: Array in [[Kind.BENCH,Se.benches()],[Kind.BIN,Se.bins()],[Kind.CART,Se.carts()]]:
+			for s: Array in part[1]:
+				var q := Vector2(s[0],s[1])
+				var found: Vector2i = streets.walk_near(q,120)
+				var slope := Vector2(Soil.height(q+Vector2(0.8,0))-Soil.height(q-Vector2(0.8,0)),Soil.height(q+Vector2(0,0.8))-Soil.height(q-Vector2(0,0.8)))/1.6
+				out.append([part[0],q.x,q.y,atan2(s[2],s[3]),found.x,found.y,-1,Soil.height(q),-slope.x,-slope.y])
+		return
 	for way: Vector2 in park.ways:
 		var side := Vector2(-way.y,way.x)
 		var d: float = park.place+5.0

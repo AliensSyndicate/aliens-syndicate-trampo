@@ -8,6 +8,7 @@ const Soil = preload("../world/soil.gd")
 const Plan = preload("../world/city_plan.gd")
 const Network = preload("../world/roads/network.gd")
 const Gardens = preload("../world/roads/gardens.gd")
+const Se = preload("../world/se/layout.gd")
 const Grid = preload("../world/../net/grid.gd")
 const Body = preload("../world/traffic_body.gd")
 const SOURCE := "res://build/flora/models.json"
@@ -32,13 +33,20 @@ func _initialize() -> void:
 	run.call_deferred()
 
 func run() -> void:
-	var models: Variant = JSON.parse_string(FileAccess.get_file_as_string(SOURCE))
+	# `-- --replant` muda só os lugares e fica com as malhas que flora.res já tem.
+	var replant := OS.get_cmdline_user_args().has("--replant")
+	var models: Variant = {} if replant else JSON.parse_string(FileAccess.get_file_as_string(SOURCE))
 	if not models is Dictionary:
 		push_error("Run art/vegetacao/src/build.py first.")
 		quit(1)
 		return
 	var data := Data.new()
-	meshes(models,data)
+	if replant:
+		var old: Data = load(Data.HERE)
+		for part: String in ["thin","thick","small","far"]:
+			data.set(part,old.get(part))
+	else:
+		meshes(models,data)
 	var net: Network = load(Network.HERE)
 	root.add_child(preload("../world/blockout.gd").new())
 	for i in 3:
@@ -196,6 +204,8 @@ func plant(lines: Array,data: Data) -> void:
 	var trunks: Array[Vector2] = []
 	var count := 0
 	for park in gardens.parks:
+		if park.se:
+			continue
 		var title := title_of(park.line)
 		var rule: Array = SQUARES.get(title,ELSEWHERE)
 		var before := trunks.size()

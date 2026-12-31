@@ -6,7 +6,7 @@ const Ranges = preload("../../world/view/ranges.gd")
 const VehicleMaterials = preload("../../world/materials/vehicle_materials.gd")
 const SOURCE := "res://build/fleet_src/baked.json"
 const TARGET := "res://art/fleet/"
-const LOD_METRES := [22.0, 55.0]
+const LOD_METRES := [35.0, 80.0]
 
 func _initialize() -> void:
 	quit(0 if bake() else 1)

@@ -2,8 +2,8 @@ extends "sheet.gd"
 # Bolt-inspired Live Activity notification cards placed on the left side below the
 # minimap / street name / pause button. Each card uses the same semi-transparent
 # white surface as the joystick buttons, displays the company SVG logo with rounded
-# corners on the left spanning the first two lines, and uses the same rounded logo
-# (with no white border) as the moving marker along the progress bar.
+# corners on the left spanning the first two lines, along
+# whose progress bar rides the arrow that marks the other players on the minimap.
 const Shift = preload("../work/shift.gd")
 const Pedal = preload("pedal.gd")
 const State = Shift.State
@@ -242,9 +242,12 @@ func _draw_bolt_track(left_x: float,right_x: float,y: float,part: float,color: C
 	# Destination donut ring.
 	draw_circle(Vector2(right_x-end_r,y),end_r,color,true,-1,true)
 	draw_circle(Vector2(right_x-end_r,y),2.8,PAPER,true,-1,true)
-	# Rounded company SVG logo riding along the progress bar (no white border).
-	var marker_rect := Rect2(pos_x-marker_half,y-marker_half,marker_size,marker_size)
-	_draw_rounded_logo(marker_rect,app,5.0,1.0)
+	# The arrow of the other players on the minimap, riding along the bar.
+	var shape := Transform2D(PI/2,Vector2(pos_x,y))*(Transform2D.IDENTITY.scaled(Vector2(0.72,1))*dart(marker_size/60.0))
+	var tint := _arrow_color(app)
+	draw_colored_polygon(shape,tint)
+	shape.append(shape[0])
+	draw_polyline(shape,tint.darkened(0.55),1.6,true)
 
 func draw_offer(job: Shift.Job,box: Rect2,depth: int) -> void:
 	var chosen: bool = work.asked==job.id

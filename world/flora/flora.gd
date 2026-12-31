@@ -1,10 +1,12 @@
 extends Node3D
-# What grows and is never broken: trees of thick trunk, which stop any car, and bushes,
-# grass and flowers, which stop nothing. Drawn with one MultiMesh for each kind in each
-# square of SIDE metres. Where they are was worked out by tools/flora.gd.
+# Flora of the city: trees break into pieces and fly when hit; bushes and blooms
+# fly whole. Drawn with one MultiMesh for each kind in each square of SIDE metres.
+# Where they are was worked out by tools/flora.gd.
 const Data = preload("flora_data.gd")
 const Streets = preload("../streets.gd")
 const Kind = preload("../traffic_body.gd").Kind
+const BreakableProps = preload("../breakable_props.gd")
+const AnhangabauLayout = preload("../anhangabau/layout.gd")
 # A tall tree of the street is a thick one drawn narrower and higher: its trunk leaves
 # room on the sidewalk.
 const TALL := Vector3(0.55,1.45,0.55)
@@ -47,15 +49,9 @@ static func sow(streets: Streets) -> void:
 		streets.spots.append(s)
 		streets.spot_cells.get_or_add(Streets.cell(s.at,Streets.CELL),[]).append(s)
 
-# A server has no screen: it only needs the trunks.
-func _init(drawn := true) -> void:
+# A server has no screen: it only registers destructible props without visuals.
+func _init(drawn := true, breakable: BreakableProps = null) -> void:
 	var d := open()
-	var trunks := StaticBody3D.new()
-	# Not a wall of the city: they have a layer of their own, which all vehicles and
-	# loose pieces run into.
-	trunks.collision_layer = TRUNKS
-	trunks.collision_mask = 0
-	add_child(trunks)
 	if drawn and d.lawns:
 		var lawns := MeshInstance3D.new()
 		lawns.mesh = d.lawns
@@ -64,36 +60,43 @@ func _init(drawn := true) -> void:
 	for key: String in d.places:
 		var list: PackedFloat32Array = d.places[key]
 		var tree := key.begins_with("thick") or key.begins_with("tall")
+		var small_fly := key == "bush" or key == "bloom" or key == "flower"
 		var shape_of: Vector3 = TALL if key.begins_with("tall") else Vector3.ONE
 		var groups := {}
+		var entry_groups := {}
 		for i in range(0,list.size(),5):
+			if AnhangabauLayout.contains(Vector2(list[i],list[i+2])):
+				continue
 			var at := Vector3(list[i],list[i+1],list[i+2])
-			var frame := Transform3D(Basis(Vector3.UP,list[i+3]).scaled(shape_of*list[i+4]),at)
-			groups.get_or_add(Vector2i(floori(at.x/SIDE),floori(at.z/SIDE)),[]).append(frame)
-			if tree:
+			var sc: float = list[i+4]
+			var frame := Transform3D(Basis(Vector3.UP,list[i+3]).scaled(shape_of*sc),at)
+			var cell_key := Vector2i(floori(at.x/SIDE),floori(at.z/SIDE))
+			groups.get_or_add(cell_key,[]).append(frame)
+			var ent: BreakableProps.Entry = null
+			if breakable and tree:
 				var kind: Dictionary = d.thick[int(key.right(1))]
-				var shape := CylinderShape3D.new()
-				shape.radius = kind.radius*list[i+4]*shape_of.x
-				# On a sidewalk it takes no more room than the small tree that stood there:
-				# people walk right beside it.
-				if key.begins_with("tall"):
-					shape.radius = 0.22
-				shape.height = 4.0
-				var collider := CollisionShape3D.new()
-				collider.shape = shape
-				collider.position = at+Vector3.UP*1.9
-				trunks.add_child(collider)
+				var rad: float = 0.28 if key.begins_with("tall") else float(kind.radius)*sc*shape_of.x
+				ent = breakable.register(at, rad, float(kind.height)*sc, 220.0, true, BreakableProps.Style.GREEN_TREE, sc)
+			elif breakable and small_fly:
+				var st := BreakableProps.Style.BLOOM if key == "bloom" else BreakableProps.Style.BUSH
+				var rad := 0.35*sc if key == "flower" else 0.55*sc
+				var tall := 0.55*sc if key == "flower" else 1.0*sc
+				var wt := 6.0 if key == "flower" else 12.0
+				ent = breakable.register(at, rad, tall, wt, false, st, sc, d.small[key])
+			entry_groups.get_or_add(cell_key,[]).append(ent)
 		if not drawn:
 			continue
-		for frames: Array in groups.values():
+		for cell_key: Vector2i in groups:
+			var frames: Array = groups[cell_key]
+			var ents: Array = entry_groups[cell_key]
 			if tree:
 				var kind: Dictionary = d.thick[int(key.right(1))]
-				draw(kind.mesh,frames,0.0,TREE,true)
-				draw(kind.card,frames,TREE,450.0,false)
+				draw(kind.mesh,frames,0.0,TREE,true,breakable,ents)
+				draw(kind.card,frames,TREE,450.0,false,breakable,ents)
 			else:
-				draw(d.small[key],frames,0.0,REACH[key],false)
+				draw(d.small[key],frames,0.0,REACH[key],false,breakable if small_fly else null,ents)
 
-func draw(mesh: Mesh,frames: Array,from: float,to: float,shadows: bool) -> void:
+func draw(mesh: Mesh,frames: Array,from: float,to: float,shadows: bool,breakable: BreakableProps = null,ents: Array = []) -> void:
 	var middle := Vector3.ZERO
 	for f: Transform3D in frames:
 		middle += f.origin/frames.size()
@@ -102,7 +105,10 @@ func draw(mesh: Mesh,frames: Array,from: float,to: float,shadows: bool) -> void:
 	many.mesh = mesh
 	many.instance_count = frames.size()
 	for i in frames.size():
-		many.set_instance_transform(i,Transform3D(frames[i].basis,frames[i].origin-middle))
+		var local_xf := Transform3D(frames[i].basis,frames[i].origin-middle)
+		many.set_instance_transform(i,local_xf)
+		if breakable and i < ents.size() and ents[i] != null:
+			breakable.attach(ents[i], many, i, local_xf)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
 	node.position = middle

@@ -12,9 +12,9 @@ const Plan = preload("../city_plan.gd")
 const Tiling = preload("tiling.gd")
 const Atlas = preload("atlas.gd")
 const STATION := 6.0
-# Kerb: a slope a wheel can climb. 0.10 in 0.55 is 10 degrees.
-const KERB := 0.10
-const BEVEL := 0.55
+# Kerb: a step that is seen, and a slope that a wheel still climbs: 0.15 in 0.35 is 23 degrees.
+const KERB := 0.15
+const BEVEL := 0.35
 const LINE := 0.12
 const WALL := 0.4
 const PARAPET := 1.15

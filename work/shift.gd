@@ -377,7 +377,13 @@ func pursue(dt: float) -> void:
 		follow()
 		expect(distance)
 		close = near(stop)
-		if close and car.speed<STOPPED and car.is_on_floor():
+		# In the zone, one touch of the brake is enough: the car stops at once.
+		if close and car.is_on_floor() and (car.speed<STOPPED or car.pedal or tour.braked):
+			var fast: float = car.speed
+			var way: Vector3 = car.velocity
+			car.halt()
+			if fast>STOPPED:
+				tour.slam(fast,way)
 			arrive()
 	elif told<0 and distance>REACH+3:
 		# Another player threw the car away from the stop: it has to come back.

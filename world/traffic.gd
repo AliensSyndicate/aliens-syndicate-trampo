@@ -48,7 +48,7 @@ const SNUG := 1.6
 const PILE := 10
 # Enough for 19 out of 20 places of the city; elsewhere the nearest ones are bodies.
 const STOCK := {Body.Kind.POLE:30,Body.Kind.TREE:140,Body.Kind.CART:8,Body.Kind.CONE:32,Body.Kind.BARRICADE:6,Body.Kind.SIGNAL:16,
-	Body.Kind.BIN:30,Body.Kind.CRATES:20,Body.Kind.BENCH:34,Body.Kind.SIGN:12,Body.Kind.VASE:20,Body.Kind.BOOTH:11,Body.Kind.STALL:12}
+	Body.Kind.BIN:30,Body.Kind.CRATES:20,Body.Kind.BENCH:34,Body.Kind.SIGN:12,Body.Kind.VASE:20,Body.Kind.BOOTH:11,Body.Kind.STALL:12,Body.Kind.BAGS:30}
 # Metres from the driver: where vehicles show up and where they are given up.
 const CLOSE := 45.0
 const FAR := 175.0
@@ -145,6 +145,13 @@ func _ready() -> void:
 				lights.mount(prop.model,prop.size.y)
 	for kind: int in [Body.Kind.POLE,Body.Kind.TREE,Body.Kind.SIGNAL]:
 		drawing[kind] = Body.library[[kind,Color.WHITE]].lean
+	if Furniture.enabled:
+		var pole_far := Furniture.centered_mesh("pole_modern",Body.SIZES[Body.Kind.POLE].y)
+		if pole_far:
+			drawing[Body.Kind.POLE] = pole_far
+		var sig_far := Furniture.centered_mesh("signal_yellow",Body.SIZES[Body.Kind.SIGNAL].y)
+		if sig_far:
+			drawing[Body.Kind.SIGNAL] = sig_far
 	add_child(scatter)
 	add_child(shades)
 	shades.setup(vehicles.size()+1)
@@ -158,7 +165,7 @@ func _ready() -> void:
 
 # Kind and paint of a vehicle, by its number: the same everywhere.
 static func looks(i: int) -> Array:
-	var kind: int = [1,0,2,1,3,1,2,1,0,1,1,0,2,1,Body.Kind.BUS,1,2,1,0,1][i%20]
+	var kind: int = [1,0,2,1,3,1,Body.Kind.TOW,1,0,1,1,0,2,1,Body.Kind.BUS,1,2,1,0,1][i%20]
 	return [kind,LIVERIES[i/20%LIVERIES.size()] if kind==Body.Kind.BUS else COLORS[(i+i/14*3)%COLORS.size()]]
 
 # An object has just been knocked over or broken.
@@ -338,7 +345,8 @@ func summon(npc: Body,close := CLOSE,k := 0) -> bool:
 	var nearby := around[k]
 	if nearby.is_empty():
 		return false
-	if npc.id%PARKED==PARKED-1 and npc.kind in [Body.Kind.CAR,Body.Kind.VAN]:
+	# Some of the tow trucks wait by the kerb, with the road clear behind and ahead.
+	if npc.id%PARKED==PARKED-1 and npc.kind in [Body.Kind.CAR,Body.Kind.VAN] or npc.kind==Body.Kind.TOW and npc.id%40==6:
 		if not bays[k].is_empty():
 			return leave_parked(npc,bays[k][random.randi()%bays[k].size()],close,k)
 	# Longer, wider and busier streets get more of them.
@@ -378,7 +386,12 @@ func summon(npc: Body,close := CLOSE,k := 0) -> bool:
 
 # By the kerb, between two corners and apart from whoever is there already.
 func leave_parked(npc: Body,way: Streets.Way,close: float,k: int) -> bool:
-	var distance := random.randf_range(CORNER,way.length-CORNER)
+	# Beyond a tow truck there must be road to land on.
+	var ahead := 35.0 if npc.kind==Body.Kind.TOW else CORNER
+	# And only on avenues and wide streets, away from whoever walks in the narrow ones.
+	if way.length<CORNER+ahead or npc.kind==Body.Kind.TOW and way.half<Flow.BROAD:
+		return false
+	var distance := random.randf_range(CORNER,way.length-ahead)
 	var at := way.ground(distance,way.bay)
 	var p := Vector2(at.x,at.z)
 	var away := p.distance_to(places[k])
@@ -524,8 +537,8 @@ func scatter_and_cards(cam: Camera3D) -> void:
 	for i in range(turn,props.size(),16):
 		if props[i].spot:
 			var away := cam.position.distance_to(props[i].position)
-			# A tree is never a card anywhere near: a slow phone does not pull that in.
-			var fine := 1.0 if props[i].kind==Body.Kind.TREE else finer
+			# A card near the car is seen for what it is: a slow phone does not pull that in.
+			var fine := 1.0 if props[i].kind==Body.Kind.TREE else maxf(1.0,finer)
 			props[i].stand_in(cards and away>minf(props[i].modelled()*fine,REACH)-(6.0 if props[i].distant else 0.0),cam.position)
 
 func can_break() -> bool:
@@ -720,6 +733,9 @@ func hit(car: CharacterBody3D) -> void:
 				piece.linear_velocity = car.velocity*0.6+car.basis.x*side*(3+car.speed*0.25)+Vector3.UP
 			continue
 		var vehicle: bool = Body.drives(npc.kind)
+		# On the bed of a tow truck, or over it.
+		if npc.ramp and npc.ramp.rides(car):
+			continue
 		if npc.loose:
 			var lost: Vector3 = npc.shove(car.velocity,origin,Body.Blow.between(probe.transform,box,npc.transform,npc.size),car.mass)
 			car.velocity -= lost

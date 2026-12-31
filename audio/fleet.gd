@@ -10,16 +10,17 @@ const ENGINES := 7
 const RANGE := 48.0
 const SCRAPES := 3
 const HONKS := ["curta","media","longa"]
-const TARGET := {Kind.BIKE:"moto",Kind.CAR:"carro",Kind.VAN:"van",Kind.TRUCK:"caminhao",Kind.BUS:"onibus"}
+const TARGET := {Kind.BIKE:"moto",Kind.CAR:"carro",Kind.VAN:"van",Kind.TRUCK:"caminhao",Kind.BUS:"onibus",Kind.TOW:"caminhao"}
 # With air brakes, and heard from farther away.
-const HEAVY := [Kind.TRUCK,Kind.BUS]
+const HEAVY := [Kind.TRUCK,Kind.BUS,Kind.TOW]
 const OBJECT := {Kind.CONE:"cone",Kind.BARRICADE:"cavalete",Kind.POLE:"poste",Kind.TREE:"arvore",Kind.CART:"carrinho",Kind.SIGNAL:"semaforo",
-	Kind.BIN:"lixeira",Kind.CRATES:"caixa",Kind.BENCH:"banco",Kind.SIGN:"placa",Kind.VASE:"vaso",Kind.BOOTH:"placa",Kind.STALL:"carrinho"}
+	Kind.BIN:"lixeira",Kind.CRATES:"caixa",Kind.BENCH:"banco",Kind.SIGN:"placa",Kind.VASE:"vaso",Kind.BOOTH:"placa",Kind.STALL:"carrinho",Kind.BAGS:"cone"}
 # What each part of an object is made of, from the ground up.
 const PARTS := {Kind.BARRICADE:["madeira","madeira","plastico"],Kind.POLE:["metal","metal","vidro"],Kind.TREE:["madeira","folhas","folhas"],
 	Kind.CART:["metal","metal","plastico"],Kind.SIGNAL:["metal","metal","vidro"],Kind.CONE:["plastico"],
 	Kind.BIN:["metal"],Kind.CRATES:["madeira","madeira","madeira","madeira"],Kind.BENCH:["pedra","pedra","madeira"],Kind.SIGN:["metal","metal"],
-	Kind.VASE:["pedra","pedra","folhas"],Kind.BOOTH:["metal","plastico"],Kind.STALL:["metal","plastico","plastico"]}
+	Kind.VASE:["pedra","pedra","folhas"],Kind.BOOTH:["metal","plastico"],Kind.STALL:["metal","plastico","plastico"],
+	Kind.BAGS:["plastico","plastico","plastico","plastico","plastico"]}
 # Objects of the design that the street does not have yet, ready to be called.
 const MATTER := {"arvore":"madeira","poste":"metal","cone":"plastico","grade":"metal","lixeira":"metal","carrinho":"metal","banco":"madeira","placa":"metal",
 	"caixa":"madeira","cavalete":"madeira","calcada":"pedra","vidro":"vidro","vaso":"pedra","semaforo":"metal"}
@@ -109,7 +110,7 @@ static func voice_of(npc: Body) -> String:
 	match npc.kind:
 		Kind.BIKE: return "moto"
 		Kind.VAN: return "van"
-		Kind.TRUCK: return "caminhao"
+		Kind.TRUCK, Kind.TOW: return "caminhao"
 		Kind.BUS: return "onibus"
 	return ["sedan","hatch","perua"][npc.get_index()%3]
 

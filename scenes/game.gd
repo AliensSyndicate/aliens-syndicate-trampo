@@ -5,6 +5,7 @@ const Edges = preload("edges.gd")
 const Pedal = preload("pedal.gd")
 const Dash = preload("dash.gd")
 const Preferences = preload("../services/preferences.gd")
+const Keyboard = preload("../services/keyboard.gd")
 const PEDALS := ["left","right","brake","brake2"]
 # Between two buttons of the same thumb, and how far past the middle of that gap
 # both the brake and an arrow still answer: one thumb there starts a drift.
@@ -50,6 +51,7 @@ var inspection: Control
 var diagnosis: Control
 
 func _ready() -> void:
+	Keyboard.ensure()
 	if not Router.unlocked:
 		Router.go.call_deferred(get_tree(),"loading")
 		return
@@ -332,11 +334,32 @@ func over_button(pos: Vector2) -> bool:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_SPACE: tour.trigger = true
-			KEY_P,KEY_ESCAPE: back()
-			KEY_R: action("restart")
-			KEY_E: tour.work.accept()
+		if event.keycode == KEY_ESCAPE or Keyboard.matches(event, "drive_pause"):
+			back()
+			return
+		if Keyboard.matches(event, "drive_fps"):
+			action("fps")
+			return
+		if sheet or menu.visible:
+			return
+		if Keyboard.matches(event, "drive_map"):
+			action("view")
+			return
+		if not tour.paused and not tour.menu:
+			if Keyboard.matches(event, "drive_nitro"):
+				tour.trigger = true
+				return
+			if Keyboard.matches(event, "drive_restart"):
+				action("restart")
+				return
+			if Keyboard.matches(event, "drive_accept"):
+				tour.work.accept()
+				return
+			if (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER) and not Keyboard.is_system_mod(event) and jobs.offering():
+				tour.work.accept()
+				return
+			if Keyboard.matches(event, "drive_brake"):
+				tour.braked = true
 	if sheet or menu.visible:
 		return
 	var tapped: bool = event is InputEventScreenTouch and event.pressed and not event.canceled
@@ -422,6 +445,8 @@ func touch(id: int,pos: Vector2,down: bool) -> void:
 	for keys: Array in fingers.values():
 		for key: String in keys:
 			tour.controls[key.trim_suffix("2")] = true
+	if "brake" in held or "brake2" in held:
+		tour.braked = true
 
 # The buttons that a finger here presses: one, or the brake and the arrow beside it.
 # Also the bar in the middle, which is the button of nitro.
@@ -478,10 +503,16 @@ func _process(_dt: float) -> void:
 	dash.visible = not (tour.aerial and stopped)
 	if tour.table:
 		banner.text = "" if results.visible or menu.visible or sheet else state_of(tour.table)
+	var kb_on_drive: bool = tour.manual and not stopped and clean
+	var kb_left: bool = kb_on_drive and Keyboard.left()
+	var kb_right: bool = kb_on_drive and Keyboard.right()
+	var kb_brake: bool = kb_on_drive and Keyboard.brake()
 	for key: String in PEDALS:
+		var kind: String = buttons[key].kind
+		var kb_active: bool = (kind == "left" and kb_left) or (kind == "right" and kb_right) or (key == "brake" and kb_brake)
 		buttons[key].sync(
-			fingers.values().any(func(keys): return key in keys),
-			tour.car.reversing if buttons[key].kind=="brake" else false
+			kb_active or fingers.values().any(func(keys): return key in keys),
+			tour.car.reversing if kind=="brake" else false
 		)
 
 static func _hex_points(center: Vector2, r: float, cut := 0.26) -> PackedVector2Array:

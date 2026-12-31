@@ -147,6 +147,18 @@ tools/godot --headless -s tools/view.gd
 tools/godot --headless --import   # sem isto, a vista de longe continua com o chão antigo
 ```
 
+### Visual
+
+world/scenery.gd põe por cima dos setores a luz e o céu, as calçadas de ondas, o guarda-corpo dos viadutos no lugar do muro (a colisão continua a mesma) e as árvores e palmeiras. O lugar das árvores fica em art/vegetacao/scenery.res, e o servidor usa o mesmo arquivo para os troncos. Depois de mudar o mapa ou a flora:
+
+```sh
+tools/godot --headless -s tools/scenery.gd
+```
+
+### Praça e Catedral da Sé
+
+A escadaria da catedral começa no nível da rua (AT_STREET em world/roads/landmarks.gd), e o terreno sobe para os fundos até quase o piso da igreja. Ela é o marco art/marcos/se.json, gerado por `python3 art/marcos/src/se.py` (depois, `tools/godot --headless -s tools/roads.gd`). A praça fica em world/se: layout.gd tem o lugar de cada palmeira, canteiro, árvore, poste, banco e carrinho; square.gd desenha tudo e cria os colisores; o piso rosa-lilás e a rosa dos ventos são do city_roads.gdshader. Mudou um lugar no layout? Rode tools/streets.gd (`-- --force`) e tools/flora.gd. `tools/flora.gd -- --replant` refaz os lugares da vegetação sem precisar do Blender.
+
 ### Perfis
 
 O botão Gráficos, em Configurações, alterna entre Baixo, Médio, Alto e Ultra e guarda a escolha no aparelho. Cada perfil é um arquivo em world/view/profiles, editável no inspetor, e cada linha dele vale sozinha:

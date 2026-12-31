@@ -49,6 +49,25 @@ func box(center: Vector3,size: Vector3,color: Color,closed := true) -> void:
 		low.append(center+Vector3(corner.x*h.x,-h.y,corner.y*h.z))
 	prism(low,low.map(func(p): return p+Vector3.UP*size.y),closed)
 
+# A full rubbish bag standing on its base: round in the middle, tied at the top.
+func bag(center: Vector3,size: Vector3,color: Color) -> void:
+	tool.set_color(color.srgb_to_linear())
+	var rings := []
+	# [height, width] as parts of the size.
+	for ring: Array in [[-0.5,0.66],[-0.3,1.0],[0.05,0.94],[0.3,0.5],[0.38,0.14],[0.5,0.26]]:
+		var points := []
+		for i in 8:
+			var a := i*TAU/8
+			# Never quite round: it is full of odds and ends.
+			var bulge: float = ring[1]*(1.0 if i%3 else 0.9)
+			points.append(center+Vector3(cos(a)*size.x*bulge/2,size.y*ring[0],sin(a)*size.z*bulge/2))
+		rings.append(points)
+	for i in rings.size()-1:
+		prism(rings[i],rings[i+1],false)
+	for i in range(1,7):
+		for v in [rings[-1][0],rings[-1][i],rings[-1][i+1],rings[0][0],rings[0][i+1],rings[0][i]]:
+			_add_v(v)
+
 # Wheel with its axis along X.
 func drum(center: Vector3,radius: float,width: float,color: Color,sides := 12) -> void:
 	tool.set_color(color.srgb_to_linear())

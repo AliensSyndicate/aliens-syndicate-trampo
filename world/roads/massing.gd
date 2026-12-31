@@ -22,6 +22,8 @@ const SPUR := 1.0
 const THIN := 6.0
 # A landmark or a square opens to every street that is closer than this.
 const NEAR := 16.0
+# Metres of open ground between a viaduct and the buildings beside it.
+const ASIDE := 5.0
 # And its sides open outwards this much for every metre, up to so many metres: whoever
 # scrapes along them is led back to the street.
 const SPLAY := 1.6
@@ -340,6 +342,28 @@ func plan(b: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
 	# That rounds the inner corners a little, out over the end of a cutting.
 	for r: Array in here:
 		whole = cut(whole,r[2])
+	# No wall right beside or under a viaduct or a bridge, nor around the mouth of a
+	# tunnel or of an underpass: open ground all along, down to the street. Only the
+	# landmarks stay where they are.
+	var clear := decks.filter(func(d): return touching(d[0],whole) or not common(whole,d[2]).is_empty())
+	clear = clear.map(func(d): return [d[0],d[1]])+here.map(func(r): return [r[2],r[1]])
+	for d: Array in clear:
+		for strip: PackedVector2Array in outer(Geometry2D.offset_polygon(d[0],ASIDE,Geometry2D.JOIN_ROUND)):
+			var left := []
+			var shut := false
+			for p: PackedVector2Array in whole:
+				var rest_of := Geometry2D.clip_polygons(p,strip)
+				# A strip that would be a hole in the middle of the block stays built.
+				if rest_of.any(func(q): return Geometry2D.is_polygon_clockwise(q) and area(q)>0.5) \
+						or sites.any(func(site): return not common([p],site[0]).is_empty() and not common([strip],site[0]).is_empty()):
+					left.append(p)
+				else:
+					shut = shut or not common([p],strip).is_empty()
+					left.append_array(outer(rest_of))
+			whole = left
+			if shut:
+				for piece: PackedVector2Array in common([outline],strip):
+					names.append(["ao lado do "+streets[d[1]],piece])
 	whole = whole.filter(func(p): return area(p)>40).map(func(p): return plain(p))
 	var out := {"masses":whole,"low":[],"sites":[],"free_sites":free_sites,"lots":[],"open":[]}
 	var rest := whole.duplicate()
