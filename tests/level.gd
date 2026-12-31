@@ -14,6 +14,7 @@ const Streets = preload("../world/streets.gd")
 const Soil = preload("../world/soil.gd")
 const Walks = preload("../world/crowd/walks.gd")
 const Body = preload("../world/traffic_body.gd")
+const SignalKit = preload("../world/poles/signal_kit.gd")
 # What nobody notices from the driver's seat, in metres.
 const STEP := 0.02
 # So close up, a bend of 2 cm is no change of slope: that would take 100%.
@@ -400,7 +401,7 @@ func objects() -> void:
 		elif s.kind==Body.Kind.POLE:
 			arms.append(Vector2(-2.3,0))
 		elif s.kind==Body.Kind.SIGNAL:
-			arms.append(Vector2(-4.8,0))
+			arms.append(Vector2(-SignalKit.plan(s,streets).arm,0))
 		for arm: Vector2 in arms:
 			var top := frame*Vector3(arm.x,size.y/2,arm.y)
 			var ground := earth(Vector2(top.x,top.z))

@@ -8,7 +8,8 @@ from figure import *
 from wardrobe import *
 from sculpt import Piece, assemble
 
-SKINS = ["f0c4a0", "dfa67d", "c78a60", "a66d47", "845233", "633d28", "d59b72", "b87b54"]
+# Half of the city is brown or black, as in the centre of Sao Paulo.
+SKINS = ["f0c4a0", "845233", "dfa67d", "633d28", "c78a60", "6e4530", "d59b72", "a66d47"]
 HAIRS = ["17120f", "2b1b12", "4a2d1b", "17120f", "6b4427", "201815", "8a5a2e", "17120f"]
 GREYS = ["e9e6df", "cfcac2", "f4f1ec", "bdb8b0"]
 
@@ -17,6 +18,8 @@ def looks(count, hairs=HAIRS, skins=SKINS, shift=0, **regions):
     out = []
     for i in range(count):
         skin, hair = skins[(i * 3 + shift) % len(skins)], hairs[(i + shift) % len(hairs)]
+        if int(skin[:2], 16) < 0xb0 and hairs is not GREYS:
+            hair = ("17120f", "201815")[i % 2]
         row = [(skin, hair, "f7f2ea"), (hair, hair, "d94a7a")]
         for name in ("top", "coat", "legs", "shoes", "extra", "gear"):
             options = regions.get(name, ["808080 ffffff 202020"])
@@ -420,5 +423,27 @@ def musician():
         top=["f7f0dc ffffff ffffff", "2a2d38 ffffff ffffff", "c8503a ffffff ffffff"], coat=["b5482e f2c33c 2f6f5f", "2f6f8f f0dfa9 e4572e", "6a4a8a f2c33c 3ad0a0"], legs=["b8a27a ffffff ffffff", "4a4438 ffffff ffffff", "5a6a78 ffffff ffffff"], shoes=["7a4a2a 111111 3a2416", "2a2019 111111 15110e"],
         gear=["2a2420 d8a04a ffffff", "5a2a24 e8d0a0 ffffff"])
 
+# Mixes of loose pieces (modular.py): no accessories, only their colours.
+def bigman():
+    f = Figure(1.76, "m", face=dict(**FULL))
+    return f, [], looks(8, shift=2, top=["f7f2e6 2f7fd0 ffffff", "2456a6 f4f0df ffffff", "c8503a ffffff ffffff", "3f7a5a f7f2e6 ffffff"],
+        legs=["33405a c08a3e ffffff", "23262e 555555 ffffff", "b8a27a ffffff ffffff"], shoes=["23262e e4572e f4f0e8", "f4f0e8 23262e ffffff"])
+
+def bigwoman():
+    f = Figure(1.65, "f", face=dict(**FULL))
+    return f, [], looks(8, shift=5, top=["e0567a ffd9e6 ffffff", "7a4fb5 e9d8ff ffffff", "f6b51e fff4da ffffff", "2f9e8f f7f2e6 ffffff"],
+        legs=["2a2d38 ffffff ffffff", "41608c d9a24a ffffff", "e9dcc0 ffffff ffffff"], shoes=["f4f0e8 e4572e ffffff", "7a4a2a 111111 ffffff"])
+
+def neighbor():
+    f = Figure(1.76, "m", face=dict(**FULL))
+    return f, [], looks(8, shift=4, top=["35a7a0 e9fbf4 ffffff", "f2b233 2f7d59 ffffff", "2a2d38 ffffff ffffff", "d8432f f7f2e6 ffffff"],
+        legs=["4b5a4a ffffff ffffff", "2f3e5c ffffff ffffff", "5a5f68 ffffff ffffff"], shoes=["f4f0e8 2f7fd0 ffffff", "2a2019 111111 ffffff"])
+
+def neighborwoman():
+    f = Figure(1.66, "f", face=dict(**FULL))
+    return f, [], looks(8, shift=1, top=["ef6f5e 2d5fa8 ffffff", "4f7fb8 f7f2e6 ffffff", "f4f0e6 d8432f ffffff", "8a5fc0 f0b7c8 ffffff"],
+        legs=["8fb0cf e0b060 ffffff", "2b3345 c08a3e ffffff", "d8c8a8 ffffff ffffff"], shoes=["f0569a ffffff ffffff", "23262e f2c33c ffffff"])
+
 CAST = dict(tourist=tourist, cook=cook, clerk=clerk, director=director, grandpa=grandpa, grandma=grandma, skater=skater, student=student, boy=boy, girl=girl,
-            wheels=wheels, sweeper=sweeper, police=police, fan=fan, fanwoman=fanwoman, uncle=uncle, courier=courier, runner=runner, musician=musician)
+            wheels=wheels, sweeper=sweeper, police=police, fan=fan, fanwoman=fanwoman, uncle=uncle, courier=courier, runner=runner, musician=musician,
+            bigman=bigman, bigwoman=bigwoman, neighbor=neighbor, neighborwoman=neighborwoman)

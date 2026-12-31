@@ -7,6 +7,7 @@ const Agent = preload("agent.gd")
 const Kind = Agent.Kind
 const Mode = Agent.Mode
 const Walks = preload("walks.gd")
+const Space = preload("space.gd")
 const Cast = preload("cast.gd")
 const Flow = preload("../flow.gd")
 const Tiers = preload("../tiers.gd")
@@ -19,7 +20,6 @@ const Company = preload("../surveyor.gd").Scene
 const SEED := 2126
 const ELDERS := ["grandpa","grandma"]
 const KIDS := ["boy","girl"]
-const Rally = preload("../../net/rally.gd")
 const CELL := 8.0
 # Metres that a vehicle has yet to cover when somebody starts to get out of its way.
 const REACT := 2.0
@@ -167,8 +167,6 @@ var pets := {}
 var roamer_memory := {} # agent.id -> RoamerMemo
 var scene_memory := {} # spot.id -> SceneMemo
 # Who turns up at a gathering of supporters, and where it is while there is one.
-var fans: Array[Agent] = []
-var gathered := Vector2.INF
 # Out of the world until somebody calls them.
 var fares: Array[Agent] = []
 var focus := Vector2.ZERO
@@ -256,7 +254,7 @@ func create(title: String) -> Agent:
 	var data: Dictionary = types[a.type]
 	a.clips = data.clips
 	a.height = data.height
-	a.look = data.look+random.randi()%int(data.looks)
+	a.look = Cast.dressed(title,data.look,data.look+random.randi()%int(data.looks),a.id)
 	a.pace = a.clips.walk[4]/(a.clips.walk[1]/a.clips.walk[2])*random.randf_range(0.94,1.1)
 	a.haste = a.clips.run[4]/(a.clips.run[1]/a.clips.run[2])
 	a.warning = random.randf_range(1.0,1.45)
@@ -295,7 +293,7 @@ func stage(kind: int) -> Scene:
 
 # Everybody there will ever be. Where they are is decided as the driver moves.
 func populate() -> void:
-	var talkers := ["director","clerk","student","skater","tourist","runner","musician","courier","cook","uncle","grandma","grandpa"]
+	var talkers := ["director","clerk","student","skater","tourist","runner","musician","courier","cook","uncle","grandma","grandpa","bigman","bigwoman","neighbor","neighborwoman","bigman","bigwoman","bigman","bigwoman"]
 	# Everybody appears once before anyone is repeated.
 	var bag := []
 	var pick := func() -> String:
@@ -349,7 +347,7 @@ func populate() -> void:
 			var angle := i*2.4
 			act(flock,"pigeon",cos(angle)*(0.22+0.13*i),sin(angle)*(0.22+0.13*i),random.randf()*TAU,"wait" if i%3 else "idle").along = flocks.size()
 		flocks.append(flock.members)
-	var cast_list := ["clerk","director","tourist","student","skater","runner","musician","courier","cook","uncle","boy","girl","grandpa","grandma","wheels","police","fan","fanwoman"]
+	var cast_list := ["clerk","director","tourist","student","skater","runner","musician","courier","cook","uncle","boy","girl","grandpa","grandma","wheels","police","fan","fanwoman","bigman","bigwoman","neighbor","neighborwoman","bigman","bigwoman","bigman","bigwoman"]
 	for n in WALKERS:
 		var a := create(cast_list[(n+n/15*4)%cast_list.size()])
 		a.way = 1 if n%2 else -1
@@ -365,10 +363,6 @@ func populate() -> void:
 		roamers.append(dog)
 	for title: String in FARES:
 		fares.append(create(title))
-	for n in Rally.CROWD:
-		var fan := create("fanwoman" if n%3==0 else "fan")
-		fan.fixed = true
-		fans.append(fan)
 	# People on the benches of the squares and sidewalks, some in pairs. They come last and
 	# are chosen without chance, so that everybody else turns out the same with or without.
 	var sitters := talkers.filter(func(n): return types[names[n]].clips.has("sit"))
@@ -378,50 +372,6 @@ func populate() -> void:
 			act(bench,sitters[(n*5+i*3)%sitters.size()],-0.4 if i==0 else 0.4,0.0,0.0,"sit")
 
 # --- where they are now -----------------------------------------------------
-
-# Supporters of one club fill a part of a square: see net/rally.gd.
-func gather_fans(club: int,spot: int) -> Vector2:
-	disband()
-	var squares := []
-	for ground in Walks.streets.grounds:
-		if not ground.shared and ground.nodes.size()>=fans.size():
-			squares.append(ground)
-	if squares.is_empty():
-		return Vector2.INF
-	var ground = squares[spot%squares.size()]
-	# Away from where the match starts, on the paths that people already walk.
-	var open: Array = Array(ground.nodes).filter(func(p: Vector2): return p.length()>40)
-	if open.size()<fans.size():
-		return Vector2.INF
-	gathered = open[spot/7%open.size()]
-	# Close together around one of those places, off the roadway and near the paths.
-	var places := []
-	for i in 400:
-		var p: Vector2 = gathered+Vector2.from_angle(i*2.4)*0.75*sqrt(i)
-		if Walks.streets.kerb(p)>0.8 and open.any(func(q: Vector2): return q.distance_squared_to(p)<49):
-			places.append(p)
-			if places.size()==fans.size():
-				break
-	if places.size()<fans.size()/2:
-		gathered = Vector2.INF
-		return gathered
-	for i in places.size():
-		var a := fans[i]
-		var at: Vector2 = places[i]
-		var to := gathered-at
-		a.look = types[a.type].look+club+4*(i%2)
-		a.tag = a.look+a.height*0.1
-		a.home_clip = ["cheer","clap","dance","talk"][i%4] if a.clips.has("cheer") else "talk"
-		a.settle(at,atan2(-to.x,-to.y) if to.length()>0.5 else 0.0,Mode.STAND)
-		a.frame = random.randf()*a.frames
-		a.perch = at
-		file(a)
-	return gathered
-
-func disband() -> void:
-	gathered = Vector2.INF
-	for a in fans:
-		leave(a)
 
 func leave(a: Agent) -> void:
 	free_corner(a)
@@ -900,7 +850,6 @@ func reset() -> void:
 		a.listed = false
 		a.nook = Vector2i.MAX
 		leave(a)
-	gathered = Vector2.INF
 	if not Walks.streets:
 		return
 	arrange()
@@ -990,6 +939,9 @@ func step(dt: float,car: CharacterBody3D,before: Transform3D,traffic: Node,steps
 	# Everybody else takes turns: one long step each, drawn as a glide.
 	for k in range(mini(stride,SLICE)-1,-1,-1):
 		stroll_on(tick-k,unit,traffic)
+	# Nobody inside of anybody.
+	if look%2==0:
+		Space.part(self,dt*2)
 	cost += Time.get_ticks_usec()-began
 
 func stroll_on(now: int,unit: float,traffic: Node) -> void:
@@ -1485,6 +1437,8 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 				resume(a)
 		Mode.ACT:
 			a.clock += dt
+			if a.look_at!=Vector2.INF:
+				a.face(a.look_at-a.place,dt*5)
 			var u := clampf(a.clock/a.span,0,1)
 			a.place = a.from.lerp(a.goal,1-(1-u)*(1-u))
 			if u>=1:
@@ -1538,12 +1492,13 @@ func next_step(a: Agent,to: Vector2) -> Vector2:
 	while not a.route.is_empty() and a.place.distance_squared_to(a.route[0])<0.04:
 		a.route.remove_at(0)
 	# Only who has somewhere to be: to the car, to a door, back to their way.
-	if tick>=a.replan and (a.mode==Mode.COME or a.mode==Mode.GO and a.seeking):
+	var roaming := a.mode==Mode.ROAM and a.place.distance_squared_to(focus)<900
+	if tick>=a.replan and (a.mode==Mode.COME or a.mode==Mode.GO and a.seeking or roaming):
 		# Something has been put across the way that was found.
 		if not a.route.is_empty() and way_out(a.place,a.route[0])<0.97:
 			a.route.clear()
 		if a.route.is_empty() and a.place.distance_squared_to(to)>0.36:
-			a.replan = tick+20
+			a.replan = tick+(60 if roaming else 20)
 			var next := around(a,to)
 			if way_out(a.place,next)<0.97 or next==a.place:
 				a.route = detour(a,to)
@@ -1691,6 +1646,7 @@ func stroll(a: Agent,dt: float) -> void:
 		if bypass(a):
 			return
 		give_way(a)
+		steer_clear(a)
 	a.lane = move_toward(a.lane,a.want_lane,dt*0.9)
 	var length := walks.length(a.loop)
 	var before := a.along
@@ -1734,13 +1690,41 @@ func drop_in(a: Agent,before: float) -> bool:
 			enter(a,to.x,to.y)
 			return true
 	k = Walks.passed(l.shops,l.points.size(),before,a.along)
-	if k<0 or a.kind==Kind.SEAT or pets.has(a) or random.randf()>=DROP_IN.shop:
+	if k<0 or a.kind==Kind.SEAT or pets.has(a):
 		return false
+	if random.randf()>=DROP_IN.shop:
+		return window_shop(a,l.shops[k])
 	a.goal = l.shops[k]+l.inward(k)*DEPTH
 	a.after = Mode.AWAY
 	a.mode = Mode.GO
 	a.clock = 0
 	a.play("walk")
+	return true
+
+# A post, a tree or a stall a few steps ahead: change to a lane that gets past it.
+func steer_clear(a: Agent) -> void:
+	if a.place.distance_squared_to(focus)>900 or (a.beat+a.id)%4:
+		return
+	var along := a.along+a.way*1.4
+	if way_out(a.place,walks.spot(a.loop,along,a.lane))>0.95:
+		return
+	for lane: int in [1,2,0,3]:
+		if lane!=roundi(a.lane) and way_out(a.place,walks.spot(a.loop,along,lane))>0.95:
+			a.want_lane = lane
+			return
+
+# Now and then somebody stops to look at a shop window, or at the phone in front of it.
+func window_shop(a: Agent,door: Vector2) -> bool:
+	if a.kind!=Kind.PERSON or a.place.distance_squared_to(focus)>1600 or random.randf()>=0.12 or not calm(a.place,12.0):
+		return false
+	var doing := ["wait","idle","phone","talk"].filter(func(c): return a.clips.has(c))
+	a.mode = Mode.ACT
+	a.clock = 0
+	a.span = random.randf_range(2.5,6.0)
+	a.from = a.place
+	a.goal = a.place
+	a.look_at = door
+	a.play(doing[random.randi()%doing.size()])
 	return true
 
 # --- squares and the shared roadway ----------------------------------------
@@ -1917,6 +1901,7 @@ func arrive(a: Agent) -> void:
 # Back to the routine after a fright.
 func resume(a: Agent) -> void:
 	a.clock = 0
+	a.look_at = Vector2.INF
 	# Done getting up or sitting down: whoever runs the bench takes it from here.
 	if a.mode==Mode.ACT and a.seat!=Vector2.INF and a.phase in [1,3]:
 		a.mode = Mode.STAND
@@ -2025,6 +2010,7 @@ func complain(a: Agent) -> void:
 # whatever they were doing. Backwards with a negative tempo.
 func gesture(a: Agent,clip: String,tempo := 1.0,ahead := 0.0) -> void:
 	free_corner(a)
+	a.look_at = Vector2.INF
 	a.mode = Mode.ACT
 	a.clock = 0
 	a.play(clip,tempo)

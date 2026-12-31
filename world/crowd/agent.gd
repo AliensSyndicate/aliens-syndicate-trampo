@@ -97,6 +97,10 @@ var there := false
 var eager := false
 # Smaller than one only while getting in or out.
 var size := 1.0
+# Put aside from where the routine has them, to keep clear of others (see space.gd),
+# and what they have stopped to look at.
+var nudge := Vector2.ZERO
+var look_at := Vector2.INF
 # Animation. How they walk today: plainly, looking at a phone or carrying a bag.
 var gait := "walk"
 var clip := "idle"
@@ -191,6 +195,7 @@ func settle(at: Vector2,facing: float,first_mode: Mode) -> void:
 	home_yaw = facing
 	lift = 0; speed = 0; patience = 0; clock = 0; wander = 0
 	size = 1; there = false; eager = false
+	nudge = Vector2.ZERO; look_at = Vector2.INF
 	ground = -1
 	gait = "walk"
 	crossing = null

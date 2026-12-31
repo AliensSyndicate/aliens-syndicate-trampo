@@ -1,6 +1,6 @@
 extends Node3D
 # Sunny, cloudy or rainy, always by day, changing little by little during a match. Which
-# it is comes out of what all the players of a match already know, as in net/rally.gd, so
+# it is comes out of what all the players of a match already know, as the start of the match, so
 # everybody sees the same sky. The light, the fog, the street, the rain that falls and
 # the sound follow two numbers: how covered the sky is and how much rain, from 0 to 1.
 enum Kind { SUN, CLOUD, RAIN }

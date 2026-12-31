@@ -58,7 +58,7 @@ func run() -> void:
 	tour.set_physics_process(false)
 	crowd.shouted.connect(func(_a,_g): shouts += 1)
 	var only := wishes()
-	for title in ["population","routine","distance","untouched","sidewalks","weaving","reverse","cornered","crossings","jump","debris","chain","chase"]:
+	for title in ["population","routine","space","distance","untouched","sidewalks","weaving","reverse","cornered","crossings","jump","debris","chain","chase"]:
 		if only.is_empty() or title in only:
 			await call(title)
 	quit(int(failed))
@@ -235,7 +235,7 @@ func population() -> void:
 	for a in crowd.agents:
 		kinds[a.name] = kinds.get(a.name,0)+1
 		looks[a.look] = true
-	check(kinds.size()==23,"twenty three kinds of people and animals",kinds)
+	check(kinds.size()==27,"twenty seven kinds of people and animals",kinds)
 	check(crowd.agents.size()>180 and looks.size()>70,"a crowd with many outfits",[crowd.agents.size(),looks.size()])
 	check(not kinds.has("baby"),"no babies")
 
@@ -272,6 +272,23 @@ func routine() -> void:
 	check(astray==0,"nor strolls along the asphalt",astray)
 	check(stuck.size()<4,"walkers keep walking",stuck)
 	verdict("a minute of daily life")
+
+# Nobody is drawn inside of anybody else: pairs closer than a body, where the routine has
+# them and where they are seen.
+func space() -> void:
+	await begin(Vector3(300,0,300))
+	var routine_pairs := 0
+	var seen_pairs := 0
+	for i in 60*45:
+		await tick()
+		if i<60*5 or i%20:
+			continue
+		var close: Array = crowd.agents.filter(func(a): return a.mode!=Agent.Mode.AWAY and not a.mode in crowd.ABOARD and a.kind==Agent.Kind.PERSON and a.seat==Vector2.INF and a.place.distance_to(crowd.focus)<30)
+		for j in close.size():
+			for k in range(j+1,close.size()):
+				routine_pairs += int(close[j].drawn().distance_to(close[k].drawn())<0.4)
+				seen_pairs += int((close[j].drawn()+close[j].nudge).distance_to(close[k].drawn()+close[k].nudge)<0.4)
+	check(seen_pairs<=routine_pairs*0.35,"nobody walks through anybody",[seen_pairs,"instead of",routine_pairs])
 
 # Along a sidewalk at each speed: when they start, and how many manage to get clear.
 func distance() -> void:
@@ -331,9 +348,13 @@ func untouched() -> void:
 			if most[2]<0 and most[1]>0.001:
 				most[2] = i
 		return most
+	# Empty drives are not all alike: the physics alternates between two of them by
+	# itself. The one with people has to be like one of them.
 	var people: Array = apart.call(1,2)
-	var chance: Array = apart.call(2,3)
-	check(people[0]<=maxf(0.01,chance[0]*2),"people change nothing in the drive, in metres, metres per second and first step",[people,chance])
+	var other: Array = apart.call(1,3)
+	if other[0]<people[0]:
+		people = other
+	check(people[0]<=0.01,"people change nothing in the drive, in metres, metres per second and first step",[people,apart.call(2,3)])
 	var solid: Array = crowd.find_children("*","CollisionObject3D",true,false)
 	check(solid.is_empty(),"nor is there anything solid about them",solid.size())
 

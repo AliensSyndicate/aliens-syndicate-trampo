@@ -116,6 +116,49 @@ static func get_striped_awning(a: Color, b: Color, sakura := false) -> ImageText
 	_cache[cid] = tex
 	return tex
 
+static func get_lantern_ribbed(warm := true) -> ImageTexture:
+	var cid := "lantern_ribbed_%s" % str(warm)
+	if _cache.has(cid):
+		return _cache[cid]
+	var W := 128
+	var H := 128
+	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	for y in H:
+		var v := float(y) / float(H - 1)
+		# Gradiente quente do centro brilhante para as bordas âmbar/vermelho escuro
+		var core := 1.0 - pow(absf(v * 2.0 - 1.0), 1.65)
+		var base_col := Color("f7c059").lerp(Color("fff8e0"), core) if warm else Color("8f1110").lerp(Color("e62b22"), core)
+		# Costelas horizontais finas de bambu (chochin autêntico!)
+		var rib := 0.80 if (y % 16 == 0 or y % 16 == 1) else 1.0
+		var col := Color(base_col.r * rib, base_col.g * rib, base_col.b * rib, 1.0)
+		img.fill_rect(Rect2i(0, y, W, 1), col)
+	if not warm:
+		# Detalhe discreto de caligrafia / faixa escura nas laterais da lanterna vermelha
+		img.fill_rect(Rect2i(58, 36, 12, 56), Color("241212"))
+		img.fill_rect(Rect2i(54, 48, 20, 8), Color("241212"))
+		img.fill_rect(Rect2i(56, 68, 16, 8), Color("241212"))
+	var tex := ImageTexture.create_from_image(img)
+	_cache[cid] = tex
+	return tex
+
+static func get_kawara_roof() -> ImageTexture:
+	if _cache.has("kawara_roof"):
+		return _cache["kawara_roof"]
+	var W := 256
+	var H := 256
+	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	img.fill(Color("28303a"))
+	for y in range(0, H, 16):
+		var off := 0 if (y / 16) % 2 == 0 else 16
+		for x in range(-16, W + 16, 32):
+			# Telha japonesa curva (kawara) em cinza-azulado metálico
+			img.fill_rect(Rect2i(x + off, y, 30, 14), Color("36404d"))
+			img.fill_rect(Rect2i(x + off + 2, y + 2, 24, 5), Color("4b5768"))
+			img.fill_rect(Rect2i(x + off, y + 14, 32, 2), Color("181d24"))
+	var tex := ImageTexture.create_from_image(img)
+	_cache["kawara_roof"] = tex
+	return tex
+
 # --- Helpers de desenho em Image ---------------------------------------------
 
 static func _draw_ring(img: Image, cx: int, cy: int, r: int, thick: int, col: Color) -> void:

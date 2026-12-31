@@ -5,15 +5,22 @@ extends Node3D
 # The tunnels get their vault, tiles and arched fronts from tunnels.gd.
 # A server has no screen: it only needs the trunks and the pillars of the tunnels.
 const Relief = preload("roads/relief.gd")
+const Plan = preload("city_plan.gd")
 const Square = preload("se/square.gd")
 const Anhangabau = preload("anhangabau/valley.gd")
 const AnhangabauViaducts = preload("anhangabau/viaducts.gd")
 const AnhangabauLayout = preload("anhangabau/layout.gd")
 const PaulistaAvenue = preload("paulista/avenue.gd")
+const Luz = preload("luz/station.gd")
 const Liberdade = preload("liberdade/district.gd")
 const LiberdadeLayout = preload("liberdade/layout.gd")
+const FeiraLayout = preload("feira/layout.gd")
+const Bandeira = preload("bandeira/terminal.gd")
 const BreakableProps = preload("breakable_props.gd")
 const Tunnels = preload("tunnels.gd")
+const Ibirapuera = preload("ibirapuera/park.gd")
+const IbirapueraLayout = preload("ibirapuera/layout.gd")
+const Network = preload("roads/network.gd")
 const Materials = preload("materials/city_surface_materials.gd")
 const HERE := "res://art/vegetacao/scenery.res"
 const TRUNKS := 64
@@ -52,7 +59,10 @@ func _init(of: Node3D = null,sky_of: Node = null,br: BreakableProps = null) -> v
 	add_child(Anhangabau.new(of!=null,breakable))
 	add_child(PaulistaAvenue.new(of!=null,breakable))
 	add_child(Liberdade.new(of!=null,breakable))
+	add_child(Bandeira.new(of))
 	add_child(Tunnels.new(of!=null))
+	add_child(Luz.new(of!=null,breakable))
+	add_child(Ibirapuera.new(of!=null))
 	add_child(AnhangabauViaducts.barrier())
 
 func _ready() -> void:
@@ -143,20 +153,26 @@ func begin() -> SurfaceTool:
 	return st
 
 # One MultiMesh for each square, so that what is far is not drawn.
-func many(st: SurfaceTool,frames: Array,material: Material,seen: float,shadows: bool) -> void:
+func many(st: SurfaceTool,frames: Array,material: Material,seen: float,shadows: bool,ents: Array = []) -> void:
 	if frames.is_empty():
 		return
 	var mesh := st.commit()
 	mesh.surface_set_material(0,material)
-	many_mesh(mesh,frames,seen,shadows)
+	many_mesh(mesh,frames,seen,shadows,ents)
 
-func many_mesh(mesh: Mesh,frames: Array,seen: float,shadows: bool) -> void:
+func many_mesh(mesh: Mesh,frames: Array,seen: float,shadows: bool,ents: Array = []) -> void:
 	if frames.is_empty() or not mesh:
 		return
 	var squares := {}
-	for f: Transform3D in frames:
-		squares.get_or_add(Vector2i(floori(f.origin.x/SIDE),floori(f.origin.z/SIDE)),[]).append(f)
-	for square: Array in squares.values():
+	var owners := {}
+	for i in frames.size():
+		var f: Transform3D = frames[i]
+		var key := Vector2i(floori(f.origin.x/SIDE),floori(f.origin.z/SIDE))
+		squares.get_or_add(key,[]).append(f)
+		owners.get_or_add(key,[]).append(ents[i] if i<ents.size() else null)
+	for key: Vector2i in squares:
+		var square: Array = squares[key]
+		var node := MultiMeshInstance3D.new()
 		var middle := Vector3.ZERO
 		for f: Transform3D in square:
 			middle += f.origin/square.size()
@@ -165,8 +181,10 @@ func many_mesh(mesh: Mesh,frames: Array,seen: float,shadows: bool) -> void:
 		list.mesh = mesh
 		list.instance_count = square.size()
 		for i in square.size():
-			list.set_instance_transform(i,Transform3D(square[i].basis,square[i].origin-middle))
-		var node := MultiMeshInstance3D.new()
+			var local := Transform3D(square[i].basis,square[i].origin-middle)
+			list.set_instance_transform(i,local)
+			if owners[key][i]:
+				breakable.attach(owners[key][i],list,i,local,node)
 		node.multimesh = list
 		node.position = middle
 		node.visibility_range_end = seen
@@ -214,14 +232,18 @@ func along(step: float,start: float,over: Array = decks()) -> Array:
 
 func lamps() -> void:
 	var frames := along(BAY*5,BAY*2)
+	var posts := []
+	if breakable:
+		for f: Transform3D in frames:
+			posts.append(breakable.register(f.origin,0.35,4.2,160.0,true,BreakableProps.Style.LAMP))
 	var lamp_path := "res://art/props/lamp_viaduct.res"
 	var glow_path := "res://art/props/lamp_viaduct_glow.res"
 	if ResourceLoader.exists(lamp_path) and ResourceLoader.exists(glow_path):
 		var raised := []
 		for f: Transform3D in frames:
 			raised.append(Transform3D(f.basis,f.origin+Vector3.UP*1.4))
-		many_mesh(load(lamp_path),raised,RAILS_SEEN,false)
-		many_mesh(load(glow_path),raised,RAILS_SEEN,false)
+		many_mesh(load(lamp_path),raised,RAILS_SEEN,false,posts)
+		many_mesh(load(glow_path),raised,RAILS_SEEN,false,posts)
 		return
 	var st := begin()
 	trunk(st,0.3,0.22,0.7,Vector3(0,1.75,0),IRON)
@@ -230,11 +252,11 @@ func lamps() -> void:
 	for x: float in [-0.65,0.65]:
 		trunk(st,0.06,0.2,0.18,Vector3(x,3.52,0),IRON)
 		trunk(st,0.26,0.02,0.2,Vector3(x,4.06,0),IRON)
-	many(st,frames,paint,RAILS_SEEN,false)
+	many(st,frames,paint,RAILS_SEEN,false,posts)
 	var shine := begin()
 	for x: float in [-0.65,0.65]:
 		ball(shine,0.19,Vector3(x,3.8,0),Color("fff1d0"),1.2)
-	many(shine,frames,glow,RAILS_SEEN,false)
+	many(shine,frames,glow,RAILS_SEEN,false,posts)
 
 # --- details of the street ---------------------------------------------------
 
@@ -297,7 +319,17 @@ func details() -> void:
 
 # [x, y, z, yaw, scale, kind] of each tree.
 static func places() -> PackedFloat32Array:
-	return load(HERE).get_meta("places") if ResourceLoader.exists(HERE) else PackedFloat32Array()
+	var saved: PackedFloat32Array = load(HERE).get_meta("places") if ResourceLoader.exists(HERE) else PackedFloat32Array()
+	# Dentro do Ibirapuera valem só as árvores do parque.
+	var outline := IbirapueraLayout.outline(load(Network.HERE))
+	var out := PackedFloat32Array()
+	for i in range(0,saved.size(),6):
+		var here := Vector2(saved[i],saved[i+2])
+		if not Geometry2D.is_point_in_polygon(here,outline) and not Plan.DRAWN.any(func(r): return r.has_point(here)):
+			out.append_array(saved.slice(i,i+6))
+	for t: Array in IbirapueraLayout.trees(outline):
+		out.append_array([t[0],Relief.height(t[0],t[1]),t[1],t[2],t[3],t[4]])
+	return out
 
 func trunks() -> void:
 	var body := StaticBody3D.new()
@@ -310,7 +342,7 @@ func trunks() -> void:
 	round.height = 4.0
 	for i in range(0,list.size(),6):
 		var at2 := Vector2(list[i],list[i+2])
-		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2):
+		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2) or FeiraLayout.clears_any(at2):
 			continue
 		var shape := CollisionShape3D.new()
 		shape.shape = round
@@ -323,7 +355,7 @@ func _register_trees() -> void:
 	var styles := [BreakableProps.Style.GREEN_TREE,BreakableProps.Style.PURPLE_TREE,BreakableProps.Style.PALM]
 	for i in range(0,list.size(),6):
 		var at2 := Vector2(list[i],list[i+2])
-		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2):
+		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2) or FeiraLayout.clears_any(at2):
 			continue
 		var kind := int(list[i+5])
 		var sc: float = list[i+4]
@@ -335,24 +367,27 @@ func garden() -> void:
 	var kinds := [[],[],[]]
 	for i in range(0,list.size(),6):
 		var at2 := Vector2(list[i],list[i+2])
-		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2):
+		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2) or FeiraLayout.clears_any(at2):
 			continue
 		kinds[int(list[i+5])].append(Transform3D(Basis(Vector3.UP,list[i+3]).scaled(Vector3.ONE*list[i+4]),
 			Vector3(list[i],list[i+1],list[i+2])))
 	var green_path := "res://art/props/tree_green.res"
 	var purple_path := "res://art/props/tree_purple.res"
 	if ResourceLoader.exists(green_path):
-		many_mesh(load(green_path),kinds[0],TREES_SEEN,true)
+		many_mesh(load(green_path),kinds[0],TREES_SEEN,true,_trees_of(0))
 	else:
-		crown(kinds[0],[Color("5fae3c"),Color("7cc443"),Color("459238")])
+		crown(kinds[0],[Color("5fae3c"),Color("7cc443"),Color("459238")],_trees_of(0))
 	if ResourceLoader.exists(purple_path):
-		many_mesh(load(purple_path),kinds[1],TREES_SEEN,true)
+		many_mesh(load(purple_path),kinds[1],TREES_SEEN,true,_trees_of(1))
 	else:
-		crown(kinds[1],[Color("9a63c9"),Color("b97fe0"),Color("8450b5")])
-	palms(kinds[2])
+		crown(kinds[1],[Color("9a63c9"),Color("b97fe0"),Color("8450b5")],_trees_of(1))
+	palms(kinds[2],_trees_of(2))
+
+func _trees_of(kind: int) -> Array:
+	return _tree_entries[kind] if not _tree_entries.is_empty() else []
 
 # A wide tree with its crown in bunches.
-func crown(frames: Array,greens: Array) -> void:
+func crown(frames: Array,greens: Array,ents: Array = []) -> void:
 	var st := begin()
 	var wood := Color("7a5138")
 	trunk(st,0.34,0.22,3.0,Vector3(0,1.5,0),wood)
@@ -361,9 +396,9 @@ func crown(frames: Array,greens: Array) -> void:
 	for part: Array in [[0,4.8,0,1.9,0],[1.5,4.2,0.3,1.35,1],[-1.5,4.3,-0.2,1.4,2],[0.2,4.2,1.4,1.25,2],
 			[-0.3,4.4,-1.5,1.3,1],[0.6,5.8,-0.3,1.25,1],[-0.8,5.5,0.6,1.1,1]]:
 		ball(st,part[3],Vector3(part[0],part[1],part[2]),greens[part[4]],0.82)
-	many(st,frames,paint,TREES_SEEN,true)
+	many(st,frames,paint,TREES_SEEN,true,ents)
 
-func palms(frames: Array) -> void:
+func palms(frames: Array,ents: Array = []) -> void:
 	var st := begin()
 	for k in 7:
 		trunk(st,0.22-k*0.012,0.2-k*0.012,0.85,Vector3(k*k*0.012,0.42+k*0.82,0),Color("9a7650") if k%2==0 else Color("876441"))
@@ -378,7 +413,7 @@ func palms(frames: Array) -> void:
 			box(st,Vector3(1.15,0.05,0.62-i*0.18),from+reach/2,Color("4f9e36") if k%2==0 else Color("63b23f"),turn)
 			from += reach
 	ball(st,0.35,top,Color("6d8a2c"))
-	many(st,frames,paint,TREES_SEEN,true)
+	many(st,frames,paint,TREES_SEEN,true,ents)
 
 # --- sky and light -----------------------------------------------------------
 

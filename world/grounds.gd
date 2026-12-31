@@ -3,6 +3,7 @@ extends RefCounted
 # the one street where they share it with the cars, Rua 25 de Março. Also the doors of
 # the shops, and where there are more people than elsewhere. Runs with the map in memory,
 # in tools/streets.gd; the game only reads the result. See streets.gd, class Ground.
+const Ibirapuera = preload("ibirapuera/layout.gd")
 const Grid = preload("../net/grid.gd")
 const Soil = preload("soil.gd")
 const Plan = preload("city_plan.gd")
@@ -96,7 +97,7 @@ func squares(parks: Array) -> Array:
 		list.append([p[0],PackedVector2Array([at-half,at+Vector2(half.x,-half.y),at+half,at+Vector2(-half.x,half.y)])])
 	for p: Array in Plan.PLACES:
 		if p[0] in Plan.OPEN_SITES:
-			list.append([p[0],Massing.corners(Plan.halves(p)[1].grow(5))])
+			list.append([p[0],Massing.corners(Plan.FORECOURTS.get(p[0],Plan.halves(p)[1].grow(5)))])
 	return list
 
 func roomy(p: Vector2,radius: float) -> bool:
@@ -114,6 +115,8 @@ func roomy(p: Vector2,radius: float) -> bool:
 
 # Can somebody walk straight from one to the other?
 func clear(from: Vector2,to: Vector2,radius: float,kerb: float) -> bool:
+	if Ibirapuera.blocks_walk(from,to):
+		return false
 	var steps := ceili(from.distance_to(to))
 	var before := Soil.height(from)
 	for i in range(1,steps+1):
@@ -261,6 +264,8 @@ func gather(g: Array,out: Array) -> void:
 # Trees in the beds of a square, and by its paths benches and the carts of the vendors.
 # All of it in the grass, where nobody walks, and all of it gives way to a car.
 func plant(park: RefCounted,out: Array) -> void:
+	if park.custom:
+		return
 	if park.se:
 		# Lugares fixos: as árvores são de world/se/square.gd.
 		for part: Array in [[Kind.BENCH,Se.benches()],[Kind.BIN,Se.bins()],[Kind.CART,Se.carts()]]:

@@ -1,8 +1,7 @@
 class_name TestDestructibles
 extends SceneTree
 ## Verifies that ALL city props are destructible:
-##   - Small objects fly whole (cones, bins, bushes, blooms)
-##   - Large objects break into flying pieces (barricades, poles, trees, carts,
+##   - Everything breaks into pieces (cones, bins, bushes, barricades, poles, trees, carts,
 ##     signals, crates, benches, signs, vases, booths, stalls, bags, Flora trees,
 ##     Scenery trees/palms, and Praça da Sé palms/jacarandás/trees/lamps)
 ##   - Zero static TRUNKS=64 wall colliders remain on Flora/Scenery/Square.
@@ -10,6 +9,7 @@ const BreakableProps = preload("../world/breakable_props.gd")
 const Flora = preload("../world/flora/flora.gd")
 const Scenery = preload("../world/scenery.gd")
 const Body = preload("../world/traffic_body.gd")
+const Slicer = preload("../world/slicer.gd")
 const Kind = Body.Kind
 
 var failures := 0
@@ -60,20 +60,20 @@ func run() -> void:
 	# 3. Large tree breaks into 3 flying pieces
 	var before_p := br.pieces.size()
 	br.hit_entry(sample_tree, Vector3(0, 0, -20), sample_tree.pos + Vector3(0, 0, 2))
-	check(sample_tree.broken and br.pieces.size() - before_p == 3, "large tree breaks into 3 flying pieces", br.pieces.size() - before_p)
+	check(sample_tree.broken and br.pieces.size() - before_p >= 3, "large tree breaks into several flying pieces", br.pieces.size() - before_p)
 	check(br.pieces[-1].body.linear_velocity.length() > 3.0, "broken tree pieces fly")
 
 	# 4. Small bush flies whole (1 piece)
 	before_p = br.pieces.size()
 	br.hit_entry(sample_bush, Vector3(15, 0, -10), sample_bush.pos + Vector3(-1, 0, 1))
-	check(sample_bush.broken and br.pieces.size() - before_p == 1, "small bush flies whole (1 piece)", br.pieces.size() - before_p)
+	check(sample_bush.broken and br.pieces.size() - before_p >= 1, "small bush comes apart", br.pieces.size() - before_p)
 	check(br.pieces[-1].body.linear_velocity.length() > 4.0, "flying bush has launch velocity")
 
 	# 5. Praça da Sé lamp breaks into 3 flying pieces
 	if sample_lamp:
 		before_p = br.pieces.size()
 		br.hit_entry(sample_lamp, Vector3(18, 0, 0), sample_lamp.pos + Vector3(-2, 0, 0))
-		check(sample_lamp.broken and br.pieces.size() - before_p == 3, "Praça da Sé lamp breaks into 3 flying pieces", br.pieces.size() - before_p)
+		check(sample_lamp.broken and br.pieces.size() - before_p >= 3, "lamp post breaks into several flying pieces", br.pieces.size() - before_p)
 
 	# 6. Chaos budget caps total spawned pieces cleanly at MAX_PIECES
 	for e: BreakableProps.Entry in br.entries:
@@ -88,19 +88,24 @@ func run() -> void:
 	await physics_frame
 	check(br.pieces.is_empty() and not sample_tree.broken and not sample_bush.broken, "reset restores all props and clears debris")
 
-	# 8. Confirm all 14 Traffic sidewalk kinds follow the rule (small flies whole, large in FRAGILE)
-	var small_kinds := [Kind.CONE, Kind.BIN]
-	var large_kinds := [Kind.BARRICADE, Kind.POLE, Kind.TREE, Kind.CART, Kind.SIGNAL, Kind.CRATES, Kind.BENCH, Kind.SIGN, Kind.VASE, Kind.BOOTH, Kind.STALL, Kind.BAGS]
-	var all_ok := true
-	for k: int in small_kinds:
-		if k in Body.FRAGILE:
-			all_ok = false
-			print("  small kind unexpectedly in FRAGILE: ", k)
-	for k: int in large_kinds:
-		if not k in Body.FRAGILE:
-			all_ok = false
-			print("  large kind missing from FRAGILE: ", k)
-	check(all_ok, "all 14 sidewalk prop kinds follow small-whole / large-break rule")
+	# 8. Every object of the sidewalk comes apart; only vehicles stay whole.
+	var whole := []
+	for k: int in Kind.values():
+		if not Body.drives(k) and not k in Body.FRAGILE:
+			whole.append(Kind.keys()[k])
+	check(whole.is_empty(), "every sidewalk prop breaks into pieces", whole)
+
+	# 9. The pieces put together are the drawing that was there.
+	var tube := CylinderMesh.new()
+	tube.height = 6.0
+	tube.rings = 1
+	var box := AABB()
+	var cut: Array = Slicer.cut(tube)
+	for i in cut.size():
+		var bounds := AABB((cut[i].center as Vector3) - (cut[i].size as Vector3) / 2, cut[i].size)
+		box = bounds if i == 0 else box.merge(bounds)
+	check(cut.size() == 8 and box.position.is_equal_approx(tube.get_aabb().position) and box.size.is_equal_approx(tube.get_aabb().size),
+			"slices fill exactly the original shape", [cut.size(), box])
 
 	quit(int(failures > 0))
 

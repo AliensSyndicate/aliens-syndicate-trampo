@@ -47,8 +47,6 @@ var trigger := false
 var net: Node = preload("../services/scene_router.gd").session
 # Who the match is: the network, the local one or nobody.
 var table: Node
-const Rally = preload("../net/rally.gd")
-var rallied := false
 # In such a match the menu stops this car, and nothing else.
 var menu := false
 var traffic: Traffic = preload("../net/guest.gd").new() if net else Traffic.new()
@@ -57,6 +55,7 @@ var work := preload("../work/shift.gd").new()
 var stage := preload("../audio/stage.gd").new()
 var sparks := preload("sparks.gd").new()
 var breakable := preload("breakable_props.gd").new()
+var feira := preload("feira/market.gd").new()
 var skid := preload("skid.gd").new()
 var quality := preload("view/quality.gd").new()
 var pace := preload("view/pace.gd").new()
@@ -131,12 +130,15 @@ func _ready() -> void:
 	add_child(stage)
 	# After the ground was surveyed: a trunk is not ground.
 	add_child(breakable)
+	add_child(feira)
+	feira.register_poles(breakable)
 	add_child(Flora.new(true, breakable))
 	var weather := preload("weather.gd").new()
 	add_child(weather)
 	# Trees and palms break into flying pieces on impact instead of acting as solid walls.
 	var screen := DisplayServer.get_name()!="headless"
 	add_child(preload("scenery.gd").new(self if screen else null,weather if screen else null,breakable))
+	add_child(preload("carrinhos/carts.gd").new(breakable,screen))
 
 # Hands the streets of a map to everybody who lives in them.
 func settle_in(map: Streets) -> void:
@@ -173,8 +175,8 @@ func gather() -> void:
 	owed = 0
 	traffic.reset()
 	breakable.reset()
+	feira.reset()
 	crowd.reset()
-	rallied = false
 
 func next() -> void:
 	if manual:
@@ -222,6 +224,7 @@ func _physics_process(delta: float) -> void:
 				was = before
 			traffic.step(delta,car,$Camera)
 			breakable.step(delta,car,self)
+			feira.step(delta,car,self)
 			owed += 1
 			# Called by hand, as tests do, there is no picture to wait for.
 			if not is_physics_processing():
@@ -250,20 +253,6 @@ func _process(_dt: float) -> void:
 	if owed>0 and not paused:
 		people(1.0/Engine.physics_ticks_per_second)
 
-# A gathering of supporters begins and ends at the same time for everybody.
-func rally() -> void:
-	var on: bool = table.phase==table.Phase.RUNNING
-	var plan := Rally.draw(table.places)
-	var since: float = (table.now-table.began)/1000.0
-	on = on and plan.happens and since>=plan.at and since<plan.at+Rally.LASTS
-	if on==rallied:
-		return
-	rallied = on
-	if on:
-		crowd.gather_fans(plan.club,plan.spot)
-	else:
-		crowd.disband()
-
 func people(step: float) -> void:
 	if net:
 		traffic.catch_up()
@@ -272,8 +261,6 @@ func people(step: float) -> void:
 		costs.net += Time.get_ticks_usec()-began
 	elif table:
 		table.dress(step*owed)
-	if table:
-		rally()
 	crowd.step(step*owed,car,was,traffic,owed)
 	owed = 0
 

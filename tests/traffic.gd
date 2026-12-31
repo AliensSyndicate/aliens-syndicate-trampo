@@ -66,10 +66,10 @@ func run() -> void:
 	check(bike.linear_velocity.length()>speed.length()*0.7,"wreck resumes its flight")
 	var cone = traffic.props.filter(func(p): return p.spot and p.kind==Kind.CONE)[0]
 	cone.strike(Vector3.FORWARD*16,cone.position+Vector3.BACK*2)
-	check(cone.loose and cone.linear_velocity.y>0,"cone")
+	check(cone.loose and cone.fragments.size()>1 and cone.fragments[0].linear_velocity.y>0,"cone breaks")
 	var barricade = traffic.props.filter(func(p): return p.spot and p.kind==Kind.BARRICADE)[0]
 	barricade.strike(Vector3.FORWARD*18,barricade.position+Vector3.BACK*3)
-	check(barricade.fragments.size()==3 and barricade.collision_layer==0,"three pieces")
+	check(barricade.fragments.size()>=3 and barricade.collision_layer==0,"breaks into pieces")
 	for i in 300:
 		await physics_frame
 	tour.restart()

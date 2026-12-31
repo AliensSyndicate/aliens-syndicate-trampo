@@ -112,7 +112,7 @@ func fill(b: Dictionary) -> void:
 		landmarks.dig(paving.pieces,place)
 		if landmarks.has(place[0]):
 			landmarks.stand(fronts,place[0],Vector2(place[2],place[3]),place[4],place[5],0)
-		else:
+		elif not place[0] in Landmarks.LIVE:
 			landmarks.steps(fronts,place[0],Plan.halves(place)[1])
 	count += lots.size()
 	for line: PackedVector2Array in what.masses:

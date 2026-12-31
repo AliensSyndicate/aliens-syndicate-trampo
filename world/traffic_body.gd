@@ -1,5 +1,6 @@
 extends RigidBody3D
 const Mesher = preload("mesher.gd")
+const Slicer = preload("slicer.gd")
 const Ranges = preload("view/ranges.gd")
 const Police = preload("police.gd")
 const Rig = preload("rig.gd")
@@ -18,7 +19,9 @@ const SIZES := [Vector3(0.7,1.1,2),Vector3(1.8,1.45,4.1),Vector3(2,2.3,5.4),Vect
 const MASSES := [190.0,1100.0,2100.0,5400.0,6.0,24.0,160.0,220.0,150.0,260.0,
 	14.0,30.0,60.0,22.0,70.0,80.0,90.0,9500.0,18.0,7000.0]
 # Kinds that swap to pre-cut sections when hit.
-const FRAGILE := [Kind.BARRICADE,Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL,Kind.CRATES,Kind.BENCH,Kind.SIGN,Kind.VASE,Kind.BOOTH,Kind.STALL,Kind.BAGS]
+# Pieces of one broken object of the street.
+const MOST := 8
+const FRAGILE := [Kind.CONE,Kind.BIN,Kind.BARRICADE,Kind.POLE,Kind.TREE,Kind.CART,Kind.SIGNAL,Kind.CRATES,Kind.BENCH,Kind.SIGN,Kind.VASE,Kind.BOOTH,Kind.STALL,Kind.BAGS]
 # Cards of these kinds keep their heading, since their arms point to the road.
 const FIXED := [Kind.BARRICADE,Kind.POLE,Kind.SIGNAL,Kind.BENCH,Kind.SIGN]
 # How each category of vehicle answers to a blow.
@@ -643,10 +646,37 @@ func shove(incoming: Vector3,origin: Vector3,blow: Blow = null,weight := 1000.0)
 func resistance(weight := 1000.0) -> float:
 	return (IMPACTS[kind].loss if drives(kind) else clampf(mass/10000,0.005,0.48))/might(weight)
 
+# The pieces of what is drawn right now, so that what breaks is what was there:
+# [{mesh, center, size, turn, stretch, paint}] in the frame of the body.
+func slices() -> Array:
+	var out := []
+	var walk: Array = [[model,model.transform]]
+	while not walk.is_empty():
+		var item: Array = walk.pop_back()
+		var at: Transform3D = item[1]
+		for child: Node in item[0].get_children():
+			if child is Node3D and child.visible:
+				walk.append([child,at*child.transform])
+		var drawn := item[0] as MeshInstance3D
+		if not drawn or not drawn.mesh:
+			continue
+		var stretch := at.basis.get_scale()
+		for bit: Dictionary in Slicer.cut(drawn.mesh,drawn.material_override):
+			out.append({mesh=bit.mesh,center=at*(bit.center as Vector3),
+				size=((bit.size as Vector3)*stretch*0.8).abs().max(Vector3.ONE*0.08),
+				turn=at.basis.orthonormalized(),stretch=stretch,paint=drawn.material_override})
+	if out.size()>MOST:
+		out.sort_custom(func(a,b): return a.size.length_squared()>b.size.length_squared())
+		out.resize(MOST)
+	return out
+
 # Swap the intact model for its pre-cut sections at the same transform.
 func break_apart(impact: Vector3) -> void:
 	collision_layer = 0
 	collision_mask = 0
+	var sliced := slices()
+	if not sliced.is_empty():
+		parts = sliced
 	model.hide()
 	age = 0
 	var direction := flat(impact)
@@ -662,7 +692,7 @@ func break_apart(impact: Vector3) -> void:
 		piece.angular_damp = 0.6
 		piece.disable_mode = DISABLE_MODE_KEEP_ACTIVE
 		get_parent().add_child(piece)
-		piece.global_transform = global_transform*Transform3D(Basis.IDENTITY,part.center)
+		piece.global_transform = global_transform*Transform3D(part.get("turn",Basis.IDENTITY),part.center)
 		var collider := CollisionShape3D.new()
 		var shape := BoxShape3D.new()
 		shape.size = part.size
@@ -670,6 +700,8 @@ func break_apart(impact: Vector3) -> void:
 		piece.add_child(collider)
 		var visual := MeshInstance3D.new()
 		visual.mesh = part.mesh
+		visual.material_override = part.get("paint")
+		visual.scale = part.get("stretch",Vector3.ONE)
 		visual.visibility_range_end = Ranges.open().fragment[0]
 		piece.add_child(visual)
 		# The base is swept aside and the top lags behind and topples. A canopy is

@@ -393,7 +393,7 @@ func people() -> void:
 			node.add_child(ride)
 		users.append({"node":node,"meshes":meshes,"clip":clip,"what":what,"speed":CROWD[n][2],"side":CROWD[n][3],
 			"at":fposmod(n*span*0.381,span),"way":1.0 if n%2==0 else -1.0,
-			"look":int(type.look)+n*3%int(type.looks),"span":span})
+			"look":preload("../crowd/cast.gd").dressed(type.name,int(type.look),int(type.look)+n*3%int(type.looks),n+200000),"span":span})
 	_process(0.0)
 
 # A bicycle under the pose of a small motorbike, a skateboard or a scooter, facing -z.

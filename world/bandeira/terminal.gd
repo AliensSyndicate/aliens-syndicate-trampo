@@ -13,8 +13,8 @@ extends Node3D
 
 const Rig = preload("../rig.gd")
 const Relief = preload("../roads/relief.gd")
-const FleetCatalog = preload("../fleet_catalog.gd")
 const Cast = preload("../crowd/cast.gd")
+const Profile = preload("../view/profile.gd")
 
 const CENTER := Vector2(-250.0, 105.0)
 const BUS_ACTIVE_RANGE := 280.0
@@ -57,15 +57,53 @@ func _init(of: Node3D = null) -> void:
 	_spawn_crowd()
 
 # --- 1. Acessos das ruas para o terminal (entradas e saídas) ------------------
+static func _kerb_x_east(z: float) -> float:
+	# Borda oeste da Rua São Francisco em função de Z (alinhada ao mapa)
+	return lerpf(-220.8, -217.5, clampf(inverse_lerp(90.0, 118.0, z), 0.0, 1.0))
+
+static func _kerb_z_south(x: float) -> float:
+	# Borda norte da Av. Vinte e Três de Maio em função de X
+	return lerpf(130.5, 134.5, clampf(inverse_lerp(-270.0, -230.0, x), 0.0, 1.0))
+
+static func _drive_lift_east(x: float, z: float) -> float:
+	var xk := _kerb_x_east(z)
+	if x <= -225.8:
+		return 0.178
+	if x <= xk:
+		return lerpf(0.178, 0.165, inverse_lerp(-225.8, xk, x))
+	if x <= xk + 1.8:
+		return lerpf(0.165, 0.03, inverse_lerp(xk, xk + 1.8, x))
+	return 0.03
+
+static func _drive_lift_south(x: float, z: float) -> float:
+	var zk := _kerb_z_south(x)
+	if z <= 124.2:
+		return 0.178
+	if z <= zk:
+		return lerpf(0.178, 0.165, inverse_lerp(124.2, zk, z))
+	if z <= zk + 1.8:
+		return lerpf(0.165, 0.03, inverse_lerp(zk, zk + 1.8, z))
+	return 0.03
+
+func _bus_surface_y(x: float, z: float) -> float:
+	var lift := 0.02
+	if x >= -274.2 and x <= -225.8 and z >= 85.8 and z <= 124.2:
+		lift = 0.18
+	elif x > -225.8 and x <= _kerb_x_east(z) + 1.8 and z >= 89.5 and z <= 117.5:
+		lift = _drive_lift_east(x, z)
+	elif z > 124.2 and z <= _kerb_z_south(x) + 1.8 and x >= -274.0 and x <= -228.0:
+		lift = _drive_lift_south(x, z)
+	return _ground_y(x, z) + lift
+
 func _build_street_accesses() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	# 3 acessos leste ligando as Vias 1, 2 e 3 diretamente à Rua São Francisco
 	var east_specs := [
-		[90.1, 97.3, -220.4, -215.4, 1],    # Via 1 (saída leste -> Rua São Francisco)
-		[99.9, 107.1, -219.1, -214.1, -1],  # Via 2 (entrada oeste <- Rua São Francisco)
-		[109.7, 116.9, -217.9, -212.9, 1],  # Via 3 (saída leste -> Rua São Francisco)
+		[90.1, 97.3, -220.4, -214.8, 1],    # Via 1 (saída leste -> Rua São Francisco)
+		[99.9, 107.1, -219.1, -213.6, -1],  # Via 2 (entrada oeste <- Rua São Francisco)
+		[109.7, 116.9, -217.9, -212.4, 1],  # Via 3 (saída leste -> Rua São Francisco)
 	]
 	for spec: Array in east_specs:
 		var z0: float = spec[0]
@@ -73,36 +111,35 @@ func _build_street_accesses() -> void:
 		var x_kerb: float = spec[2]
 		var x_mid: float = spec[3]
 		var dir_x: float = spec[4]
-		var x0 := -226.4
-		var x1 := x_mid + 0.6
+		var x0 := -226.3
+		var x1 := x_mid
 		var zm := (z0 + z1) * 0.5
-		_ground_strip(st, x0, x1, z0, z1, 6, 3, 0.035, ASPHALT)
-		# Guias amarelas/pretas nos cantos do acesso
+		_ground_strip_fn(st, x0, x1, z0, z1, 8, 3, _drive_lift_east, 0.0, ASPHALT)
+		# Guias amarelas/pretas nos cantos do acesso (acima da calçada)
 		for sgn: float in [-1.0, 1.0]:
 			var ze := z0 if sgn < 0.0 else z1
-			for k in 4:
-				var xa := lerpf(x0, x_kerb, float(k) / 4.0)
-				var xb := lerpf(x0, x_kerb, float(k + 1) / 4.0)
-				_ground_quad(st, xa, xb, ze - 0.14, ze + 0.14, 0.075, YELLOW if k % 2 == 0 else BLACK)
+			for k in 5:
+				var xa := lerpf(x0, x_kerb + 0.3, float(k) / 5.0)
+				var xb := lerpf(x0, x_kerb + 0.3, float(k + 1) / 5.0)
+				_ground_quad_fn(st, xa, xb, ze - 0.16, ze + 0.16, _drive_lift_east, 0.035, YELLOW if k % 2 == 0 else BLACK)
 		# Linha tracejada branca dividindo as duas faixas até a rua
 		for k in 2:
-			var xa := x0 + 0.8 + k * 3.8
-			_ground_quad(st, xa, minf(xa + 2.1, x_kerb), zm - 0.08, zm + 0.08, 0.052, WHITE)
-		# Seta direcional em cada faixa
-		_arrow_x(st, (x0 + x_kerb) * 0.5 + 0.4, (z0 + zm) * 0.5, dir_x, 0.055)
-		_arrow_x(st, (x0 + x_kerb) * 0.5 + 0.4, (zm + z1) * 0.5, dir_x, 0.055)
+			var xa := x0 + 0.6 + k * 3.8
+			_ground_quad_fn(st, xa, minf(xa + 2.1, x_kerb + 0.8), zm - 0.08, zm + 0.08, _drive_lift_east, 0.018, WHITE)
+		# Setas direcionais nas duas faixas
+		_arrow_x_fn(st, (x0 + x_kerb) * 0.5 + 0.2, (z0 + zm) * 0.5, dir_x, _drive_lift_east, 0.022)
+		_arrow_x_fn(st, (x0 + x_kerb) * 0.5 + 0.2, (zm + z1) * 0.5, dir_x, _drive_lift_east, 0.022)
 		# Faixa de pedestres atravessando a boca do acesso na calçada
 		var xz := -224.8
 		var nz := 6
 		for k in nz:
 			var zza := lerpf(z0 + 0.35, z1 - 0.35, float(k) / nz)
-			var zzb := zza + 0.46
-			_ground_quad(st, xz, xz + 1.85, zza, zzb, 0.054, WHITE)
+			_ground_quad_fn(st, xz, xz + 1.8, zza, zza + 0.44, _drive_lift_east, 0.02, WHITE)
 
 	# 2 acessos sul ligando o terminal diretamente à Av. Vinte e Três de Maio
 	var south_specs := [
-		[-273.6, -264.6, 123.6, 134.5, -1], # Acesso SW (entrada/saída oeste <-> Av. 23 de Maio)
-		[-237.6, -228.6, 123.6, 137.5,  1], # Acesso SE (saída/entrada leste <-> Av. 23 de Maio)
+		[-273.6, -264.6, 123.7, 134.0, -1], # Acesso SW (entrada/saída oeste <-> Av. 23 de Maio)
+		[-237.6, -228.6, 123.7, 137.0,  1], # Acesso SE (saída/entrada leste <-> Av. 23 de Maio)
 	]
 	for spec: Array in south_specs:
 		var x0: float = spec[0]
@@ -111,28 +148,24 @@ func _build_street_accesses() -> void:
 		var z1: float = spec[3]
 		var dir_z: float = spec[4]
 		var xm := (x0 + x1) * 0.5
-		_ground_strip(st, x0, x1, z0, z1, 4, 6, 0.035, ASPHALT)
-		# Guias laterais amarelas/pretas
+		_ground_strip_fn(st, x0, x1, z0, z1, 4, 8, _drive_lift_south, 0.0, ASPHALT)
 		for sgn: float in [-1.0, 1.0]:
 			var xe := x0 if sgn < 0.0 else x1
 			for k in 5:
-				var za := lerpf(z0, z1 - 3.0, float(k) / 5.0)
-				var zb := lerpf(z0, z1 - 3.0, float(k + 1) / 5.0)
-				_ground_quad(st, xe - 0.14, xe + 0.14, za, zb, 0.075, YELLOW if k % 2 == 0 else BLACK)
-		# Linha tracejada branca dividindo as duas faixas
+				var za := lerpf(z0, z1 - 2.6, float(k) / 5.0)
+				var zb := lerpf(z0, z1 - 2.6, float(k + 1) / 5.0)
+				_ground_quad_fn(st, xe - 0.16, xe + 0.16, za, zb, _drive_lift_south, 0.035, YELLOW if k % 2 == 0 else BLACK)
 		for k in 3:
-			var za := z0 + 0.6 + k * 3.2
-			_ground_quad(st, xm - 0.08, xm + 0.08, za, minf(za + 1.9, z1 - 2.0), 0.052, WHITE)
-		# Setas direcionais (mão de entrada e mão de saída)
-		_arrow_z(st, (x0 + xm) * 0.5, z0 + 4.4, dir_z, 0.055)
-		_arrow_z(st, (xm + x1) * 0.5, z0 + 4.4, -dir_z, 0.055)
-		# Faixa de pedestres na boca sul
+			var za := z0 + 0.5 + k * 3.1
+			_ground_quad_fn(st, xm - 0.08, xm + 0.08, za, minf(za + 1.9, z1 - 1.5), _drive_lift_south, 0.018, WHITE)
+		_arrow_z_fn(st, (x0 + xm) * 0.5, z0 + 4.4, dir_z, _drive_lift_south, 0.022)
+		_arrow_z_fn(st, (xm + x1) * 0.5, z0 + 4.4, -dir_z, _drive_lift_south, 0.022)
 		for k in 6:
 			var xxa := lerpf(x0 + 0.45, x1 - 0.45, float(k) / 6.0)
-			_ground_quad(st, xxa, xxa + 0.52, z0 + 1.0, z0 + 2.8, 0.054, WHITE)
+			_ground_quad_fn(st, xxa, xxa + 0.50, z0 + 0.9, z0 + 2.6, _drive_lift_south, 0.02, WHITE)
 
 	# Calçada de ligação contínua ao norte até a Praça da Bandeira (z = 81..86)
-	_ground_strip(st, -269.0, -231.0, 81.2, 86.2, 6, 2, 0.032, CURB_CONC)
+	_ground_strip(st, -269.0, -231.0, 81.2, 86.2, 6, 2, 0.168, CURB_CONC)
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -147,6 +180,63 @@ func _build_street_accesses() -> void:
 
 func _ground_y(x: float, z: float) -> float:
 	return Relief.height(x, z)
+
+func _ground_strip_fn(st: SurfaceTool, x0: float, x1: float, z0: float, z1: float, nx: int, nz: int, lift_fn: Callable, bias: float, col: Color) -> void:
+	for ix in nx:
+		var xa := lerpf(x0, x1, float(ix) / nx)
+		var xb := lerpf(x0, x1, float(ix + 1) / nx)
+		for iz in nz:
+			var za := lerpf(z0, z1, float(iz) / nz)
+			var zb := lerpf(z0, z1, float(iz + 1) / nz)
+			_ground_quad_fn(st, xa, xb, za, zb, lift_fn, bias, col)
+
+func _ground_quad_fn(st: SurfaceTool, x0: float, x1: float, z0: float, z1: float, lift_fn: Callable, bias: float, col: Color) -> void:
+	var a := Vector3(x0, _ground_y(x0, z0) + float(lift_fn.call(x0, z0)) + bias, z0)
+	var b := Vector3(x1, _ground_y(x1, z0) + float(lift_fn.call(x1, z0)) + bias, z0)
+	var c := Vector3(x1, _ground_y(x1, z1) + float(lift_fn.call(x1, z1)) + bias, z1)
+	var d := Vector3(x0, _ground_y(x0, z1) + float(lift_fn.call(x0, z1)) + bias, z1)
+	st.set_color(col); st.set_normal(Vector3.UP); st.add_vertex(a)
+	st.set_color(col); st.set_normal(Vector3.UP); st.add_vertex(b)
+	st.set_color(col); st.set_normal(Vector3.UP); st.add_vertex(c)
+	st.set_color(col); st.set_normal(Vector3.UP); st.add_vertex(a)
+	st.set_color(col); st.set_normal(Vector3.UP); st.add_vertex(c)
+	st.set_color(col); st.set_normal(Vector3.UP); st.add_vertex(d)
+
+func _arrow_x_fn(st: SurfaceTool, cx: float, cz: float, dir_x: float, lift_fn: Callable, bias: float) -> void:
+	var x0 := minf(cx - dir_x * 1.0, cx + dir_x * 0.25)
+	var x1 := maxf(cx - dir_x * 1.0, cx + dir_x * 0.25)
+	_ground_quad_fn(st, x0, x1, cz - 0.16, cz + 0.16, lift_fn, bias, WHITE)
+	var tx := cx + dir_x * 1.15
+	var bx := cx + dir_x * 0.15
+	var tip := Vector3(tx, _ground_y(tx, cz) + float(lift_fn.call(tx, cz)) + bias, cz)
+	var p1 := Vector3(bx, _ground_y(bx, cz - 0.46) + float(lift_fn.call(bx, cz - 0.46)) + bias, cz - 0.46)
+	var p2 := Vector3(bx, _ground_y(bx, cz + 0.46) + float(lift_fn.call(bx, cz + 0.46)) + bias, cz + 0.46)
+	if dir_x > 0.0:
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(tip)
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(p2)
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(p1)
+	else:
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(tip)
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(p1)
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(p2)
+
+func _arrow_z_fn(st: SurfaceTool, cx: float, cz: float, dir_z: float, lift_fn: Callable, bias: float) -> void:
+	var z0 := minf(cz - dir_z * 1.0, cz + dir_z * 0.25)
+	var z1 := maxf(cz - dir_z * 1.0, cz + dir_z * 0.25)
+	_ground_quad_fn(st, cx - 0.16, cx + 0.16, z0, z1, lift_fn, bias, WHITE)
+	var tz := cz + dir_z * 1.15
+	var bz := cz + dir_z * 0.15
+	var tip := Vector3(cx, _ground_y(cx, tz) + float(lift_fn.call(cx, tz)) + bias, tz)
+	var p1 := Vector3(cx - 0.46, _ground_y(cx - 0.46, bz) + float(lift_fn.call(cx - 0.46, bz)) + bias, bz)
+	var p2 := Vector3(cx + 0.46, _ground_y(cx + 0.46, bz) + float(lift_fn.call(cx + 0.46, bz)) + bias, bz)
+	if dir_z > 0.0:
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(tip)
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(p1)
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(p2)
+	else:
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(tip)
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(p2)
+		st.set_color(WHITE); st.set_normal(Vector3.UP); st.add_vertex(p1)
 
 func _ground_strip(st: SurfaceTool, x0: float, x1: float, z0: float, z1: float, nx: int, nz: int, lift: float, col: Color) -> void:
 	for ix in nx:
@@ -260,59 +350,60 @@ static func _sample_route(route: Dictionary, s: float) -> Dictionary:
 	return {pos = pos, dir = dir}
 
 func _spawn_buses() -> void:
-	# Rotas reais entrando e saindo da Av. 23 de Maio e da Rua São Francisco:
+	# Rotas reais entrando e saindo da Av. 23 de Maio e da Rua São Francisco
+	# (curva oeste centrada em x=-267 para folga total dos pilares em Y da passarela!):
 	# Via 1 (Leste): parada em z=91.9 (Plataforma A), passagem em z=95.5
 	var r1_stop := _bake_route([
-		Vector2(-296.0, 140.5), Vector2(-278.0, 139.0), Vector2(-270.0, 127.0),
-		Vector2(-270.0, 108.0), Vector2(-269.0, 94.0), Vector2(-261.0, 91.9),
-		Vector2(-250.0, 91.9), Vector2(-238.0, 91.9), Vector2(-224.0, 92.2),
-		Vector2(-215.2, 90.0), Vector2(-216.8, 72.0), Vector2(-218.5, 50.0),
+		Vector2(-296.0, 140.5), Vector2(-278.0, 139.0), Vector2(-268.0, 127.0),
+		Vector2(-267.5, 108.0), Vector2(-267.0, 94.0), Vector2(-259.5, 91.9),
+		Vector2(-249.5, 91.9), Vector2(-236.0, 91.9), Vector2(-224.0, 91.9),
+		Vector2(-215.6, 90.5), Vector2(-216.8, 72.0), Vector2(-218.5, 50.0),
 	], Vector2(-249.5, 91.9), 6.5)
 	var r1_pass := _bake_route([
-		Vector2(-296.0, 140.5), Vector2(-278.0, 139.0), Vector2(-270.0, 127.0),
-		Vector2(-269.5, 109.0), Vector2(-268.2, 97.5), Vector2(-260.0, 95.5),
-		Vector2(-248.0, 95.5), Vector2(-236.0, 95.5), Vector2(-224.0, 95.5),
-		Vector2(-214.8, 94.0), Vector2(-213.0, 114.0), Vector2(-210.5, 138.0),
+		Vector2(-296.0, 140.5), Vector2(-278.0, 139.0), Vector2(-267.8, 127.0),
+		Vector2(-267.2, 109.0), Vector2(-266.2, 97.5), Vector2(-258.5, 95.5),
+		Vector2(-247.5, 95.5), Vector2(-235.5, 95.5), Vector2(-223.0, 95.5),
+		Vector2(-215.0, 95.0), Vector2(-213.0, 114.0), Vector2(-210.5, 138.0),
 	], Vector2.ZERO, 0.0)
 
 	# Via 2 (Oeste): parada em z=101.7 (Plataforma B), passagem em z=105.3
 	var r2_stop := _bake_route([
 		Vector2(-218.5, 52.0), Vector2(-216.6, 74.0), Vector2(-214.8, 96.0),
-		Vector2(-218.0, 101.7), Vector2(-231.0, 101.7), Vector2(-249.0, 101.7),
-		Vector2(-263.0, 101.7), Vector2(-270.2, 105.5), Vector2(-270.4, 122.0),
-		Vector2(-269.0, 138.5), Vector2(-248.0, 142.8), Vector2(-222.0, 145.6),
+		Vector2(-218.5, 101.7), Vector2(-231.0, 101.7), Vector2(-249.0, 101.7),
+		Vector2(-260.5, 101.7), Vector2(-266.8, 105.5), Vector2(-267.5, 122.0),
+		Vector2(-268.0, 138.5), Vector2(-248.0, 142.8), Vector2(-222.0, 145.6),
 	], Vector2(-249.0, 101.7), 7.0)
 	var r2_pass := _bake_route([
-		Vector2(-210.5, 138.0), Vector2(-212.5, 118.0), Vector2(-214.5, 106.0),
-		Vector2(-224.0, 105.3), Vector2(-242.0, 105.3), Vector2(-260.0, 105.3),
-		Vector2(-269.8, 108.5), Vector2(-270.0, 124.0), Vector2(-269.0, 138.5),
+		Vector2(-210.5, 138.0), Vector2(-212.5, 118.0), Vector2(-214.6, 106.0),
+		Vector2(-224.0, 105.3), Vector2(-242.0, 105.3), Vector2(-258.5, 105.3),
+		Vector2(-266.6, 108.5), Vector2(-267.5, 124.0), Vector2(-268.0, 138.5),
 		Vector2(-248.0, 142.8), Vector2(-222.0, 145.6),
 	], Vector2.ZERO, 0.0)
 
 	# Via 3 (Leste): parada em z=111.5 (Plataforma C), passagem em z=115.1
 	var r3_stop := _bake_route([
-		Vector2(-296.0, 140.5), Vector2(-278.0, 139.0), Vector2(-270.0, 127.0),
-		Vector2(-269.5, 114.5), Vector2(-261.0, 111.5), Vector2(-249.5, 111.5),
+		Vector2(-296.0, 140.5), Vector2(-278.0, 139.0), Vector2(-268.0, 127.0),
+		Vector2(-267.2, 114.5), Vector2(-259.5, 111.5), Vector2(-249.5, 111.5),
 		Vector2(-236.0, 111.5), Vector2(-222.0, 111.5), Vector2(-213.4, 113.0),
 		Vector2(-211.5, 132.0), Vector2(-209.2, 146.5),
 	], Vector2(-249.5, 111.5), 6.0)
 	var r3_pass := _bake_route([
-		Vector2(-222.0, 145.6), Vector2(-232.0, 140.0), Vector2(-233.2, 124.0),
-		Vector2(-233.0, 118.0), Vector2(-242.0, 115.1), Vector2(-258.0, 115.1),
-		Vector2(-268.0, 117.0), Vector2(-269.5, 129.0), Vector2(-268.0, 140.0),
+		Vector2(-210.5, 141.0), Vector2(-211.8, 126.0), Vector2(-213.4, 115.1),
+		Vector2(-225.0, 115.1), Vector2(-242.0, 115.1), Vector2(-258.0, 115.1),
+		Vector2(-267.0, 117.5), Vector2(-268.2, 129.0), Vector2(-268.0, 140.0),
 		Vector2(-244.0, 143.4), Vector2(-218.0, 146.0),
 	], Vector2.ZERO, 0.0)
 
 	var specs := [
 		# [route, start_frac, speed, body_color, accent_color, lane_id]
-		[r1_stop, 0.44, 6.2, Color("c8372d"), Color("f0f2f4"), 1], # Vermelho SP (já parado perto da Plat. A)
+		[r1_stop, 0.44, 6.2, Color("c8372d"), Color("f0f2f4"), 1], # Vermelho SP (parado na Plat. A)
 		[r1_stop, 0.04, 6.0, Color("56d616"), Color("f0f2f4"), 1], # Verde Elétrico (entrando)
-		[r1_pass, 0.28, 7.6, Color("1f6fb2"), Color("f0f2f4"), 2], # Azul SP (ultrapassando na Via 1)
+		[r1_pass, 0.42, 7.6, Color("1f6fb2"), Color("f0f2f4"), 2], # Azul SP (ultrapassando na Via 1)
 		[r2_stop, 0.48, 6.0, Color("2f8f4e"), Color("f0f2f4"), 3], # Verde SP (parado na Plat. B)
 		[r2_stop, 0.06, 6.3, Color("c8372d"), Color("f0f2f4"), 3], # Vermelho SP (chegando da Rua São Francisco)
 		[r2_pass, 0.55, 7.5, Color("56d616"), Color("f0f2f4"), 4], # Verde Elétrico (passagem Via 2)
 		[r3_stop, 0.46, 6.1, Color("e39e1d"), Color("f0f2f4"), 5], # Âmbar SP (parado na Plat. C)
-		[r3_pass, 0.22, 7.4, Color("7b848e"), Color("f0f2f4"), 6], # Prata SP (passagem Via 3)
+		[r3_pass, 0.30, 7.4, Color("7b848e"), Color("f0f2f4"), 6], # Prata SP (passagem Via 3)
 	]
 
 	var shape := BoxShape3D.new()
@@ -359,20 +450,21 @@ func _place_bus(b: Dictionary) -> void:
 	var sample := _sample_route(b.route, b.s)
 	var p2: Vector2 = sample.pos
 	var d2: Vector2 = sample.dir
-	var y := _ground_y(p2.x, p2.y)
+	var y := _bus_surface_y(p2.x, p2.y)
 	var fwd := Vector3(d2.x, 0.0, d2.y).normalized()
-	var back_y := _ground_y(p2.x - d2.x * 3.5, p2.y - d2.y * 3.5)
-	var front_y := _ground_y(p2.x + d2.x * 3.5, p2.y + d2.y * 3.5)
+	var back_y := _bus_surface_y(p2.x - d2.x * 3.5, p2.y - d2.y * 3.5)
+	var front_y := _bus_surface_y(p2.x + d2.x * 3.5, p2.y + d2.y * 3.5)
 	var pitch := atan2(front_y - back_y, 7.0)
 	# Em rig.gd / bus_eletrico.glb, a frente aponta para -Z.
-	var basis := Basis.looking_at(fwd, Vector3.UP).rotated(Vector3(fwd.z, 0.0, -fwd.x).normalized(), pitch)
-	(b.body as Node3D).global_transform = Transform3D(basis, Vector3(p2.x, y + 0.03, p2.y))
+	var right_axis := fwd.cross(Vector3.UP).normalized()
+	var basis := Basis.looking_at(fwd, Vector3.UP).rotated(right_axis, pitch)
+	(b.body as Node3D).global_transform = Transform3D(basis, Vector3(p2.x, y, p2.y))
 	b.pos = p2
 	b.dir = d2
 
 func _step_buses(dt: float) -> void:
 	var player_pos := Vector2.INF
-	if tour and is_instance_valid(tour.car):
+	if tour and "car" in tour and is_instance_valid(tour.car):
 		var cp: Vector3 = tour.car.global_position
 		player_pos = Vector2(cp.x, cp.z)
 
@@ -434,6 +526,8 @@ func _step_buses(dt: float) -> void:
 # --- 3. Passageiros reais (world/crowd/cast.res + living.gdshader) ------------
 func _spawn_crowd() -> void:
 	var types := Cast.library()
+	if Cast.material.get_shader_parameter("pages") == null:
+		Cast.material.set_shader_parameter("pages", Profile.open().fit_pages(load("res://world/crowd/pages.png")))
 	var human_ids := [0, 1, 2, 3, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 18]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261231
@@ -455,8 +549,8 @@ func _spawn_crowd() -> void:
 				clip_name = "wait" if tinfo.clips.has("wait") else "idle"
 			people.append({
 				type = tid,
-				look = rng.randi() % maxi(1, int(tinfo.get("looks", 1))),
-				pos = Vector3(px, _ground_y(px, pz) + 0.14, pz + rng.randf_range(-0.55, 0.55)),
+				look = Cast.dressed(tinfo.name, int(tinfo.look), int(tinfo.look) + rng.randi() % maxi(1, int(tinfo.looks)), people.size()),
+				pos = Vector3(px, _ground_y(px, pz) + 0.28, pz + rng.randf_range(-0.50, 0.50)),
 				yaw = (0.0 if pi < 3 else PI) + rng.randf_range(-0.45, 0.45),
 				clip = tinfo.clips[clip_name],
 				phase = rng.randf() * 10.0,
@@ -476,8 +570,8 @@ func _spawn_crowd() -> void:
 				continue
 			people.append({
 				type = tid,
-				look = rng.randi() % maxi(1, int(tinfo.get("looks", 1))),
-				pos = Vector3(bx + rng.randf_range(-0.45, 0.45), _ground_y(bx, pz) + 0.14, pz + 0.25),
+				look = Cast.dressed(tinfo.name, int(tinfo.look), int(tinfo.look) + rng.randi() % maxi(1, int(tinfo.looks)), people.size()),
+				pos = Vector3(bx + rng.randf_range(-0.35, 0.35), _ground_y(bx, pz) + 0.28, pz + 0.34),
 				yaw = 0.0,
 				clip = tinfo.clips["sit"],
 				phase = rng.randf() * 6.0,
@@ -489,10 +583,10 @@ func _spawn_crowd() -> void:
 	# 3) Pedestres caminhando na passarela curva elevada!
 	var pass_pts := PackedVector3Array()
 	for i in range(PASSARELA_CTRL.size() - 1):
-		var p0 := PASSARELA_CTRL[maxi(0, i - 1)]
-		var p1 := PASSARELA_CTRL[i]
-		var p2 := PASSARELA_CTRL[i + 1]
-		var p3 := PASSARELA_CTRL[mini(PASSARELA_CTRL.size() - 1, i + 2)]
+		var p0: Vector3 = PASSARELA_CTRL[maxi(0, i - 1)]
+		var p1: Vector3 = PASSARELA_CTRL[i]
+		var p2: Vector3 = PASSARELA_CTRL[i + 1]
+		var p3: Vector3 = PASSARELA_CTRL[mini(PASSARELA_CTRL.size() - 1, i + 2)]
 		for k in 6:
 			var t := float(k) / 6.0
 			var t2 := t * t
@@ -512,7 +606,7 @@ func _spawn_crowd() -> void:
 			continue
 		people.append({
 			type = tid,
-			look = rng.randi() % maxi(1, int(tinfo.get("looks", 1))),
+			look = Cast.dressed(tinfo.name, int(tinfo.look), int(tinfo.look) + rng.randi() % maxi(1, int(tinfo.looks)), people.size()),
 			pos = Vector3.ZERO,
 			yaw = 0.0,
 			clip = tinfo.clips["walk"],
@@ -571,16 +665,16 @@ func _step_crowd(dt: float) -> void:
 				p.walk_s = fposmod(float(p.walk_s) + float(p.walk_spd) * dt, float(p.walk_len))
 				var sp := _sample_passarela(p.walk_pts, float(p.walk_len), float(p.walk_s))
 				var d: Vector3 = sp.dir * signf(float(p.walk_spd))
-				var lat := Vector3(-sp.dir.z, 0.0, sp.dir.x) * float(p.walk_lat)
+				var lat := Vector3(-d.z, 0.0, d.x) * (0.25 + absf(float(p.walk_lat))) # sempre pela direita
 				var raw: Vector3 = sp.pos + lat
-				at = Vector3(raw.x, _ground_y(raw.x, raw.z) + raw.y, raw.z)
+				at = Vector3(raw.x, _ground_y(raw.x, raw.z) + 0.15 + raw.y, raw.z)
 				yaw = atan2(d.x, d.z)
 			else:
 				at = p.pos
-			var cl: Dictionary = p.clip
-			var rate: float = float(cl.get("rate", 12.0))
-			var frames: float = maxf(1.0, float(cl.get("frames", 1)))
-			var first: float = float(cl.get("first", 0))
+			var cl: Array = p.clip
+			var first: float = float(cl[0])
+			var frames: float = maxf(1.0, float(cl[1]))
+			var rate: float = float(cl[2])
 			var frame := first + fposmod((_clock + float(p.phase)) * rate, frames)
 			var s := sin(yaw)
 			var c := cos(yaw)
@@ -598,7 +692,7 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		focus = Vector2(cam.global_position.x, cam.global_position.z)
-	elif is_instance_valid(tour.car):
+	elif "car" in tour and is_instance_valid(tour.car):
 		focus = Vector2(tour.car.global_position.x, tour.car.global_position.z)
 	var dist := focus.distance_to(CENTER) if focus != Vector2.INF else 0.0
 

@@ -36,7 +36,7 @@ for name in ${*:-start map roads roads_drive1 roads_drive2 roads_turns roads_edg
 		blocks_scrape3) suite $name --fixed-fps 60 -s tests/blocks.gd -- scrape_3 & ;;
 		blocks_visits) suite $name --fixed-fps 60 -s tests/blocks.gd -- visits sunk & ;;
 		blocks_corners) suite $name --fixed-fps 60 -s tests/blocks.gd -- corners & ;;
-		crowd) suite $name --fixed-fps 60 -s tests/crowd.gd -- population routine distance untouched & ;;
+		crowd) suite $name --fixed-fps 60 -s tests/crowd.gd -- population routine space distance untouched & ;;
 		crowd_cross) suite $name --fixed-fps 60 -s tests/crowd.gd -- crossings jump chain & ;;
 		crowd_push) suite $name --fixed-fps 60 -s tests/crowd.gd -- sidewalks reverse cornered & ;;
 		crowd_wreck) suite $name --fixed-fps 60 -s tests/crowd.gd -- weaving debris chase & ;;

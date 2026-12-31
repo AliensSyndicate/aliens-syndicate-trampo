@@ -14,6 +14,8 @@ const TERRACE := 1.0
 const LOW := {"Pátio do Colégio":0.6,"Theatro Municipal":0.25}
 # Smaller triangles are left out from afar, in square metres.
 const SPECK := 1.5
+# Drawn by the game itself on the open ground of their lot, see world/luz/station.gd.
+const LIVE := ["Estação da Luz"]
 # No terrace: their lowest step is on the ground at the front of the lot, at the level of
 # the street, and the ground rises behind them.
 const AT_STREET := ["Catedral da Sé"]
@@ -57,7 +59,6 @@ const WHO := {
 	"Méqui 1000":["mequi1000",Vector2.UP,1.0],
 	"Edifício Gazeta":["gazeta",Vector2.DOWN,1.0],
 	"Conjunto Nacional":["nacional",Vector2.UP,1.0],
-	"Estação da Luz":["luz",Vector2.DOWN,1.05],
 	"Pinacoteca":["pinacoteca",Vector2.LEFT,0.95],
 	# A normal house with this on its wall.
 	"Impostômetro":["imposto",Vector2.UP,0.45],

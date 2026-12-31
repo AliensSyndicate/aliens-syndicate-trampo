@@ -2,6 +2,7 @@ class_name TestLocal
 extends SceneTree
 # The one game, as it is entered from the first screen: a match with made-up players.
 const Names = preload("../net/names.gd")
+const Cast = preload("../world/crowd/cast.gd")
 var failed := false
 
 func check(good: bool,what: String,detail: Variant = "") -> void:
@@ -56,16 +57,11 @@ func run() -> void:
 		paid += int(table.desk.purses[k]>0)
 	check(paid>=8,"the others earn money",Array(table.desk.purses))
 	var crowd: Node3D = tour.crowd
-	var centre: Vector2 = crowd.gather_fans(2,7)
-	var near: int = crowd.fans.filter(func(a): return a.place.distance_to(centre)<50).size()
-	var colours := {}
-	for a in crowd.fans:
-		colours[(a.look-crowd.types[a.type].look)%4] = true
-	check(centre!=Vector2.INF and near==crowd.fans.size() and colours.keys()==[2],"a gathering of one club in a square",[near,colours.keys(),centre,crowd.fans.map(func(a): return a.place.distance_to(centre)).max()])
-	crowd.disband()
-	check(crowd.fans.all(func(a): return a.mode==crowd.Mode.AWAY),"and it goes home")
-	var Rally = preload("../net/rally.gd")
-	check(Rally.draw(table.places)==Rally.draw(table.places.duplicate()),"every player draws the same gathering")
+	var shirts := {}
+	for a in crowd.agents:
+		if a.look>=Cast.SHIRT:
+			shirts[a.look/Cast.SHIRT] = shirts.get(a.look/Cast.SHIRT,0)+1
+	check(shirts.size()==5,"supporters of the four clubs and of Brazil in the crowd",shirts)
 	var Weather = preload("../world/weather.gd")
 	var seen := {}
 	var sudden := 0.0

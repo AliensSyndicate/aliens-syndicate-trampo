@@ -37,7 +37,7 @@ const DISTRICTS := {
 	"Luz":Vector2(-638,-543),
 }
 
-# 57 marcos, eixos e estações de metrô, no quarteirão certo:
+# 58 marcos, eixos e estações de metrô, no quarteirão certo:
 # [nome, tipo, x, z, largura, comprimento].
 const PLACES := [
 	["Impostômetro","site",-189,-163,18,16],
@@ -87,11 +87,12 @@ const PLACES := [
 	["Mirante 9 de Julho","park",-430,612,51,22],
 	["Túnel Nove de Julho","axis",-388,555,18,140],
 	["Parque Trianon","park",-394,722,60,28],
+	["Parque Ibirapuera","park",608,300,110,300],
 	["Edifício da FIESP","site",-250,722,44,28],
 	["Méqui 1000","site",-500,722,48,28],
 	["Edifício Gazeta","site",50,648,56,36],
 	["Conjunto Nacional","site",-615,722,60,28],
-	["Estação da Luz","site",-627,-564,75,70],
+	["Estação da Luz","site",-634,-568,100,72],
 	["Pinacoteca","site",-645,-638,55,48],
 	["Metrô Consolação","metro",-640,664,8,5],
 	["Metrô Brigadeiro","metro",130,664,8,5],
@@ -104,7 +105,12 @@ const PLACES := [
 
 # Landmarks that a car drives into: where they look, and how many metres of the lot from
 # there on are open ground. Pillars, kiosks and monuments stand on it.
+# Where people walk on a lot whose station or building is drawn and made solid by the game.
+const FORECOURTS := {"Estação da Luz":Rect2(-682,-542,96,9.5)}
+# What the game draws itself on those lots: nothing is planted on it.
+const DRAWN := [Rect2(-684,-605,101,63)]
 const OPEN_SITES := {
+	"Estação da Luz":[Vector2.DOWN,INF],
 	"MASP":[Vector2.DOWN,INF],
 	"Terminal Parque Dom Pedro II":[Vector2.DOWN,INF],
 	"Terminal Bandeira":[Vector2.DOWN,INF],

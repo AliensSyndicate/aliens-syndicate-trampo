@@ -16,6 +16,7 @@ from mathutils.bvhtree import BVHTree
 from figure import BONES, SKIN, HAIR, TOP, COAT, LEGS, SHOES
 from sculpt import raster, assemble, surface
 from preview import hexa, tint, show
+import modular
 
 SIZE = 1024
 # Bags, hats, glasses, tools and the wheelchair: the same pieces cast.py gives each role.
@@ -480,7 +481,11 @@ def build(role, path, out):
     from cast import CAST
     from motion import HEIGHT
     figure, outfit, looks = CAST[role]()
-    arm, meshes, human, factors = load(path)
+    if role in modular.MIXES:
+        arm, meshes, human, factors = modular.compose(role, path)
+        factors = {k: np.array(v, dtype=np.float32) for k, v in factors.items()}
+    else:
+        arm, meshes, human, factors = load(path)
     pose(arm, human, role == "wheels")
     parts, images = read(arm, meshes, human, factors)
     joints = {}
@@ -517,11 +522,17 @@ def build(role, path, out):
         paged["skin"] = uncovered(parts, paged["skin"])
     # Skin moves in and cloth out a little, so that the body does not show through
     # the clothes after the triangles are thinned or a joint bends.
-    for kind, gap in (("skin", -.007), ("top", .003), ("legs", .003)):
+    for kind, gap in (("skin", -.007), ("top", .008), ("legs", .002)):
         if kind in parts:
             hands = [BONES.index("handL"), BONES.index("handR")]
             take = ~np.isin(parts[kind].ids[:, 0], hands)
-            parts[kind].p[take] += (parts[kind].n[take] * gap).astype(np.float32)
+            # One direction for the corners that share a place: by their own normals
+            # the two sides of a seam part ways, and the background shows through.
+            back = np.unique(np.round(parts[kind].p * 2e4).astype(np.int64), axis=0, return_inverse=True)[1].ravel()
+            out_way = np.zeros((back.max() + 1, 3))
+            np.add.at(out_way, back, parts[kind].n)
+            out_way /= np.maximum(np.linalg.norm(out_way, axis=1, keepdims=True), 1e-9)
+            parts[kind].p[take] += (out_way[back][take] * gap).astype(np.float32)
     eyes = parts["eyes"].p
     # The height of the brows and how far forward the forehead is.
     brow = (float(eyes[:, 1].max()) + .016, float(eyes[:, 2].max()) - .035)

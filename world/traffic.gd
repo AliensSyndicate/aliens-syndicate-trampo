@@ -28,7 +28,7 @@ const LIVERIES := [Color("c8372d"),Color("1f6fb2"),Color("2f8f4e")]
 # Room that the traffic leaves around it while people get in and out.
 const BERTH := Vector3(2.2,0,4)
 # Chaos budget: past it, props topple whole instead of splitting.
-const MAX_PIECES := 45
+const MAX_PIECES := 60
 const MAX_BREAKS := 4
 # The map is far larger than what can be alive at once: vehicles and objects
 # follow the driver, and change place only where nobody sees it. These are for each
@@ -180,16 +180,13 @@ func _ready() -> void:
 			var prop := spawn(kind,Color.WHITE)
 			props.append(prop)
 			if kind==Body.Kind.SIGNAL:
-				lights.mount(prop.model,prop.size.y)
+				lights.mount(prop.model)
 	for kind: int in [Body.Kind.POLE,Body.Kind.TREE,Body.Kind.SIGNAL]:
 		drawing[kind] = Body.library[[kind,Color.WHITE]].lean
 	if Furniture.enabled:
 		var pole_far := Furniture.centered_mesh("pole_modern",Body.SIZES[Body.Kind.POLE].y)
 		if pole_far:
 			drawing[Body.Kind.POLE] = pole_far
-		var sig_far := Furniture.centered_mesh("signal_yellow",Body.SIZES[Body.Kind.SIGNAL].y)
-		if sig_far:
-			drawing[Body.Kind.SIGNAL] = sig_far
 	add_child(scatter)
 	add_child(shades)
 	shades.setup(vehicles.size()+1)
@@ -263,6 +260,7 @@ func leave_debris(npc: Body,permanent := true) -> void:
 			continue
 		var copy := MeshInstance3D.new()
 		copy.mesh = source.mesh
+		copy.material_override = source.material_override
 		copy.visibility_range_end = Ranges.open().fragment[0]
 		debris.add_child(copy)
 		copy.global_transform = source.global_transform
@@ -854,7 +852,7 @@ func can_break() -> bool:
 	for npc in broken:
 		pieces += npc.fragments.size()
 	breaks += 1
-	return breaks<=MAX_BREAKS and pieces<MAX_PIECES
+	return breaks<=MAX_BREAKS and pieces<=MAX_PIECES-Body.MOST
 
 func step(dt: float,car: CharacterBody3D,cam: Camera3D) -> void:
 	var began := Time.get_ticks_usec()

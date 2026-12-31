@@ -73,7 +73,7 @@ const STREETS := [
 	["Avenida da Liberdade","main",[Vector2(17,93),Vector2(61,224),Vector2(114,321),Vector2(165,385),Vector2(245,445),Vector2(340,500)],{}],
 	["Rua Vergueiro","main",[Vector2(340,500),Vector2(450,548),Vector2(570,588),Vector2(RING,598)],{"grade":0.07}],
 	["Rua Galvão Bueno","cross",[Vector2(174,267),Vector2(225,325),Vector2(285,372),Vector2(335,430),Vector2(340,500)],{"grade":0.11}],
-	["Rua Conselheiro Furtado","secondary",[Vector2(72,88),Vector2(139,137),Vector2(229,221),Vector2(281,279),Vector2(341,339),Vector2(411,395),Vector2(520,448),Vector2(RING,490)],{}],
+	["Rua Conselheiro Furtado","secondary",[Vector2(72,88),Vector2(139,137),Vector2(229,221),Vector2(281,279),Vector2(341,339),Vector2(411,395),Vector2(520,448)],{}],
 	["Rua Tamandaré","cross",[Vector2(407,287),Vector2(411,395),Vector2(430,470),Vector2(450,548)],{}],
 	["Rua Castro Alves","residential",[Vector2(520,448),Vector2(545,520),Vector2(570,588)],{}],
 	# --- across, from the Paulista to the north ------------------------------------
@@ -87,7 +87,7 @@ const STREETS := [
 	["Rua Pedroso","secondary",[Vector2(205,592),Vector2(238,535),Vector2(242,495),Vector2(245,445)],{"grade":0.09}],
 	["Rua Barão de Iguape","local",[Vector2(165,385),Vector2(225,325),Vector2(281,279),Vector2(391,161)],{}],
 	["Rua São Joaquim","secondary",[Vector2(245,445),Vector2(285,372),Vector2(341,339)],{"grade":0.09}],
-	["Rua do Lavapés","secondary",[Vector2(407,287),Vector2(525,277),Vector2(RING,285)],{}],
+	["Rua do Lavapés","secondary",[Vector2(407,287),Vector2(525,277)],{}],
 	["Rua Maria Paula","main",[Vector2(-293,298),Vector2(-223,265),Vector2(-93,231)],{}],
 	# --- the axis from west to east ------------------------------------------------
 	["Rua João Guimarães Rosa","main",[Vector2(-589,291),Vector2(-500,340)],{}],

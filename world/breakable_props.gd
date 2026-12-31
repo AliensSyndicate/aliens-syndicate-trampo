@@ -2,22 +2,23 @@ class_name BreakableProps
 extends Node3D
 ## Makes MultiMesh-instanced world props (Flora thick/tall trees, bushes, blooms;
 ## Scenery green/purple trees and palms) destructible using the exact same rule as
-## TRAMPO's sidewalk props:
-##   - Small objects (bush, bloom) fly whole on impact.
-##   - Large objects (trees, palms) break into 3 flying pieces (or topple whole
-##     when the active debris budget is full).
+## TRAMPO's sidewalk props: on impact the drawing itself is swapped for its pieces
+## (see slicer.gd), which are thrown around. The oldest debris gives way to the new.
 ## Zero RigidBody3D nodes exist at rest — only lightweight spatial grid lookups.
 
 const Mesher = preload("mesher.gd")
+const Slicer = preload("slicer.gd")
 const Ranges = preload("view/ranges.gd")
 const Tiers = preload("tiers.gd")
 
 const CELL := 12.0
-const MAX_PIECES := 45
+const MAX_PIECES := 60
+# Pedaços de um só objeto.
+const MOST := 14
 const MAX_LIFE := 20.0
 const ZERO_XFORM := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
-enum Style { GREEN_TREE, PURPLE_TREE, PALM, BUSH, BLOOM, LAMP }
+enum Style { GREEN_TREE, PURPLE_TREE, PALM, BUSH, BLOOM, LAMP, SAKURA_TREE, SUZURANTO, STALL, TORO, CART }
 
 class Entry:
 	var pos: Vector3
@@ -31,6 +32,9 @@ class Entry:
 	var targets: Array = [] # [[MultiMesh, index, original_transform], ...]
 	var nodes: Array[Node3D] = []
 	var fly_mesh: Mesh
+	# Objetos montados: [{mesh, at, size}] de cada elemento, no lugar e giro de frame.
+	var parts: Array = []
+	var frame := Transform3D.IDENTITY
 
 class Piece:
 	var body: RigidBody3D
@@ -66,10 +70,10 @@ func register(pos: Vector3, radius: float, height: float, mass: float, big: bool
 	bucket.append(e)
 	return e
 
-func attach(e: Entry, mm: MultiMesh, idx: int, xform: Transform3D) -> void:
+func attach(e: Entry, mm: MultiMesh, idx: int, xform: Transform3D, node: MultiMeshInstance3D) -> void:
 	if not e or not mm:
 		return
-	e.targets.append([mm, idx, xform])
+	e.targets.append([mm, idx, xform, node])
 
 func _hide_entry(e: Entry, hide: bool) -> void:
 	for t: Array in e.targets:
@@ -114,6 +118,64 @@ func _part_defs(style: int) -> Array:
 			head.box(Vector3.ZERO, Vector3(1.5, 0.5, 0.4), iron)
 			head.box(Vector3(0, -0.1, 0), Vector3(1.3, 0.35, 0.32), bulb)
 			defs.append({mesh=head.commit(), center=Vector3(0, 4.1, 0), size=Vector3(1.5, 0.5, 0.4)})
+		Style.SAKURA_TREE:
+			var bark := Color("573828")
+			var pink_lo := Color("b83c6b")
+			var pink_hi := Color("f2a5c3")
+			var low := Mesher.new()
+			low.box(Vector3.ZERO, Vector3(0.45, 2.2, 0.45), bark)
+			defs.append({mesh=low.commit(), center=Vector3(0, 1.1, 0), size=Vector3(0.45, 2.2, 0.45)})
+			var mid := Mesher.new()
+			mid.box(Vector3.ZERO, Vector3(0.36, 1.9, 0.36), bark)
+			defs.append({mesh=mid.commit(), center=Vector3(0, 3.0, 0), size=Vector3(0.36, 1.9, 0.36)})
+			var crown := Mesher.new()
+			crown.box(Vector3(0, -0.3, 0), Vector3(3.2, 1.8, 3.2), pink_lo)
+			crown.box(Vector3(0, 0.85, 0), Vector3(2.2, 1.3, 2.2), pink_hi)
+			defs.append({mesh=crown.commit(), center=Vector3(0, 4.9, 0), size=Vector3(2.8, 2.2, 2.8)})
+		Style.SUZURANTO:
+			var red := Color("c7221d")
+			var cream := Color("ffefc2")
+			var plinth := Color("7d7870")
+			var base := Mesher.new()
+			base.box(Vector3.ZERO, Vector3(0.36, 1.2, 0.36), plinth)
+			defs.append({mesh=base.commit(), center=Vector3(0, 0.6, 0), size=Vector3(0.36, 1.2, 0.36)})
+			var pole := Mesher.new()
+			pole.box(Vector3.ZERO, Vector3(0.22, 3.0, 0.22), red)
+			defs.append({mesh=pole.commit(), center=Vector3(0, 2.8, 0), size=Vector3(0.22, 3.0, 0.22)})
+			var top := Mesher.new()
+			top.box(Vector3(0, 0.25, 0), Vector3(2.2, 0.28, 0.22), red)
+			top.box(Vector3(-0.75, -0.15, 0), Vector3(0.36, 0.42, 0.36), cream)
+			top.box(Vector3(0.0, -0.15, 0), Vector3(0.36, 0.42, 0.36), cream)
+			top.box(Vector3(0.75, -0.15, 0), Vector3(0.36, 0.42, 0.36), cream)
+			defs.append({mesh=top.commit(), center=Vector3(0, 5.0, 0), size=Vector3(2.2, 0.85, 0.45)})
+		Style.STALL:
+			var wood_r := Color("7a241d")
+			var stripe_r := Color("d62b22")
+			var stripe_w := Color("f7f3eb")
+			var sign_b := Color("1c3b72")
+			var counter := Mesher.new()
+			counter.box(Vector3.ZERO, Vector3(2.4, 0.9, 1.0), wood_r)
+			defs.append({mesh=counter.commit(), center=Vector3(0, 0.55, 0), size=Vector3(2.4, 0.9, 1.0)})
+			var fascia := Mesher.new()
+			fascia.box(Vector3.ZERO, Vector3(2.6, 0.65, 0.22), sign_b)
+			defs.append({mesh=fascia.commit(), center=Vector3(0, 2.2, 0.4), size=Vector3(2.6, 0.65, 0.22)})
+			var roof := Mesher.new()
+			roof.box(Vector3(-0.6, 0, 0), Vector3(1.2, 0.18, 1.8), stripe_r)
+			roof.box(Vector3(0.6, 0, 0), Vector3(1.2, 0.18, 1.8), stripe_w)
+			defs.append({mesh=roof.commit(), center=Vector3(0, 3.0, 0), size=Vector3(2.4, 0.22, 1.8)})
+		Style.TORO:
+			var stone := Color("b4afa6")
+			var stone_d := Color("7d7870")
+			var glow := Color("ffd478")
+			var col_s := Mesher.new()
+			col_s.box(Vector3.ZERO, Vector3(0.42, 1.0, 0.42), stone)
+			defs.append({mesh=col_s.commit(), center=Vector3(0, 0.55, 0), size=Vector3(0.42, 1.0, 0.42)})
+			var lantern := Mesher.new()
+			lantern.box(Vector3.ZERO, Vector3(0.44, 0.42, 0.44), glow)
+			defs.append({mesh=lantern.commit(), center=Vector3(0, 1.45, 0), size=Vector3(0.44, 0.42, 0.44)})
+			var cap := Mesher.new()
+			cap.box(Vector3.ZERO, Vector3(0.95, 0.30, 0.95), stone_d)
+			defs.append({mesh=cap.commit(), center=Vector3(0, 1.9, 0), size=Vector3(0.95, 0.30, 0.95)})
 		_:
 			var bush := Mesher.new()
 			bush.box(Vector3.ZERO, Vector3(0.9, 0.75, 0.9), Color("3c8e4d") if style == Style.BUSH else Color("c96295"))
@@ -170,6 +232,7 @@ func _remember_piece(body: RigidBody3D) -> void:
 			old.node.queue_free()
 	var copy := MeshInstance3D.new()
 	copy.mesh = vis.mesh
+	copy.material_override = vis.material_override
 	copy.visibility_range_end = vis.visibility_range_end
 	add_child(copy)
 	copy.global_transform = vis.global_transform
@@ -207,6 +270,7 @@ func hit_entry(e: Entry, incoming: Vector3, origin: Vector3, car: CharacterBody3
 		return
 	e.broken = true
 	impacts += 1
+	var sources := [] if not is_inside_tree() else _sources(e)
 	_hide_entry(e, true)
 	var closing := incoming
 	if car:
@@ -221,10 +285,139 @@ func hit_entry(e: Entry, incoming: Vector3, origin: Vector3, car: CharacterBody3
 		car.jolt(-closing * loss)
 	if not is_inside_tree():
 		return
-	if e.big and pieces.size() + 3 <= MAX_PIECES:
+	if not e.parts.is_empty():
+		_scatter(e, incoming)
+	elif not sources.is_empty():
+		_shatter(e, sources, incoming)
+	elif e.big and pieces.size() + 3 <= MAX_PIECES:
 		_break_apart(e, incoming)
 	else:
 		_launch_whole(e, incoming, origin)
+
+# O que está desenhado do objeto: [{mesh, paint, at}], `at` no mundo.
+func _sources(e: Entry) -> Array:
+	var out := []
+	if not e.parts.is_empty():
+		return out
+	for t: Array in e.targets:
+		var node: MultiMeshInstance3D = t[3]
+		# Só o desenho de perto; o cartão de longe é o mesmo objeto.
+		if is_instance_valid(node) and node.visibility_range_begin <= 0.0:
+			out.append({mesh=(t[0] as MultiMesh).mesh, paint=node.material_override,
+					at=node.global_transform * (t[2] as Transform3D)})
+	var walk: Array = e.nodes.duplicate()
+	var seen := {}
+	while not walk.is_empty():
+		var n: Node = walk.pop_back()
+		if not is_instance_valid(n) or seen.has(n) or n.has_meta("no_debris"):
+			continue
+		seen[n] = true
+		walk.append_array(n.get_children())
+		var drawn := n as MeshInstance3D
+		if drawn and drawn.mesh:
+			out.append({mesh=drawn.mesh, paint=drawn.material_override, at=drawn.global_transform})
+	return out
+
+# Troca o desenho inteiro pelos seus pedaços, no mesmo lugar, e joga tudo para o lado.
+func _shatter(e: Entry, sources: Array, impact: Vector3) -> void:
+	var bits := []
+	for source: Dictionary in sources:
+		for bit: Dictionary in Slicer.cut(source.mesh, source.paint):
+			bits.append([bit, source])
+	if bits.size() > MOST:
+		bits.sort_custom(func(a: Array, b: Array) -> bool:
+			return (a[0].size as Vector3).length_squared() > (b[0].size as Vector3).length_squared())
+		bits.resize(MOST)
+	while not pieces.is_empty() and pieces.size() + bits.size() > MAX_PIECES:
+		var old: Piece = pieces.pop_front()
+		if is_instance_valid(old.body):
+			_remember_piece(old.body)
+			old.body.queue_free()
+	var direction := Vector3(impact.x, 0, impact.z).normalized()
+	if direction == Vector3.ZERO:
+		direction = Vector3.FORWARD
+	var lateral := direction.cross(Vector3.UP)
+	var speed := clampf(impact.length(), 4.0, 20.0)
+	var random := RandomNumberGenerator.new()
+	random.seed = impacts
+	var vis_end: float = Ranges.open().fragment[0]
+	for pair: Array in bits:
+		var bit: Dictionary = pair[0]
+		var at: Transform3D = pair[1].at
+		var stretch := at.basis.get_scale()
+		var body := RigidBody3D.new()
+		body.mass = maxf(1.0, e.mass / bits.size())
+		body.collision_layer = 8
+		body.collision_mask = 33
+		body.continuous_cd = true
+		body.angular_damp = 0.6
+		body.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
+		add_child(body)
+		body.global_transform = Transform3D(at.basis.orthonormalized(), at * (bit.center as Vector3))
+		var col := CollisionShape3D.new()
+		var shp := BoxShape3D.new()
+		shp.size = ((bit.size as Vector3) * stretch * 0.8).abs().max(Vector3.ONE * 0.12)
+		col.shape = shp
+		body.add_child(col)
+		var vis := MeshInstance3D.new()
+		vis.mesh = bit.mesh
+		vis.material_override = pair[1].paint
+		vis.scale = stretch
+		vis.visibility_range_end = vis_end
+		body.add_child(vis)
+		var apart := body.global_position - e.pos
+		var high := maxf(0.0, apart.y)
+		apart.y = 0.0
+		body.linear_velocity = direction * speed * random.randf_range(0.35, 0.85) + apart * random.randf_range(1.0, 2.5) \
+				+ lateral * random.randf_range(-6.0, 6.0) + Vector3.UP * (random.randf_range(2.0, 5.0) + minf(high, 6.0) * 0.9)
+		body.angular_velocity = Vector3(random.randf_range(-7, 7), random.randf_range(-7, 7), random.randf_range(-7, 7))
+		var rec := Piece.new()
+		rec.body = body
+		pieces.append(rec)
+
+# Cada elemento sai por conta própria; os destroços mais velhos cedem o lugar.
+func _scatter(e: Entry, impact: Vector3) -> void:
+	while not pieces.is_empty() and pieces.size() + e.parts.size() > MAX_PIECES:
+		var old: Piece = pieces.pop_front()
+		if is_instance_valid(old.body):
+			_remember_piece(old.body)
+			old.body.queue_free()
+	var direction := Vector3(impact.x, 0, impact.z).normalized()
+	if direction == Vector3.ZERO:
+		direction = Vector3.FORWARD
+	var lateral := direction.cross(Vector3.UP)
+	var speed := minf(impact.length(), 20.0)
+	var random := RandomNumberGenerator.new()
+	random.seed = impacts
+	var vis_end: float = Ranges.open().fragment[0]
+	for d: Dictionary in e.parts:
+		var at: Vector3 = d.at
+		var body := RigidBody3D.new()
+		body.mass = maxf(1.0, e.mass / e.parts.size())
+		body.collision_layer = 8
+		body.collision_mask = 33
+		body.continuous_cd = true
+		body.angular_damp = 0.6
+		body.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
+		add_child(body)
+		body.transform = Transform3D(e.frame.basis, e.frame * at)
+		var col := CollisionShape3D.new()
+		var shp := BoxShape3D.new()
+		shp.size = ((d.size as Vector3) * 0.85).max(Vector3.ONE * 0.16)
+		col.shape = shp
+		body.add_child(col)
+		var vis := MeshInstance3D.new()
+		vis.mesh = d.mesh
+		vis.visibility_range_end = vis_end
+		body.add_child(vis)
+		# Para fora do meio do carrinho, e mais alto o que já estava no alto.
+		var apart := Vector3((e.frame.basis * at).x, 0, (e.frame.basis * at).z)
+		body.linear_velocity = direction * speed * random.randf_range(0.3, 0.75) + apart * random.randf_range(1.5, 3.0) \
+				+ lateral * random.randf_range(-3.0, 3.0) + Vector3.UP * (random.randf_range(1.5, 4.0) + at.y * 1.3)
+		body.angular_velocity = Vector3(random.randf_range(-8, 8), random.randf_range(-8, 8), random.randf_range(-8, 8))
+		var rec := Piece.new()
+		rec.body = body
+		pieces.append(rec)
 
 func _break_apart(e: Entry, impact: Vector3) -> void:
 	var direction := Vector3(impact.x, 0, impact.z).normalized()

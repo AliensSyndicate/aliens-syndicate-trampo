@@ -4,13 +4,15 @@ extends RefCounted
 const Body = preload("../traffic_body.gd")
 const Kind = Body.Kind
 const Square = preload("../se/square.gd")
+const SignalKit = preload("../poles/signal_kit.gd")
+const Carts = preload("../carrinhos/carts.gd")
 const Streets = preload("../streets.gd")
 const MODELS := {
 	Kind.BIN:"M061", Kind.BENCH:"M112", Kind.VASE:"M123",
 	Kind.SIGN:"M127", Kind.BOOTH:"M163", Kind.CONE:"M168",
 }
 const CUSTOM := {
-	Kind.POLE:"pole_modern", Kind.SIGNAL:"signal_yellow",
+	Kind.POLE:"pole_modern",
 	Kind.BARRICADE:"barricade", Kind.BAGS:"bags_pile", Kind.CRATES:"crates_pile",
 }
 # Avenida Paulista and São Carlos do Pinhal. The shelter has a bench of its
@@ -21,6 +23,7 @@ static var enabled := not OS.get_cmdline_user_args().has("--sem-gataki")
 static var meshes: Dictionary[String,ArrayMesh] = {}
 static var custom_meshes: Dictionary[String,ArrayMesh] = {}
 static var centered_meshes: Dictionary[String,ArrayMesh] = {}
+static var carts: Array[ArrayMesh] = []
 
 static func mesh(code: String) -> ArrayMesh:
 	if not meshes.has(code):
@@ -56,7 +59,13 @@ static func centered_mesh(code: String, height: float) -> ArrayMesh:
 
 static func place(prop: Body,streets: Streets) -> void:
 	var spot: Streets.Spot = prop.spot
-	# A Praça da Sé tem os seus próprios bancos, lixeiras e carrinhos.
+	if prop.kind==Kind.SIGNAL:
+		light_post(prop,streets)
+		return
+	if prop.kind==Kind.CART:
+		cart(prop,streets)
+		return
+	# A Praça da Sé tem os seus próprios bancos e lixeiras.
 	var own := Square.prop(prop.kind,spot.at)
 	if own:
 		prop.stand_in(false)
@@ -131,6 +140,44 @@ static func place(prop: Body,streets: Streets) -> void:
 			model.add_child(post)
 		post.transform = Transform3D(basis.inverse(),basis.inverse()*Vector3(-2.05,0,0.12))
 		post.show()
+
+# The post of a traffic light: its shape and the name of its street depend on the
+# road that it rules.
+static func light_post(prop: Body,streets: Streets) -> void:
+	var plan := SignalKit.plan(prop.spot,streets)
+	prop.stand_in(false)
+	prop.native_lods = true
+	prop.parts = SignalKit.parts(plan)
+	var model := prop.model
+	model.mesh = SignalKit.mesh(plan)
+	model.lod_bias = Body.BAKED
+	model.transform = Transform3D(Basis.IDENTITY,Vector3.DOWN*(prop.size.y/2+0.015))
+	for i in 3:
+		(model.get_child(i) as MeshInstance3D).mesh = SignalKit.lenses(plan,i)
+	var plate := model.get_node("Street") as Label3D
+	plate.visible = plan.arm>0
+	if plate.visible:
+		plate.text = plan.title
+		# Long names are written smaller, so that they stay on the plate.
+		var wide := ThemeDB.fallback_font.get_string_size(plan.title,HORIZONTAL_ALIGNMENT_LEFT,-1,plate.font_size).x
+		plate.pixel_size = minf(0.0065,(SignalKit.PLATE_WIDE-0.2)/maxf(wide,1.0))
+
+# Os carrinhos de rua e de praça são os de açaí e de cachorro-quente.
+static func cart(prop: Body,streets: Streets) -> void:
+	if carts.is_empty():
+		for i in 2:
+			carts.append(Carts.load_kind(i).whole)
+	var spot: Streets.Spot = prop.spot
+	prop.stand_in(false)
+	prop.native_lods = true
+	prop.model.mesh = carts[spot.id%2]
+	prop.model.lod_bias = Carts.DETAIL
+	# O balcão vira para a rua; na Sé, para onde o desenho já olhava.
+	var basis := Basis.IDENTITY
+	var front := Vector2(prop.original.basis.z.x,prop.original.basis.z.z).normalized()
+	if not Square.holds(spot.at) and streets.kerb(spot.at+front)>streets.kerb(spot.at-front):
+		basis = Basis(Vector3.UP,PI)
+	prop.model.transform = Transform3D(basis,Vector3.DOWN*(prop.size.y/2+0.015))
 
 static func near(at: Vector2,places: Array) -> bool:
 	for point: Vector2 in places:

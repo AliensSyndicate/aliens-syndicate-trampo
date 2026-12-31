@@ -779,7 +779,7 @@ O comportamento de reclamação é humor urbano, não incentivo a perseguir pess
 
 **Atividade 15 (29/12/2026):** há um policial a pé, de uniforme azul-escuro e boné, sem brasão nem nome de corporação; as crianças usam uniforme escolar branco com faixa azul-marinho e filete vermelho; e há torcedor e torcedora dos quatro clubes, **só com as cores, sem escudo, patrocínio ou letras**. Uniformes e camisas são provisórios até chegarem as artes do idealizador.
 
-**Evento de torcida (implementado):** três em cada quatro partidas têm um, entre o 1º e o 7º minuto, com 36 torcedores de um clube juntos numa praça, por 150 s, com aviso na tela.
+**Torcedores (31/12/2026):** a concentração de torcida numa praça foi retirada a pedido do idealizador. Torcedores dos quatro clubes e do Brasil, adultos e crianças, ficam sorteados pela multidão, com as camisas das artes dele, sem escudo, patrocínio ou letras.
 
 | Grupo | Definição |
 |---|---|

@@ -183,6 +183,8 @@ func starts_here(p: Vector2) -> bool:
 		return absf(from.x)<4 and from.z<6 and from.z> -16)
 
 func allowed(q: Vector2) -> bool:
+	if Plan.DRAWN.any(func(r): return r.has_point(q)):
+		return false
 	return streets.kerb(q)>=4.4 and Soil.firm(q) and not starts_here(q)
 
 func scattered(box: Rect2,step: float) -> Array:
@@ -204,7 +206,7 @@ func plant(lines: Array,data: Data) -> void:
 	var trunks: Array[Vector2] = []
 	var count := 0
 	for park in gardens.parks:
-		if park.se:
+		if park.se or park.custom:
 			continue
 		var title := title_of(park.line)
 		var rule: Array = SQUARES.get(title,ELSEWHERE)
@@ -246,7 +248,7 @@ func plant(lines: Array,data: Data) -> void:
 # clumps.
 func open_squares(gardens: Gardens,data: Data,trunks: Array[Vector2],count: int) -> void:
 	for p: Array in Plan.PLACES:
-		if not (p[1]=="park" or p[0]=="Parque Trianon") or gardens.around(Vector2(p[2],p[3])):
+		if p[0]=="Parque Ibirapuera" or not (p[1]=="park" or p[0]=="Parque Trianon") or gardens.around(Vector2(p[2],p[3])):
 			continue
 		var half := Vector2(p[4],p[5])/2+Vector2.ONE*12
 		var box := Rect2(Vector2(p[2],p[3])-half,half*2)

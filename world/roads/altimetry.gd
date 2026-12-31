@@ -10,6 +10,7 @@ const Network = preload("network.gd")
 const Planner = preload("planner.gd")
 const Atlas = preload("atlas.gd")
 const Plan = preload("../city_plan.gd")
+const Ibirapuera = preload("../ibirapuera/layout.gd")
 # Real metres to metres of the game, and the height that becomes zero: the valley
 # of the Anhangabaú.
 const SCALE := 0.6
@@ -53,7 +54,9 @@ func solve() -> void:
 			road(e)
 		else:
 			structure(e)
-	square()
+	square(Plan.START_AREA.grow(12))
+	# O lago do Ibirapuera: água não fica em ladeira.
+	square(Rect2(Ibirapuera.LAKE-Ibirapuera.LAKE_RADII,Ibirapuera.LAKE_RADII*2))
 	for b: Array in Atlas.BROWS:
 		brow(b)
 	for i in SWEEPS:
@@ -206,8 +209,7 @@ func road(e: Dictionary) -> void:
 
 # --- the square and the slopes that break -----------------------------------
 
-func square() -> void:
-	var a: Rect2 = Plan.START_AREA.grow(12)
+func square(a: Rect2) -> void:
 	const N := 6
 	for i in N+1:
 		for j in N+1:

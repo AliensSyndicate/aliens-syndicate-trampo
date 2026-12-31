@@ -10,6 +10,14 @@ const Profile = preload("../view/profile.gd")
 const RANGE := 115.0
 const SHADES := 45.0
 const ANIMALS := [&"dog",&"pup",&"cat",&"pigeon"]
+# Supporters: the shirt goes in the thousands of the look number, and living.gdshader
+# paints it over whatever that person wears on top. 1 to 5: Corinthians, Palmeiras,
+# Sao Paulo, Santos and Brazil. Uniforms, jackets and dresses are left alone.
+const SHIRT := 1000
+const SUPPORTERS := 0.25
+const NO_SHIRT := [&"police",&"clerk",&"sweeper",&"courier",&"musician",&"grandma"]
+# The fan's cap follows the club: which of their looks has the matching one.
+const CAPS := [0,3,2,1,3]
 static var pack: Resource
 static var material: ShaderMaterial
 static var shade: ShaderMaterial
@@ -36,6 +44,21 @@ var sheet := PackedFloat32Array()
 var starts := PackedInt32Array()
 var shown := 0
 var sun := Vector2(0.37,-0.6)
+
+# The look of somebody, maybe in a supporter's shirt. Who wears one comes out of
+# their number alone, so that every player of a match sees the same.
+static func dressed(title: String,first: int,look: int,id: int) -> int:
+	if StringName(title) in ANIMALS or StringName(title) in NO_SHIRT:
+		return look
+	var draw := RandomNumberGenerator.new()
+	draw.seed = hash([title,id])
+	var fan := title=="fan" or title=="fanwoman"
+	if not fan and draw.randf()>=SUPPORTERS:
+		return look
+	var shirt := draw.randi_range(1,5)
+	if fan:
+		look = first+CAPS[shirt-1]
+	return look+shirt*SHIRT
 
 static func library() -> Array:
 	if not pack:
@@ -160,6 +183,7 @@ func draw(cam: Camera3D) -> void:
 				spot = agent.prior.lerp(spot,lag)
 				lift = lerpf(agent.prior_lift,lift,lag)
 				yaw = lerp_angle(agent.prior_yaw,yaw,lag)
+			spot += agent.nudge
 			var z := spot.y
 			var ground: Vector3
 			var high: float

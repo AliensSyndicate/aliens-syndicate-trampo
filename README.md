@@ -107,6 +107,7 @@ tools/godot --headless --import
 ```
 
 - **Que peça vai onde:** as tabelas de cada região ficam no começo de world/roads/fronts.gd, com o peso de cada peça por altura do prédio. Tudo é sorteado com semente fixa, então a cidade sai sempre igual.
+- **Estação da Luz** (world/luz): desenhada pelo próprio jogo, sobre um lote livre (OPEN_SITES, FORECOURTS e DRAWN em world/city_plan.gd): prédio com torre de 50 m, gare de 39 m de vão sobre três vias, linha a céu aberto, uma boca de túnel em cada ponta e um trem repetido nas três vias (train.gd). Os passageiros das plataformas, bancos e passarela (people.gd) são os mesmos personagens das ruas. O carro só chega até a calçada da frente.
 - **Marcos** (art/marcos): um .json por marco, exportado dos modelos de art/sp02 por art/marcos/src/export.py. WHO, em world/roads/landmarks.gd, diz para onde cada um olha e a sua altura. Os de OPEN_SITES, em world/city_plan.gd, ficam direto no chão, e o carro anda entre os pilares: landmarks.gd junta as peças do modelo que estão na altura do carro e cria um colisor para cada grupo.
 - **Detalhes:** toldos, letreiros e varandas são uma malha à parte por setor, desenhada até DETAILS (world/city.gd) vezes o LOD do perfil: 170 m no Médio.
 - **Longe:** tools/roads.gd também grava tools/masses.res, os prédios com poucas faces que tools/view.gd usa na cidade distante. Não vai para o jogo.
@@ -154,6 +155,14 @@ world/scenery.gd põe por cima dos setores a luz e o céu, as calçadas de ondas
 ```sh
 tools/godot --headless -s tools/scenery.gd
 ```
+
+### Carrinhos de açaí e cachorro-quente
+
+São 20 nas calçadas. Cada elemento é um objeto em art/carrinhos/*.glb, gerado por `art/carrinhos/src/carrinhos.py` (Blender). Parado, o carrinho é uma malha só; na batida, cada elemento voa sozinho (world/carrinhos/carts.gd e world/breakable_props.gd). Os lugares ficam em world/carrinhos/layout.gd: depois de mudar o mapa, rode `tools/godot --headless -s tools/carrinhos.gd`. O teste é `tools/godot --headless -s tests/carrinhos.gd`.
+
+### Parque Ibirapuera
+
+As três quadras do canto leste viraram uma só (a Rua do Lavapés e a Rua Conselheiro Furtado terminam antes dela). world/ibirapuera/layout.gd tem o plano (lago, alamedas, construções, árvores e portões) e park.gd desenha e põe as colisões: grade com 38 portões abertos, lago cercado (não há física de água), Oca, Auditório, marquise, obelisco, ponte decorativa, fonte, cisnes e ciclovia. O carro anda pelo parque todo; só não entra no lago.
 
 ### Praça e Catedral da Sé
 
@@ -361,6 +370,8 @@ blender --background --python art/gente/src/act.py -- bake build/vroid/elenco po
 
 Os animais continuam saindo do one.py. Depois de montar todos na mesma pasta, rode pack.py e importer.gd como acima. Licença: os modelos usam as peças do próprio VRoid Studio, exportados com uso comercial permitido e redistribuição proibida.
 
+Quatro pessoas são misturas de peças soltas (`MIXES` em art/gente/src/modular.py: corpo, cabelo, parte de cima, de baixo e sapato): bigman, bigwoman, neighbor e neighborwoman. Gere do mesmo jeito, passando a pasta dos VRM no lugar do arquivo: `... --python art/gente/src/vroid.py -- bigman build/vroid/vrm build/vroid/elenco`. A folha de texturas do pack.py (6 x 4) está cheia: outro tipo pede uma grade maior.
+
 ### Testes da multidão
 
 tests/life.gd dirige o jogo de verdade por quatro regiões do mapa (Paulista, centro velho, Sé e Baixada) e confere se há trânsito e pessoas o tempo todo, se nada aparece nem some à vista e se ninguém anda no asfalto ou dentro de paredes. `SEED=7` muda o sorteio.
@@ -460,6 +471,6 @@ As suítes de física rodam em tests/arena.gd, uma pista própria que não muda 
 
 "Jogar" abre uma partida simulada no aparelho (net/local_match.gd): nove adversários fictícios, dez minutos, classificação e resultado. A partida em rede continua existindo para quando houver um servidor, que completa a sala com os mesmos jogadores fictícios depois de `fill=30` segundos de espera.
 
-Clima (world/weather.gd) e evento de torcida (net/rally.gd) saem do sorteio da largada, iguais para todos.
+O clima (world/weather.gd) sai do sorteio da largada, igual para todos. Os torcedores ficam espalhados pela multidão: cerca de um quarto das pessoas veste a camisa do Corinthians, do Palmeiras, do São Paulo, do Santos ou do Brasil, sorteada pelo número de cada uma (world/crowd/cast.gd, desenhada por living.gdshader).
 
 As falas em português são um protótipo com vozes do macOS e não entram no git: rode `tools/voices.py` e depois `tools/godot --headless --import` antes de exportar.

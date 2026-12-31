@@ -6,6 +6,7 @@ extends Node3D
 const Streets = preload("../streets.gd")
 const Profile = preload("profile.gd")
 const Body = preload("../traffic_body.gd")
+const SignalKit = preload("../poles/signal_kit.gd")
 # Columns of art/vegetacao/tex/cards.png.
 const COLUMNS := 7.0
 const SIDE := 200.0
@@ -36,8 +37,9 @@ func lay(streets: Streets,meshes: Dictionary,talls: Array) -> void:
 	hidden.clear()
 	var groups := {}
 	for s in streets.spots:
-		if meshes.has(s.kind) and not s.gone:
-			groups.get_or_add([s.kind,floori(s.at.x/SIDE),floori(s.at.y/SIDE)],[]).append(s)
+		if (meshes.has(s.kind) or s.kind==Body.Kind.SIGNAL) and not s.gone:
+			var look := SignalKit.far_key(SignalKit.plan(s,streets)) if s.kind==Body.Kind.SIGNAL else ""
+			groups.get_or_add([s.kind,floori(s.at.x/SIDE),floori(s.at.y/SIDE),look],[]).append(s)
 	for key: Array in groups:
 		# In an order that has nothing to do with where they are: the first ones are
 		# the ones that stay when they are thinned out.
@@ -46,7 +48,7 @@ func lay(streets: Streets,meshes: Dictionary,talls: Array) -> void:
 		var p := Patch.new()
 		p.middle = (Vector2(key[1],key[2])+Vector2.ONE*0.5)*SIDE
 		p.many.transform_format = MultiMesh.TRANSFORM_3D
-		p.many.mesh = meshes[key[0]]
+		p.many.mesh = SignalKit.far(key[3]) if key[0]==Body.Kind.SIGNAL else meshes[key[0]]
 		p.many.use_custom_data = key[0]==Body.Kind.TREE
 		p.many.instance_count = spots.size()
 		p.count = spots.size()

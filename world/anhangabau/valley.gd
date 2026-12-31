@@ -60,6 +60,8 @@ var normals := PackedVector3Array()
 var inks := PackedColorArray()
 var luck := RandomNumberGenerator.new()
 var paint: StandardMaterial3D
+var breakable: BreakableProps
+var posts: Array = []
 
 func _init(drawn := true, breakable: BreakableProps = null) -> void:
 	if not breakable:
@@ -68,7 +70,8 @@ func _init(drawn := true, breakable: BreakableProps = null) -> void:
 		# Mantém somente a arquibancada de concreto sólida (camada 1);
 		# árvores e postes não usam parede estática TRUNKS=64.
 		_skate_solid(1)
-	if not drawn:
+	self.breakable = breakable
+	if not drawn and not breakable:
 		return
 	paint = make_mat()
 	luck.seed = 2020
@@ -123,6 +126,34 @@ static func viaduct_deck_y(x: float) -> float:
 		if x <= b.x:
 			return lerpf(a.y, b.y, inverse_lerp(a.x, b.x, x))
 	return VIADUCT_POINTS[-1].y
+
+# O que foi desenhado desde `from` é um objeto só, que se desfaz na batida.
+func own(from: int, base: Vector3, radius: float, height: float, mass: float, material: Material = null) -> BreakableProps.Entry:
+	if not breakable or points.size() <= from:
+		return null
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	var local := PackedVector3Array()
+	for i in range(from, points.size()):
+		local.append(points[i] - base)
+	arr[Mesh.ARRAY_VERTEX] = local
+	arr[Mesh.ARRAY_NORMAL] = normals.slice(from)
+	arr[Mesh.ARRAY_COLOR] = inks.slice(from)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = base
+	node.material_override = material if material else paint
+	node.visibility_range_end = SEEN
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(node)
+	points.resize(from)
+	normals.resize(from)
+	inks.resize(from)
+	var entry := breakable.register(base, radius, height, mass, true, BreakableProps.Style.LAMP)
+	entry.nodes.append(node)
+	return entry
 
 func _skate_solid(layer: int) -> void:
 	var body := StaticBody3D.new()
@@ -332,9 +363,11 @@ func esplanade() -> void:
 func lampposts() -> void:
 	var yaw := Layout.yaw()
 	var inward_dir := Basis(Vector3.UP, yaw)
+	posts.clear()
 	for item: Array in Layout.lampposts():
 		var at := deck(item[0])
 		var side: float = item[1]
+		var from := points.size()
 		# Pedestal cônico chanfrado de concreto claro (2,6 m de altura)
 		tube(at, at + Vector3.UP * 0.22, 0.72, 0.68, PLINTH_D, 8)
 		tube(at + Vector3.UP * 0.22, at + Vector3.UP * 2.55, 0.62, 0.36, PLINTH, 8)
@@ -348,35 +381,39 @@ func lampposts() -> void:
 		# Chanfro no joelho do braço
 		var knee_off := inward_dir * Vector3(-side * 0.35, 14.0, 0.0)
 		box(at + knee_off, Vector3(0.65, 0.65, 0.44), LAMP_DARK, yaw)
+		posts.append(own(from, at, 0.6, 14.5, 400.0))
 
 func lamp_glows() -> void:
 	var yaw := Layout.yaw()
 	var b := Basis(Vector3.UP, yaw)
-	for item: Array in Layout.lampposts():
-		var at := deck(item[0])
-		var side: float = item[1]
-		var bar_off := b * Vector3(-side * 2.1, 14.18, 0.0)
-		box(at + bar_off, Vector3(2.8, 0.08, 0.30), LAMP_GLOW, yaw)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = points
-	arr[Mesh.ARRAY_NORMAL] = normals
-	arr[Mesh.ARRAY_COLOR] = inks
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var glow := make_mat()
 	glow.emission_enabled = true
 	glow.emission = Color("ffc85c")
 	glow.emission_energy_multiplier = 1.65
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = glow
-	node.visibility_range_end = SEEN
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-	points = PackedVector3Array()
-	normals = PackedVector3Array()
-	inks = PackedColorArray()
+	var items := Layout.lampposts()
+	for i in items.size():
+		var at := deck(items[i][0])
+		var side: float = items[i][1]
+		var bar_off := b * Vector3(-side * 2.1, 14.18, 0.0)
+		box(at + bar_off, Vector3(2.8, 0.08, 0.30), LAMP_GLOW, yaw)
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = points
+		arr[Mesh.ARRAY_NORMAL] = normals
+		arr[Mesh.ARRAY_COLOR] = inks
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		node.material_override = glow
+		node.visibility_range_end = SEEN
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		if i < posts.size() and posts[i]:
+			posts[i].nodes.append(node)
+		points = PackedVector3Array()
+		normals = PackedVector3Array()
+		inks = PackedColorArray()
 
 # --- arquibancada e pista de skate em granito rosa ----------------------------
 
@@ -512,6 +549,7 @@ func planter_box(at: Vector3, w: float, d: float) -> void:
 	box(at + Vector3.UP * 0.30, Vector3(w - 0.45, 0.32, d - 0.45), SOIL, yaw)
 
 func stylized_tree(at: Vector3, palette: Array, sc: float) -> void:
+	var from := points.size()
 	var fork := at + Vector3(luck.randf_range(-0.3, 0.3), 2.8 * sc, luck.randf_range(-0.3, 0.3))
 	tube(at - Vector3.UP * 0.15, at + Vector3.UP * 0.65 * sc, 0.62 * sc, 0.40 * sc, BARK, 8, false)
 	tube(at + Vector3.UP * 0.60 * sc, fork, 0.40 * sc, 0.30 * sc, BARK, 8)
@@ -528,8 +566,10 @@ func stylized_tree(at: Vector3, palette: Array, sc: float) -> void:
 			var rad := luck.randf_range(0.8, 1.45) * sc
 			clump(h + Vector3(cos(ang) * rad, luck.randf_range(-0.2, 0.65) * sc, sin(ang) * rad),
 				luck.randf_range(0.75, 1.15) * sc, palette[2 if i % 2 == 0 else 0], 0.72)
+	own(from, at, 0.62 * sc, 8.0 * sc, 220.0)
 
 func palm_tree(at: Vector3, tall := 1.0) -> void:
+	var mark := points.size()
 	var h := luck.randf_range(8.5, 10.2) * tall
 	var lean := Vector3(luck.randf_range(-0.7, 0.7), 0.0, luck.randf_range(-0.7, 0.7))
 	var rings := 10
@@ -560,8 +600,10 @@ func palm_tree(at: Vector3, tall := 1.0) -> void:
 				for o: float in [1.0, -1.0]:
 					tri(from, to, tip, ink, Vector3.UP * o)
 			from = to
+	own(mark, at, 0.4, h, 220.0)
 
 func red_shrub(at: Vector3) -> void:
+	var from := points.size()
 	for i in 12:
 		var a := i * TAU / 12.0 + luck.randf_range(-0.15, 0.15)
 		var lean := luck.randf_range(0.35, 0.85)
@@ -572,6 +614,7 @@ func red_shrub(at: Vector3) -> void:
 		for o: float in [1.0, -1.0]:
 			tri(at, mid - side, mid + side, ink, Vector3.UP * o)
 			tri(mid - side, tip, mid + side, ink.lightened(0.12), Vector3.UP * o)
+	own(from, at, 0.5, 1.2, 10.0)
 
 # --- fonte seca interativa com jatos d'água animados --------------------------
 

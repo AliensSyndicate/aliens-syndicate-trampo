@@ -59,7 +59,8 @@ var breakable: BreakableProps
 
 func _init(drawn := true, br: BreakableProps = null) -> void:
 	breakable = br
-	if not drawn:
+	# Sem tela só se monta o que pode ser derrubado.
+	if not drawn and not br:
 		return
 	luck.seed = 1891
 	paint = StandardMaterial3D.new()
@@ -185,6 +186,29 @@ func add_crown(center: Vector3, r: float, palette: Array, flat := 0.8) -> void:
 			normals.append(norms[idx])
 			inks.append(col)
 
+# O que foi desenhado desde `from` é um objeto só: fica inteiro até a batida, e
+# então se desfaz em pedaços (world/breakable_props.gd).
+func own(from: int, base: Vector3, radius: float, height: float, mass: float, seen := SEEN, shadows := true) -> void:
+	if not breakable or points.size() <= from:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(from, points.size()):
+		st.set_color(inks[i])
+		st.set_normal(normals[i])
+		st.add_vertex(points[i] - base)
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.position = base
+	node.material_override = paint
+	node.visibility_range_end = seen
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	points.resize(from)
+	normals.resize(from)
+	inks.resize(from)
+	breakable.register(base, radius, height, mass, true, BreakableProps.Style.LAMP).nodes.append(node)
+
 func commit(seen: float, shadows: bool) -> void:
 	if points.is_empty():
 		return
@@ -261,8 +285,10 @@ func build_median_planters() -> void:
 				var w := luck.randf_range(1.9, 2.9)
 				var col: Color = SHRUB[luck.randi() % SHRUB.size()]
 				var col_top: Color = SHRUB[2]
+				var from := points.size()
 				add_box(Vector3(bx, by + 0.08 + h * 0.36, z), Vector3(w, h, 0.46), col)
 				add_box(Vector3(bx, by + 0.10 + h * 0.72, z), Vector3(w * 0.72, h * 0.32, 0.38), col_top)
+				own(from, Vector3(bx, by, z), w * 0.4, h, 20.0, SEEN, false)
 				bx += luck.randf_range(2.2, 3.3)
 
 # --- postes modernos duplos e pórticos de semáforo ----------------------------
@@ -275,17 +301,21 @@ func build_lamps_and_signals() -> void:
 			for z: float in [675.2, 701.0]:
 				var p := foot(x, z)
 				var side := -1.0 if z < CENTER_Z else 1.0
+				var from := points.size()
 				add_cyl(p, 0.14, 0.10, 7.6, 6, STEEL)
 				add_box(p + Vector3(0, 7.6, -side * 1.15), Vector3(0.18, 0.16, 2.4), STEEL)
 				add_box(p + Vector3(0, 7.52, -side * 2.1), Vector3(0.45, 0.14, 0.9), STEEL_L)
 				add_box(p + Vector3(0, 7.42, -side * 2.1), Vector3(0.32, 0.06, 0.65), WARM_GLOW)
+				own(from, p, 0.3, 7.6, 180.0, SEEN, false)
 			# Poste baixo duplo no canteiro central (como imagens 2 e 3)
 			if int(roundi(x)) % 56 == 0:
 				var mp := foot(x, CENTER_Z - 1.62)
+				var from := points.size()
 				add_cyl(mp, 0.11, 0.08, 6.2, 6, STEEL_L)
 				add_box(mp + Vector3(0, 6.2, 0), Vector3(0.18, 0.14, 2.0), STEEL_L)
 				for ds: float in [-0.88, 0.88]:
 					add_box(mp + Vector3(0, 6.1, ds), Vector3(0.42, 0.12, 0.52), WARM_GLOW)
+				own(from, mp, 0.3, 6.2, 150.0, SEEN, false)
 		x += 28.0
 
 	# Pórticos de semáforo nos principais cruzamentos (como imagem 1)
@@ -293,6 +323,7 @@ func build_lamps_and_signals() -> void:
 		var sx := jx - 13.0
 		var sz := 675.4
 		var p := foot(sx, sz)
+		var from := points.size()
 		add_cyl(p, 0.18, 0.14, 6.1, 6, STEEL)
 		add_box(p + Vector3(0, 5.9, 3.6), Vector3(0.16, 0.16, 7.2), STEEL)
 		# Cabeça do semáforo
@@ -300,6 +331,7 @@ func build_lamps_and_signals() -> void:
 		add_box(p + Vector3(0.38, 5.92, 6.2), Vector3(0.08, 0.28, 0.28), SIG_RED)
 		add_box(p + Vector3(0.38, 5.50, 6.2), Vector3(0.08, 0.28, 0.28), SIG_AMBER)
 		add_box(p + Vector3(0.38, 5.08, 6.2), Vector3(0.08, 0.28, 0.28), SIG_GREEN)
+		own(from, p, 0.35, 6.1, 260.0, SEEN, false)
 
 # --- balizadores do MASP, abrigos de ônibus e bancas listradas -----------------
 
@@ -317,21 +349,25 @@ func build_bus_shelters() -> void:
 		var sz: float = info[1]
 		var side: float = info[2]
 		var p := foot(sx, sz)
+		var from := points.size()
 		add_box(p + Vector3(0, 2.75, 0), Vector3(6.2, 0.16, 1.9), STEEL)
 		for dx: float in [-2.8, 0.0, 2.8]:
 			add_box(p + Vector3(dx, 1.35, -side * 0.75), Vector3(0.14, 2.7, 0.14), STEEL)
 		add_box(p + Vector3(0, 1.35, -side * 0.78), Vector3(5.6, 2.3, 0.06), Color("8cb8d9"))
 		add_box(p + Vector3(0, 0.52, -side * 0.25), Vector3(3.6, 0.14, 0.48), Color("96633d"))
+		own(from, p, 2.2, 2.8, 250.0)
 
 func build_kiosks() -> void:
 	for info in [[-575.0, 704.2], [-330.0, 670.5], [275.0, 670.5]]:
 		var p := foot(info[0], info[1])
+		var from := points.size()
 		add_box(p + Vector3(0, 1.15, 0), Vector3(3.4, 2.3, 2.4), WHITE)
 		# Toldo listrado vermelho e branco (como imagem 1)
 		for i in 7:
 			var col := RED_ANT if i % 2 == 0 else WHITE
 			add_box(p + Vector3(-1.5 + i * 0.5, 2.48, 0), Vector3(0.5, 0.42, 2.8), col)
 		add_box(p + Vector3(0, 1.1, 1.24), Vector3(2.8, 1.2, 0.12), Color("395870"))
+		own(from, p, 1.6, 2.6, 220.0)
 
 # --- árvores e jacarandás nas calçadas amplas ---------------------------------
 
@@ -354,11 +390,13 @@ func _street_tree(x: float, z: float, jacaranda: bool) -> void:
 	var h := luck.randf_range(5.4, 7.6)
 	var r := luck.randf_range(2.3, 3.2)
 	add_box(p + Vector3(0, 0.08, 0), Vector3(1.6, 0.16, 1.6), CONC_D)
+	var from := points.size()
 	add_cyl(p, 0.24, 0.16, h * 0.62, 6, TRUNK)
 	var pal := PURPLE if jacaranda else GREEN
 	add_crown(p + Vector3(0, h, 0), r, pal, 0.74)
 	add_crown(p + Vector3(r * 0.48, h - 0.55, luck.randf_range(-0.5, 0.5)), r * 0.70, pal, 0.76)
 	add_crown(p + Vector3(-r * 0.42, h - 0.35, luck.randf_range(-0.5, 0.5)), r * 0.64, pal, 0.78)
+	own(from, p, 0.4, h, 220.0)
 
 # --- Parque Trianon (lado sul, exatamente em frente ao MASP) ------------------
 
@@ -391,14 +429,17 @@ func build_trianon_park() -> void:
 			var p := foot(ox, oz)
 			var h := luck.randf_range(9.5, 16.5)
 			var r := luck.randf_range(3.8, 5.6)
+			var from := points.size()
 			add_cyl(p, 0.38, 0.24, h * 0.65, 6, TRUNK)
 			add_crown(p + Vector3(0, h, 0), r, GREEN, 0.8)
+			own(from, p, 0.55, h, 260.0)
 			if luck.randf() < 0.25:
 				_palm(ox + 2.0, oz - 1.5, luck.randf_range(9.0, 14.0))
 		tx += 9.5
 
 func _palm(x: float, z: float, h: float) -> void:
 	var p := foot(x, z)
+	var from := points.size()
 	add_cyl(p, 0.22, 0.14, h, 6, Color("8a6a4f"))
 	var top := p + Vector3(0, h, 0)
 	for i in 7:
@@ -408,6 +449,7 @@ func _palm(x: float, z: float, h: float) -> void:
 		var mid := top.lerp(tip, 0.5)
 		var turn := Basis(Vector3.UP, -ang)
 		add_box(mid, Vector3(3.4, 0.12, 0.62), PALM_LEAF[i % PALM_LEAF.size()], turn * Basis(Vector3.BACK, -0.25))
+	own(from, p, 0.36, h, 200.0)
 
 # --- Estação Brigadeiro (pavilhão de vidro + placa + escadas rolantes) --------
 

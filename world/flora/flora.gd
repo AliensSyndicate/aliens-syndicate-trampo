@@ -8,6 +8,7 @@ const Kind = preload("../traffic_body.gd").Kind
 const BreakableProps = preload("../breakable_props.gd")
 const AnhangabauLayout = preload("../anhangabau/layout.gd")
 const LiberdadeLayout = preload("../liberdade/layout.gd")
+const FeiraLayout = preload("../feira/layout.gd")
 # A tall tree of the street is a thick one drawn narrower and higher: its trunk leaves
 # room on the sidewalk.
 const TALL := Vector3(0.55,1.45,0.55)
@@ -29,6 +30,16 @@ static func sow(streets: Streets) -> void:
 	var d := open()
 	if streets.has_meta("sown"):
 		return
+	for s: Streets.Spot in streets.spots:
+		if s.kind == Kind.TREE and LiberdadeLayout.clears_any(s.at):
+			s.gone = true
+			var bucket: Array = streets.spot_cells.get(Streets.cell(s.at,Streets.CELL),[])
+			bucket.erase(s)
+	# Na feira livre não nasce árvore, banco nem roda de conversa no meio das bancas.
+	for s: Streets.Spot in streets.spots:
+		if FeiraLayout.PAD_RECT.grow(1.0).has_point(s.at):
+			s.gone = true
+			streets.spot_cells.get(Streets.cell(s.at,Streets.CELL),[]).erase(s)
 	if d.spots!=streets.spots.size():
 		push_warning("flora.res is older than the streets: run tools/flora.gd")
 		return
@@ -47,7 +58,7 @@ static func sow(streets: Streets) -> void:
 		s.loop = int(d.grove[i+3])
 		s.index = int(d.grove[i+4])
 		s.light = -1
-		if LiberdadeLayout.clears_any(s.at):
+		if LiberdadeLayout.clears_any(s.at) or FeiraLayout.clears_any(s.at):
 			s.gone = true
 			streets.spots.append(s)
 			continue
@@ -71,7 +82,7 @@ func _init(drawn := true, breakable: BreakableProps = null) -> void:
 		var entry_groups := {}
 		for i in range(0,list.size(),5):
 			var at2 := Vector2(list[i],list[i+2])
-			if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2):
+			if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2) or FeiraLayout.clears_any(at2):
 				continue
 			var at := Vector3(list[i],list[i+1],list[i+2])
 			var sc: float = list[i+4]
@@ -106,6 +117,7 @@ func draw(mesh: Mesh,frames: Array,from: float,to: float,shadows: bool,breakable
 	var middle := Vector3.ZERO
 	for f: Transform3D in frames:
 		middle += f.origin/frames.size()
+	var node := MultiMeshInstance3D.new()
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.mesh = mesh
@@ -114,8 +126,7 @@ func draw(mesh: Mesh,frames: Array,from: float,to: float,shadows: bool,breakable
 		var local_xf := Transform3D(frames[i].basis,frames[i].origin-middle)
 		many.set_instance_transform(i,local_xf)
 		if breakable and i < ents.size() and ents[i] != null:
-			breakable.attach(ents[i], many, i, local_xf)
-	var node := MultiMeshInstance3D.new()
+			breakable.attach(ents[i], many, i, local_xf, node)
 	node.multimesh = many
 	node.position = middle
 	node.visibility_range_begin = from
