@@ -26,7 +26,7 @@ ON_HEAD = ("straw", "beret", "beanie", "cap", "helmet", "glasses")
 # How far above the top of the hair the top of each hat ends up, in metres.
 HATS = dict(straw=.028, beret=.012, beanie=.012, cap=.016)
 # VRoid draws every body from the same mould: width of the trunk and size of the head.
-GIRTH = dict(uncle=1.34, grandma=1.2, cook=1.1, runner=1.06, sweeper=1.06, grandpa=1.05, police=1.05, girl=1.08, boy=1.05,
+GIRTH = dict(uncle=1.34, grandma=1.2, cook=1.1, runner=1.06, sweeper=1.06, grandpa=1.05, police=1.05, policewoman=1.02, girl=1.08, boy=1.05,
              skater=.94, student=.95, musician=.95)
 HEAD = dict(boy=1.22, girl=1.24, student=1.03, grandma=1.03)
 # Triangles of each level of detail.
@@ -487,6 +487,164 @@ def dress(role, figure, pieces, parts, joints, scale):
             joints[name] = joints[anchor] + (np.array(figure.J[name]) - np.array(figure.J[anchor])) * scale
     return levels, page
 
+def text_mask(text, out_w, out_h, bold_paths=("/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Black.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")):
+    """Rasterizes bold sans-serif text into an anti-aliased float32 mask (out_h, out_w) in [0, 1], row 0 = bottom."""
+    curve = bpy.data.curves.new("u_txt", "FONT")
+    curve.body = text
+    curve.align_x = "CENTER"
+    curve.align_y = "CENTER"
+    curve.resolution_u = 6
+    curve.space_character = 0.96
+    for fp in bold_paths:
+        if os.path.exists(fp):
+            curve.font = bpy.data.fonts.load(fp, check_existing=True)
+            break
+    ob = bpy.data.objects.new("u_txt", curve)
+    bpy.context.collection.objects.link(ob)
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = ob.evaluated_get(dg).to_mesh()
+    me.calc_loop_triangles()
+    pts = np.array([v.co[:2] for v in me.vertices], dtype=np.float32)
+    tris = np.array([t.vertices for t in me.loop_triangles], dtype=np.int32)
+    ob.evaluated_get(dg).to_mesh_clear()
+    bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.data.curves.remove(curve)
+    lo, hi = pts.min(0), pts.max(0)
+    span = np.maximum(hi - lo, 1e-6)
+    # Fill the target box cleanly (sporty condensed sans-serif look like the uniform).
+    ss = 4
+    sw, sh = out_w * ss, out_h * ss
+    sx = (sw - 2 * ss) / span[0]
+    sy = (sh - 2 * ss) / span[1]
+    uv = pts - (lo + hi) * 0.5
+    uv[:, 0] = (uv[:, 0] * sx + sw * 0.5) / sw
+    uv[:, 1] = (uv[:, 1] * sy + sh * 0.5) / sh
+    # Rasterize onto square buffer max(sw, sh) so sculpt.raster works directly.
+    sq = max(sw, sh)
+    uv_sq = np.stack([uv[:, 0] * (sw / sq), uv[:, 1] * (sh / sq)], 1).astype(np.float32)
+    who, _ = raster(tris, uv_sq[tris], sq)
+    hit = (who[:sh, :sw] >= 0).astype(np.float32)
+    return hit.reshape(out_h, ss, out_w, ss).mean((1, 3))
+
+def paint_school_uniform(page, parts, paged, role):
+    """Paints the Sao Paulo municipal school uniform on boy and girl:
+    white raglan tee with navy crew collar, 'SP' on left chest, 'PREFEITURA' on back;
+    navy shorts with royal blue double side stripes down both outer seams."""
+    top = parts["top"]
+    top_corners = paged["top"].reshape(-1, 3, 2)
+    who, bary = raster(np.arange(len(top.p)).reshape(-1, 3), top_corners, SIZE)
+    ys, xs = np.nonzero(who >= 0)
+    tri, b = who[ys, xs], bary[ys, xs]
+    at = np.einsum("nk,nkj->nj", b, top.p.reshape(-1, 3, 3)[tri])
+    no = np.einsum("nk,nkj->nj", b, top.n.reshape(-1, 3, 3)[tri])
+    # Clean crisp white shirt body (removes dark VRoid hem line while keeping soft folds).
+    lum = np.clip(page[ys, xs, 0], .47, .53)
+    navy = np.zeros(len(ys), dtype=np.float32)
+    seam_accent = np.zeros(len(ys), dtype=np.float32)
+    # Shirt torso extents from the actual mesh.
+    mid_mask = (np.abs(at[:, 0]) < .095) & (at[:, 1] > .55)
+    y_top = float(np.percentile(at[mid_mask, 1], 99.5))
+    y_hem = float(np.percentile(at[mid_mask, 1], 1.0))
+    span_y = max(.25, y_top - y_hem)
+    front_m = (no[:, 2] > .30) & (at[:, 1] > y_hem + .04)
+    back_m = (no[:, 2] < -.30) & (at[:, 1] > y_hem + .04)
+    # Smooth curved navy crew-neck collar ring (no jagged UV edge artifacts).
+    f_neck = front_m & (np.abs(at[:, 0]) < .025)
+    b_neck = back_m & (np.abs(at[:, 0]) < .025)
+    y_nf = float(at[f_neck, 1].max()) if f_neck.any() else y_top - .02
+    y_nb = float(at[b_neck, 1].max()) if b_neck.any() else y_top
+    f_side = front_m & (np.abs(np.abs(at[:, 0]) - .048) < .012)
+    b_side = back_m & (np.abs(np.abs(at[:, 0]) - .048) < .012)
+    y_sf = float(at[f_side, 1].max()) if f_side.any() else y_top
+    y_sb = float(at[b_side, 1].max()) if b_side.any() else y_top
+    # Elliptical rib band hugging the neck opening on front, back and shoulder edge.
+    def crew_collar(mask, y_center, y_shoulder, rx, ry, band):
+        if not mask.any():
+            return np.zeros(len(ys), dtype=np.float32)
+        cy_e = max(y_shoulder + .004, y_center + ry * .92)
+        d_norm = np.hypot(at[:, 0] / rx, (at[:, 1] - cy_e) / ry)
+        edge_inner = 1.0
+        edge_outer = 1.0 + band / max(rx, ry) * 1.15
+        # Soft anti-aliased edge for crisp ribbed crew neck.
+        on_band = mask & (at[:, 1] >= y_center - band * 1.45) & (np.abs(at[:, 0]) <= rx + band * 1.3) & (d_norm <= edge_outer)
+        # Also include the very top collar rim pixels around the neck hole.
+        rim = mask & (np.abs(at[:, 0]) <= rx * 1.08) & (at[:, 1] >= y_shoulder - band * .85) & (d_norm >= .72) & (d_norm <= edge_outer)
+        return np.where(on_band | rim, 1.0, 0.0).astype(np.float32)
+    navy = np.maximum(navy, crew_collar(no[:, 2] >= 0.0, y_nf, y_sf, rx=.052, ry=.036, band=.015))
+    navy = np.maximum(navy, crew_collar(no[:, 2] < 0.0, y_nb, y_sb, rx=.052, ry=.022, band=.014))
+    # Subtle raglan seams sloping from collar edges to armpits on front and back.
+    for side_m, y_col in ((front_m, y_sf), (back_m, y_sb)):
+        t_y = np.clip((y_col - at[:, 1]) / (span_y * .32), 0.0, 1.0)
+        x_line = .056 + t_y * .048
+        on_raglan = side_m & (at[:, 1] <= y_col + .004) & (at[:, 1] >= y_col - span_y * .30) & (np.abs(np.abs(at[:, 0]) - x_line) < .0022)
+        seam_accent = np.maximum(seam_accent, on_raglan.astype(np.float32) * .65)
+    # Stamp crisp 3D-projected text on front and back torso.
+    def stamp(mask, text, cx, cy, half_w, half_h, flip_x=False):
+        if not mask.any():
+            return
+        w_px = max(32, int(round(half_w * 2 * 1000)))
+        h_px = max(24, int(round(half_h * 2 * 1000)))
+        bm = text_mask(text, w_px, h_px)
+        dx = at[mask, 0] - cx
+        if flip_x:
+            dx = -dx
+        dy = at[mask, 1] - cy
+        inside = (np.abs(dx) <= half_w) & (np.abs(dy) <= half_h)
+        if not inside.any():
+            return
+        u = np.clip(((dx[inside] + half_w) / (2 * half_w) * (w_px - 1)).round().astype(int), 0, w_px - 1)
+        v = np.clip(((dy[inside] + half_h) / (2 * half_h) * (h_px - 1)).round().astype(int), 0, h_px - 1)
+        idx = np.nonzero(mask)[0][inside]
+        navy[idx] = np.maximum(navy[idx], bm[v, u])
+    # Front "SP": wearer's left chest (+x, viewer's right when looking at front).
+    stamp(front_m, "SP", cx=.052, cy=y_hem + span_y * .69, half_w=.026, half_h=.021, flip_x=False)
+    # Back "PREFEITURA": centered across upper-mid back (clear of girl's hair and sleeves).
+    back_cy = y_hem + span_y * (.57 if role == "girl" else .68)
+    back_hw = .076 if role == "girl" else .086
+    stamp(back_m, "PREFEITURA", cx=0.0, cy=back_cy, half_w=back_hw, half_h=.023, flip_x=True)
+    # Write shirt channels: r = crisp white shading, g = navy, b = raglan seam.
+    # For pixels covered by navy (collar/text), use neutral luminance .5 so navy keeps true color.
+    out_lum = lum * (1.0 - navy) + .50 * navy
+    page[ys, xs, 0] = out_lum
+    page[ys, xs, 1] = navy
+    page[ys, xs, 2] = seam_accent * (1.0 - navy)
+    page[ys, xs, 3] = 0.0
+    # --- Shorts (region "legs"): dark navy with bright royal blue double outer side stripes ---
+    if "legs" in parts:
+        legs = parts["legs"]
+        leg_corners = paged["legs"].reshape(-1, 3, 2)
+        wl, bl = raster(np.arange(len(legs.p)).reshape(-1, 3), leg_corners, SIZE)
+        yl, xl = np.nonzero(wl >= 0)
+        tl, br = wl[yl, xl], bl[yl, xl]
+        atl = np.einsum("nk,nkj->nj", br, legs.p.reshape(-1, 3, 3)[tl])
+        # Outer seam of both legs along center z ~ 0 (smooth continuous line with no normal seam zigzag).
+        outer = np.abs(atl[:, 0]) > .072
+        az = np.abs(atl[:, 2])
+        stripe = outer & ((az >= .0038) & (az <= .0140))
+        # Crisp navy shading + bright royal blue double stripes.
+        ll = np.clip(page[yl, xl, 0], .45, .54)
+        sm = stripe.astype(np.float32)
+        page[yl, xl, 0] = ll * (1.0 - sm) + .50 * sm
+        page[yl, xl, 1] = sm
+        page[yl, xl, 2] = 0.0
+        page[yl, xl, 3] = 0.0
+    # Keep edge pixels cleanly padded around top & legs UV islands.
+    used = np.zeros((SIZE, SIZE), dtype=bool)
+    used[ys, xs] = True
+    if "legs" in parts:
+        used[yl, xl] = True
+    for _ in range(3):
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            take = np.roll(used, step, axis) & ~used
+            # Only bleed inside the top/legs tiles (rows 512..768).
+            band = np.zeros_like(take)
+            band[512:768, :] = True
+            take &= band
+            page[take] = np.roll(page, step, axis)[take]
+            used |= take
+    return page
+
 def build(role, path, out):
     from cast import CAST
     from motion import HEIGHT
@@ -528,6 +686,8 @@ def build(role, path, out):
         parts[kind].n = np.where(n[:, 2:] > 0, flat / np.linalg.norm(flat, axis=1, keepdims=True), n).astype(np.float32)
     paged = {kind: cells(part, kind) for kind, part in parts.items() if kind not in PAINTED}
     page = paint(parts, images, paged)
+    if role in ("boy", "girl"):
+        page = paint_school_uniform(page, parts, paged, role)
     if "skin" in parts:
         paged["skin"] = uncovered(parts, paged["skin"])
     # Skin moves in and cloth out a little, so that the body does not show through
@@ -570,6 +730,9 @@ def build(role, path, out):
             for key in ("p", "n", "uv", "ids", "w", "region"):
                 level[key] = np.concatenate([level[key], worn[key].astype(level[key].dtype)])
             level["t"] = np.concatenate([level["t"], worn["t"].astype(level["t"].dtype) + base])
+    if role in ("police", "policewoman"):
+        import police_gear
+        police_gear.apply(levels, page, parts, paged, joints)
     if role != "wheels":
         import props
         props.add(levels, page, BONES, max(.8, levels[0]["p"][:, 1].max() / 1.78))

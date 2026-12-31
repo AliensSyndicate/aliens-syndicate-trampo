@@ -5,7 +5,7 @@ import numpy as np
 import bpy
 from cast import CAST
 
-SIZE, ACROSS, DOWN, ROWS, STEP = 1024, 6, 4, 2048, 57
+SIZE, ACROSS, DOWN, ROWS, STEP = 1024, 6, 5, 2048, 57
 BEASTS = ["dog", "pup", "cat", "pigeon"]
 
 def spread(page, used, rounds=10):

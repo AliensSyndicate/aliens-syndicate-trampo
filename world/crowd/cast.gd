@@ -15,7 +15,7 @@ const ANIMALS := [&"dog",&"pup",&"cat",&"pigeon"]
 # Sao Paulo, Santos and Brazil. Uniforms, jackets and dresses are left alone.
 const SHIRT := 1000
 const SUPPORTERS := 0.25
-const NO_SHIRT := [&"police",&"clerk",&"sweeper",&"courier",&"musician",&"grandma"]
+const NO_SHIRT := [&"police",&"policewoman",&"clerk",&"sweeper",&"courier",&"musician",&"grandma",&"boy",&"girl"]
 # The fan's cap follows the club: which of their looks has the matching one.
 const CAPS := [0,3,2,1,3]
 static var pack: Resource

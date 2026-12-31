@@ -307,21 +307,22 @@ def uniform_shirt(fig):
         i.accent = over(i.accent, (np.abs(p[:, 1] - fig.at(.69)) < .006) * 1.0)
     return paint
 
-SCHOOL = ["f4f5f7 1f3f8f c8262c"]
+SCHOOL = ["f4f5f7 111c46 d8dde8"]
+SCHOOL_SHORTS = ["151c34 1e479b 151c34"]
 
 def boy():
     f = Figure(1.24, "m", head=.95, legs=.465, shoulders=.95, chest=1.0, waist=1.10, belly=.012, arm=1.0, leg=1.04, neck=.72, face=dict(kid=1, eye=1.42, nose=.72, brow=.75, jaw=.92, smile=1.0, lips=.4, **FULL))
     tee = shirt(f, .014, -.12, .85, hang=1.0, paint=uniform_shirt(f))
     return f, [skin_head(f), skin_arms(f, .75, 280), skin_legs(f, .7), tee, trousers(f, end=.85, wide=.030, waist=.16, tris=340),
-               socks(f, 1.72, 90), shoes(f), hair(f, scalp(.035, .30), 200), cap(f), backpack(f, [tee], size=(.15, .20, .08), tris=230)], looks(7, shift=1,
-        top=SCHOOL, legs=["1d2a52 ffffff ffffff"], shoes=["f4f0e8 2f7fd0 ffffff", "d8432f ffffff ffffff"],
+               socks(f, 1.72, 90), shoes(f), hair(f, scalp(.035, .30), 200), cap(f)], looks(7, shift=1,
+        top=SCHOOL, legs=SCHOOL_SHORTS, shoes=["f4f0e8 2f7fd0 ffffff", "d8432f ffffff ffffff"],
         extra=["2f7fd0 f2c33c ffffff", "d8432f f7f2e6 ffffff", "2a2d38 3ad0a0 ffffff"], gear=["3aa86a f2c33c ffffff", "7a4fb5 f0b7c8 ffffff", "f07a2e 2a2d38 ffffff"])
 
 def girl():
     f = Figure(1.18, "f", head=.94, legs=.465, shoulders=1.02, chest=1.12, waist=1.34, hips=.98, arm=1.08, leg=1.05, neck=.72, face=dict(kid=1, eye=1.48, lash=.6, nose=.66, brow=.7, jaw=.95, smile=1.0, lips=.5, **FULL))
     return f, [skin_head(f), skin_arms(f, .6, 280), skin_legs(f, .5), shirt(f, .012, -.10, .62, hang=.9, paint=uniform_shirt(f)), skirt(f, .72, waist=.24, flare=.11, pleats=9, off=.018),
                socks(f, 1.55, 90), shoes(f), hair(f, pigtails(), 420)], looks(7, shift=3,
-        top=SCHOOL, legs=["1d2a52 1d2a52 1d2a52"], shoes=["f0569a ffffff ffffff", "f4f0e8 8a5fc0 ffffff", "f2c33c ffffff ffffff"],
+        top=SCHOOL, legs=SCHOOL_SHORTS, shoes=["f0569a ffffff ffffff", "f4f0e8 8a5fc0 ffffff", "f2c33c ffffff ffffff"],
         extra=["fbf8f0 f0569a ffffff", "fbf8f0 2f9e8f ffffff"])
 
 def wheels():
@@ -351,14 +352,16 @@ def sweeper():
         top=["f2701c e8e23a f1f0e4", "f2701c e8e23a f1f0e4", "3f9a4a e8e23a f1f0e4"], legs=["f2701c e8e23a f1f0e4", "f2701c e8e23a f1f0e4", "3f9a4a e8e23a f1f0e4"], shoes=["2a2019 111111 15110e"], extra=["f2701c f1f0e4 ffffff", "f2701c f1f0e4 ffffff", "3f9a4a f1f0e4 ffffff"], gear=["b98a4b 4a8a3a ffffff", "7a5a3a d8b04a ffffff"])
 
 def police():
-    """Officer on foot: a plain dark blue uniform, with no badge or name of any corps."""
+    """Male officer on foot in the Sao Paulo tactical uniform (beret, vest, cargo pants, boots)."""
     f = Figure(1.76, "m", chest=1.04, face=dict(beard=.15, smile=.3, jaw=1.08, brow=1.15, **FULL))
-    def uniform(i, p, n):
-        placket(i, f, p, n)
-        i.second = over(i.second, (np.abs(p[:, 1] - f.at(.82)) < .016) * (np.abs(p[:, 0]) > .10 * f.k) * 1.0)
-    belt = lambda i, p, n: setattr(i, "second", over(i.second, (p[:, 1] > f.at(.06)) * 1.0))
-    return f, [skin_head(f), skin_arms(f, .60, 260, grip=.8), shirt(f, .012, -.06, .62, hang=.85, extra=collar(f), paint=uniform), trousers(f, wide=.012, off=.008, paint=belt), shoes(f, "boot"), hair(f, scalp(.022, .29), 170), cap(f)], looks(6, shift=1,
-        top=["27365c 141a2c c9d2e0"], legs=["1c2438 0d0f16 ffffff"], shoes=["17171c 111111 0c0c10"], extra=["1c2438 c9d2e0 ffffff"])
+    return f, [skin_head(f), skin_arms(f, .60, 260, grip=.8), shirt(f, .012, -.06, .62, hang=.85, extra=collar(f)), trousers(f, wide=.012, off=.008), shoes(f, "boot"), hair(f, scalp(.022, .29), 170)], looks(6, shift=1,
+        top=["595d6e 34333a e8eaf0"], legs=["55596a 26262c e8eaf0"], shoes=["242429 141418 141418"], extra=["6e7898 1c1c22 ffffff"])
+
+def policewoman():
+    """Female officer on foot in the Sao Paulo tactical uniform (beret, vest, cargo pants, boots)."""
+    f = Figure(1.67, "f", bust=.9, hips=1.04, face=dict(eye=1.08, lash=.6, lips=.55, smile=.35, jaw=.96, **FULL))
+    return f, [skin_head(f), skin_arms(f, .60, 260, grip=.8), shirt(f, .012, -.06, .62, hang=.85, extra=collar(f)), trousers(f, wide=.012, off=.008), shoes(f, "boot"), hair(f, bob(), 380)], looks(6, shift=3,
+        top=["595d6e 34333a e8eaf0"], legs=["55596a 26262c e8eaf0"], shoes=["242429 141418 141418"], extra=["6e7898 1c1c22 ffffff"])
 
 # Supporters of the four clubs: the colours only, with no crest, sponsor or lettering.
 # The order of the looks is the order of the clubs: see CLUBS in world/crowd/crowd.gd.
@@ -445,5 +448,5 @@ def neighborwoman():
         legs=["8fb0cf e0b060 ffffff", "2b3345 c08a3e ffffff", "d8c8a8 ffffff ffffff"], shoes=["f0569a ffffff ffffff", "23262e f2c33c ffffff"])
 
 CAST = dict(tourist=tourist, cook=cook, clerk=clerk, director=director, grandpa=grandpa, grandma=grandma, skater=skater, student=student, boy=boy, girl=girl,
-            wheels=wheels, sweeper=sweeper, police=police, fan=fan, fanwoman=fanwoman, uncle=uncle, courier=courier, runner=runner, musician=musician,
+            wheels=wheels, sweeper=sweeper, police=police, policewoman=policewoman, fan=fan, fanwoman=fanwoman, uncle=uncle, courier=courier, runner=runner, musician=musician,
             bigman=bigman, bigwoman=bigwoman, neighbor=neighbor, neighborwoman=neighborwoman)

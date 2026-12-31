@@ -235,7 +235,7 @@ func population() -> void:
 	for a in crowd.agents:
 		kinds[a.name] = kinds.get(a.name,0)+1
 		looks[a.look] = true
-	check(kinds.size()==27,"twenty seven kinds of people and animals",kinds)
+	check(kinds.size()==28,"twenty eight kinds of people and animals",kinds)
 	check(crowd.agents.size()>180 and looks.size()>70,"a crowd with many outfits",[crowd.agents.size(),looks.size()])
 	check(not kinds.has("baby"),"no babies")
 

@@ -347,13 +347,13 @@ func populate() -> void:
 			var angle := i*2.4
 			act(flock,"pigeon",cos(angle)*(0.22+0.13*i),sin(angle)*(0.22+0.13*i),random.randf()*TAU,"wait" if i%3 else "idle").along = flocks.size()
 		flocks.append(flock.members)
-	var cast_list := ["clerk","director","tourist","student","skater","runner","musician","courier","cook","uncle","boy","girl","grandpa","grandma","wheels","police","fan","fanwoman","bigman","bigwoman","neighbor","neighborwoman","bigman","bigwoman","bigman","bigwoman"]
+	var cast_list := ["clerk","director","tourist","student","skater","runner","musician","courier","cook","uncle","boy","girl","grandpa","grandma","wheels","police","policewoman","fan","fanwoman","bigman","bigwoman","neighbor","neighborwoman","police","policewoman","bigman","bigwoman","bigman","bigwoman"]
 	for n in WALKERS:
 		var a := create(cast_list[(n+n/15*4)%cast_list.size()])
 		a.way = 1 if n%2 else -1
 		roamers.append(a)
 		# One in ten takes a dog for a walk.
-		if n>=pets.size()*10+3 and a.kind==Kind.PERSON and not a.name in KIDS and a.name!="police":
+		if n>=pets.size()*10+3 and a.kind==Kind.PERSON and not a.name in KIDS and a.name!="police" and a.name!="policewoman":
 			var pet := create("dog" if pets.size()%2 else "pup")
 			pet.owner = a
 			pets[a] = pet
@@ -1345,7 +1345,7 @@ func step_out(a: Agent,m: Mover) -> void:
 			best = price
 			a.goal = to
 	ball.collision_mask = 19
-	a.patience = 1.0 if m.player else 0.0
+	a.patience = 0.0
 	a.from = a.place
 	a.mode = Mode.RUN
 	a.clock = 0
@@ -1397,14 +1397,26 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 		Mode.GO:
 			# Nobody lingers on the roadway.
 			var hurry := a.haste>2 and Walks.on_road(a.place)
-			a.play("run" if hurry else "walk")
-			a.clock += dt
-			if travel(a,a.goal,a.haste if hurry else a.pace,dt):
-				arrive(a)
-			elif a.clock>20 and (a.after==Mode.WALK or a.after==Mode.AWAY):
-				# Shut in: another way.
-				a.way = -a.way
-				join(a)
+			if a.after==Mode.STAND and a.fixed and not Walks.on_road(a.place) and a.place.distance_squared_to(a.goal)<36.0 and obstacles(a).any(func(m): return inside(a,m,a.goal,a.radius+0.05)):
+				a.play("idle")
+				a.face(Vector2(sin(a.home_yaw),cos(a.home_yaw)),dt*5)
+			else:
+				var before := a.place
+				a.clock += dt
+				if travel(a,a.goal,a.haste if hurry else a.pace,dt):
+					arrive(a)
+				else:
+					var moved := a.place.distance_squared_to(before)>0.00001
+					a.play(("run" if hurry else "walk") if moved else "idle")
+					if not moved and a.after==Mode.STAND and a.fixed:
+						a.face(Vector2(sin(a.home_yaw),cos(a.home_yaw)),dt*5)
+					elif not moved and not a.seeking and (a.after==Mode.WALK or a.after==Mode.AWAY):
+						a.seeking = true
+						a.replan = 0
+					elif (a.clock>20 or not moved and a.clock>1.5 and a.replan>tick) and (a.after==Mode.WALK or a.after==Mode.AWAY):
+						# Shut in: another way.
+						a.way = -a.way
+						join(a)
 		Mode.ROAM:
 			roam(a,dt)
 		Mode.WAIT:
@@ -1495,18 +1507,28 @@ func next_step(a: Agent,to: Vector2) -> Vector2:
 	var roaming := a.mode==Mode.ROAM and a.place.distance_squared_to(focus)<900
 	if tick>=a.replan and (a.mode==Mode.COME or a.mode==Mode.GO and a.seeking or roaming):
 		# Something has been put across the way that was found.
-		if not a.route.is_empty() and way_out(a.place,a.route[0])<0.97:
-			a.route.clear()
+		if not a.route.is_empty():
+			var blocked := way_out(a.place,a.route[0])<0.97
+			if not blocked:
+				for m in obstacles(a):
+					if between(a.place,a.route[0],m,a.radius-0.05):
+						blocked = true
+						break
+			if blocked:
+				a.route.clear()
 		if a.route.is_empty() and a.place.distance_squared_to(to)>0.36:
 			a.replan = tick+(60 if roaming else 20)
 			var next := around(a,to)
-			if way_out(a.place,next)<0.97 or next==a.place:
-				a.route = detour(a,to)
+			if way_out(a.place,next)<0.97 or a.place.distance_squared_to(next)<0.04 or next!=to and obstacles(a).any(func(m): return between(next,to,m,a.radius)):
+				var strict := a.mode==Mode.GO and (a.after==Mode.WALK or a.after==Mode.AWAY)
+				a.route = detour(a,to,strict)
+				if strict and a.route.is_empty():
+					a.clock = maxf(a.clock,21.0)
 	return a.route[0] if not a.route.is_empty() else around(a,to)
 
 # The shortest way over a fine grid of the ground between here and there, with room to
 # spare on the sides. Empty when there is none, or when it is too far to think about.
-func detour(a: Agent,to: Vector2) -> PackedVector2Array:
+func detour(a: Agent,to: Vector2,strict := false) -> PackedVector2Array:
 	var low := a.place.min(to)-Vector2.ONE*DETOUR_ROOM
 	var span := ((a.place.max(to)+Vector2.ONE*DETOUR_ROOM-low)/STEP_GRID).ceil()
 	if span.x>64 or span.y>64:
@@ -1537,7 +1559,7 @@ func detour(a: Agent,to: Vector2) -> PackedVector2Array:
 			elif Walks.on_road(at):
 				# Out among the traffic only when the sidewalk has no way.
 				map.set_point_weight_scale(cell,4.0)
-	var cells := map.get_point_path(start,end,true)
+	var cells := map.get_point_path(start,end,not strict)
 	# Straight from corner to corner instead of cell by cell.
 	var route := PackedVector2Array()
 	var from := a.place
@@ -1570,20 +1592,23 @@ func obstacles(a: Agent) -> Array[Mover]:
 func around(a: Agent,to: Vector2) -> Vector2:
 	var margin := a.radius+0.05
 	for m in obstacles(a):
-		if inside(a,m,a.place,margin):
+		var grazing := inside(a,m,a.place,margin)
+		if grazing:
 			# On top of it, after a leap: off by the nearest side first.
 			var off := clear_spot(a,m)
 			if inside(a,m,a.place,0) and way_out(a.place,off)>0.97:
 				return off
+			if not between(a.place,to,m,0):
+				continue
+		elif not between(a.place,to,m,margin):
 			continue
-		if not between(a.place,to,m,margin):
-			continue
+		var check := 0.0 if grazing else margin
 		var best := INF
 		var next := a.place
 		for x: float in [-1.0,1.0]:
 			for z: float in [-1.0,1.0]:
 				var corner := m.at+m.axis_x*x*(m.half.x+margin+0.1)+m.axis_z*z*(m.half.y+margin+0.1)
-				if between(a.place,corner,m,margin):
+				if between(a.place,corner,m,check):
 					continue
 				var price := a.place.distance_to(corner)+corner.distance_to(to)+(4.0 if between(corner,to,m,margin) else 0.0)
 				if price<best and way_out(a.place,corner)>0.97:
@@ -1636,13 +1661,16 @@ func bypass(a: Agent) -> bool:
 			a.goal = to
 			a.after = Mode.WALK
 			a.mode = Mode.GO
+			a.seeking = true
+			a.route.clear()
+			a.replan = 0
 			a.clock = 0
 			return true
 	a.way = -a.way
 	return false
 
 func stroll(a: Agent,dt: float) -> void:
-	if a.beat%(9 if a.awake>tick else 2)==0:
+	if a.beat%(3 if a.awake>tick else 2)==0:
 		if bypass(a):
 			return
 		give_way(a)
@@ -1937,6 +1965,9 @@ func resume(a: Agent) -> void:
 		join(a)
 		return
 	a.mode = Mode.GO
+	a.seeking = not obstacles(a).is_empty()
+	a.route.clear()
+	a.replan = 0
 	a.play("walk")
 
 # Return to the nearest free point of the route.
@@ -1952,6 +1983,7 @@ func join(a: Agent,skip := 0.0) -> void:
 		a.play("idle")
 		return
 	a.loop = found.x
+	var things := obstacles(a)
 	var best := INF
 	for ahead: float in [0.8,2.0,-1.0,3.5,5.0]:
 		var along := fposmod(found.y+a.way*(ahead+skip),walks.length(a.loop))
@@ -1959,6 +1991,8 @@ func join(a: Agent,skip := 0.0) -> void:
 			continue
 		for lane in Walks.LANES:
 			var to := walks.spot(a.loop,along,lane)
+			if things.any(func(m): return inside(a,m,to,a.radius+0.1)):
+				continue
 			var price := a.place.distance_to(to)+absf(ahead)*0.2
 			if price<best and way_out(a.place,to)>0.97:
 				best = price
@@ -1971,6 +2005,10 @@ func join(a: Agent,skip := 0.0) -> void:
 		a.goal = walks.spot(a.loop,a.along,a.lane)
 	a.after = Mode.WALK
 	a.mode = Mode.GO
+	a.seeking = not things.is_empty()
+	a.route.clear()
+	a.replan = 0
+	a.clock = 0
 	a.play("walk")
 
 # After the dodge: complain about the driver, or simply carry on.
