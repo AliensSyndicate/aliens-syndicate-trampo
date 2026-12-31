@@ -23,6 +23,8 @@ SIZE = 1024
 ACCESSORIES = ("straw", "beret", "beanie", "cap", "helmet", "glasses", "bag", "belt", "tie", "backpack", "tote", "sling", "cane",
                "broom", "phones", "pouch", "crate", "guitar", "chair", "wheelL", "wheelR")
 ON_HEAD = ("straw", "beret", "beanie", "cap", "helmet", "glasses")
+# How far above the top of the hair the top of each hat ends up, in metres.
+HATS = dict(straw=.028, beret=.012, beanie=.012, cap=.016)
 # VRoid draws every body from the same mould: width of the trunk and size of the head.
 GIRTH = dict(uncle=1.34, grandma=1.2, cook=1.1, runner=1.06, sweeper=1.06, grandpa=1.05, police=1.05, girl=1.08, boy=1.05,
              skater=.94, student=.95, musician=.95)
@@ -468,6 +470,14 @@ def dress(role, figure, pieces, parts, joints, scale):
             anchor = "hips" if bone.startswith("wheel") else "handR" if bone == "prop" else bone
             where = np.array(figure.J.get(anchor, figure.J["hips"]), dtype=np.float32)
             p[i] = joints[anchor] + (level["p"][i] - where) * scale
+        # A hat sits down on the hair of this head, whatever room the old one had.
+        sinks = next((depth for name, depth in HATS.items() if name in old_names), None)
+        if sinks is not None:
+            hat = np.array([BONES[main] in on_head for main, _ in level["ids"]])
+            if "glasses" in old_names:
+                hat &= level["p"][:, 1] >= glasses_top
+            if hat.any():
+                p[hat, 1] += np.percentile(mine[:, 1], 99.5) + sinks - p[hat, 1].max()
         level["p"] = p.astype(np.float32)
         x, y = TILES["gear"][0] / 4, TILES["gear"][1] / 4
         level["uv"] = (level["uv"] * .25 + np.array([x, y])).astype(np.float32)
@@ -532,6 +542,9 @@ def build(role, path, out):
             out_way = np.zeros((back.max() + 1, 3))
             np.add.at(out_way, back, parts[kind].n)
             out_way /= np.maximum(np.linalg.norm(out_way, axis=1, keepdims=True), 1e-9)
+            # Children's shorts reach up under the shirt: it stands farther out.
+            if kind == "top" and role in ("boy", "girl"):
+                gap = .014
             parts[kind].p[take] += (out_way[back][take] * gap).astype(np.float32)
     eyes = parts["eyes"].p
     # The height of the brows and how far forward the forehead is.

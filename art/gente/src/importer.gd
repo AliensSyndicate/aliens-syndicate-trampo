@@ -24,7 +24,7 @@ func _initialize() -> void:
 				paint.append(Color8(bytes[i],bytes[i+1],bytes[i+2],bytes[i+3]))
 			arrays[Mesh.ARRAY_COLOR] = paint
 			if not item.name in ["dog","pup","cat","pigeon"]:
-				arrays[Mesh.ARRAY_TEX_UV2] = trims(arrays[Mesh.ARRAY_VERTEX],arrays[Mesh.ARRAY_INDEX],bytes)
+				arrays[Mesh.ARRAY_TEX_UV2] = trims(arrays[Mesh.ARRAY_VERTEX],arrays[Mesh.ARRAY_INDEX],bytes,not item.name in ["director","grandpa"])
 			var mesh := ArrayMesh.new()
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 			meshes.append(mesh)
@@ -40,7 +40,7 @@ func _initialize() -> void:
 
 # For the trims of the supporters' shirts (living.gdshader): how far up each point of
 # the upper garment is from the end of its sleeve, and how far it is from the neck.
-func trims(points: PackedVector3Array,index: PackedInt32Array,paint: PackedByteArray) -> PackedVector2Array:
+func trims(points: PackedVector3Array,index: PackedInt32Array,paint: PackedByteArray,collared: bool) -> PackedVector2Array:
 	const TOP := 2
 	# Upper arm, forearm and hand of each side.
 	const SIDES := [[4,5,6],[7,8,9]]
@@ -100,7 +100,7 @@ func trims(points: PackedVector3Array,index: PackedInt32Array,paint: PackedByteA
 		if edges[key]==1 and key.x!=key.y and mid.y>shoulders-0.060*tall and absf(mid.x)<0.075*tall:
 			necks.append([points[key.x],points[key.y]])
 	for i in points.size():
-		if paint[i*4+3]==TOP and points[i].y>shoulders-0.065*tall:
+		if collared and paint[i*4+3]==TOP and points[i].y>shoulders-0.065*tall:
 			for pair: Array in necks:
 				out[i].y = minf(out[i].y,points[i].distance_to(Geometry3D.get_closest_point_to_segment(points[i],pair[0],pair[1])))
 	return out

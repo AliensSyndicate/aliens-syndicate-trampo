@@ -294,9 +294,13 @@ func _avoid(a: Actor, cur: Vector2, dir: Vector2, near: Dictionary, car_at: Vect
 
 func step(dt: float, car: CharacterBody3D = null) -> void:
 	clock += dt
+	# Desviar só importa para quem está perto: longe da feira, ninguém vê.
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var watched := not cam or Vector2(cam.global_position.x, cam.global_position.z).distance_to(Layout.MARKET_CENTER) < 90.0
 	var near := {}
-	for a: Actor in actors:
-		near.get_or_add(Vector2i((Vector2(a.pos.x, a.pos.z) / 1.4).floor()), []).append(a)
+	if watched:
+		for a: Actor in actors:
+			near.get_or_add(Vector2i((Vector2(a.pos.x, a.pos.z) / 1.4).floor()), []).append(a)
 	var car_at := Vector2(car.position.x, car.position.z) if car else Vector2.INF
 	var car_vel := Vector2(car.velocity.x, car.velocity.z) if car else Vector2.ZERO
 	for a: Actor in actors:
@@ -357,7 +361,7 @@ func step(dt: float, car: CharacterBody3D = null) -> void:
 			_browse(a)
 			continue
 		var step_d := minf(dist, a.speed * dt)
-		var push := _avoid(a, cur, dir, near, car_at, car_vel)
+		var push := _avoid(a, cur, dir, near, car_at, car_vel) if watched else Vector2.ZERO
 		var move := dir * step_d + push * dt
 		cur += move
 		# Never far from the lane: the stalls are on both sides.

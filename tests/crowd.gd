@@ -58,7 +58,7 @@ func run() -> void:
 	tour.set_physics_process(false)
 	crowd.shouted.connect(func(_a,_g): shouts += 1)
 	var only := wishes()
-	for title in ["population","routine","space","distance","untouched","sidewalks","weaving","reverse","cornered","crossings","jump","debris","chain","chase"]:
+	for title in ["population","routine","space","distance","untouched","parked","sidewalks","weaving","reverse","cornered","crossings","jump","debris","chain","chase"]:
 		if only.is_empty() or title in only:
 			await call(title)
 	quit(int(failed))
@@ -357,6 +357,42 @@ func untouched() -> void:
 	check(people[0]<=0.01,"people change nothing in the drive, in metres, metres per second and first step",[people,apart.call(2,3)])
 	var solid: Array = crowd.find_children("*","CollisionObject3D",true,false)
 	check(solid.is_empty(),"nor is there anything solid about them",solid.size())
+
+# The car left against a wall, across the sidewalk: whoever comes goes round it, or turns
+# back, but never stands there staring.
+func parked() -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(1,6,20)
+	wall.add_child(shape)
+	wall.position = C.point(12.65,40)
+	current_scene.add_child(wall)
+	var stuck := []
+	for title in ["clerk","uncle","grandma","boy"]:
+		for way in [1,-1]:
+			for start in [46.0,34.0]:
+				await begin(at(11.0,40),0,0)
+				var a: Agent = crowd.agents.filter(func(b): return b.name==title and not b.fixed and b.mode!=Agent.Mode.AWAY)[0]
+				for b in crowd.agents:
+					if b!=a and b.place.distance_to(Vector2(11,40))<20:
+						crowd.leave(b)
+				crowd.free_corner(a)
+				a.settle(Vector2(10.6,start),0,Agent.Mode.STAND)
+				a.way = way
+				crowd.join(a)
+				var last := a.place
+				var still := 0
+				for i in 60*25:
+					car.velocity = Vector3.ZERO
+					await tick()
+					if i%240==239:
+						still += int(a.place.distance_to(last)<0.6 and a.mode!=Agent.Mode.AWAY and a.place.distance_to(Vector2(11,40))<8)
+						last = a.place
+				if still>0:
+					stuck.append([title,way,start,a.mode,a.place,still])
+	check(stuck.is_empty(),"nobody stands staring at a parked car",stuck)
+	wall.free()
 
 # Along every sidewalk at normal speed and with nitro.
 func sidewalks() -> void:
