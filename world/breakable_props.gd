@@ -12,10 +12,10 @@ const Ranges = preload("view/ranges.gd")
 const Tiers = preload("tiers.gd")
 
 const CELL := 12.0
-const MAX_PIECES := 60
+const MAX_PIECES := 30
 # Pedaços de um só objeto.
 const MOST := 14
-const MAX_LIFE := 20.0
+const MAX_LIFE := 12.0
 const ZERO_XFORM := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 enum Style { GREEN_TREE, PURPLE_TREE, PALM, BUSH, BLOOM, LAMP, SAKURA_TREE, SUZURANTO, STALL, TORO, CART }

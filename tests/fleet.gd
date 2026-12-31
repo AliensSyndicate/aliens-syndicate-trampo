@@ -128,5 +128,19 @@ func _initialize() -> void:
 		sc.sample(0.010)
 	check(sc.tier == 0, "sustained headroom recovers to tier 0", sc.tier)
 
+	# 7. Healthy 30 FPS cap must NOT drop tier (wall clock 33.3 ms is expected!)
+	sc.reset()
+	for i in 600:
+		sc.sample(1.0 / 30.0, -1.0, 30)
+	check(sc.tier == 0, "steady 30 FPS cap without work_ms stays at tier 0", sc.tier)
+	# Real measured work time >85% of 30 FPS budget (33.3 ms * 0.85 = 28.3 ms) DOES drop
+	for i in 150:
+		sc.sample(1.0 / 30.0, 30.0, 30)
+	check(sc.tier == 1, "heavy work_ms at 30 FPS drops to tier 1", sc.tier)
+	# Real measured work time <58% of 30 FPS budget (33.3 ms * 0.58 = 19.3 ms) DOES recover
+	for i in 350:
+		sc.sample(1.0 / 30.0, 15.0, 30)
+	check(sc.tier == 0, "healthy work_ms at 30 FPS recovers to tier 0", sc.tier)
+
 	FleetCatalog.clear_cache()
 	quit(int(failures > 0))

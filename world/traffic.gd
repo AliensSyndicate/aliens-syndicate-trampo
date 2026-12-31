@@ -28,7 +28,7 @@ const LIVERIES := [Color("c8372d"),Color("1f6fb2"),Color("2f8f4e")]
 # Room that the traffic leaves around it while people get in and out.
 const BERTH := Vector3(2.2,0,4)
 # Chaos budget: past it, props topple whole instead of splitting.
-const MAX_PIECES := 60
+const MAX_PIECES := 36
 const MAX_BREAKS := 4
 # The map is far larger than what can be alive at once: vehicles and objects
 # follow the driver, and change place only where nobody sees it. These are for each
@@ -907,11 +907,25 @@ func list_wrecks() -> void:
 func _process(dt: float) -> void:
 	VehicleMaterials.tick(dt)
 	if is_visible_in_tree() and driver:
-		if DisplayServer.get_name()!="headless" and Engine.time_scale==1 and scaler.sample(dt):
-			finer = base_lod * scaler.lod_factor()
-			VehicleMaterials.set_detail(scaler.detail_factor() * (0.4 if Profile.open().reflections == 0 else 1.0))
-			if get_viewport():
-				get_viewport().mesh_lod_threshold = 1.0/maxf(0.4,finer)
+		if DisplayServer.get_name()!="headless" and Engine.time_scale==1:
+			var target_fps := 60
+			var host := get_parent()
+			if host and "pace" in host and host.pace:
+				target_fps = host.pace.rate
+			var work_ms := -1.0
+			var vp := get_viewport()
+			if vp:
+				var rid := vp.get_viewport_rid()
+				var cpu_ms := RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu()
+				var gpu_ms := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+				var measured := maxf(cpu_ms, gpu_ms)
+				if measured > 0.0:
+					work_ms = measured
+			if scaler.sample(dt, work_ms, target_fps):
+				finer = base_lod * scaler.lod_factor()
+				VehicleMaterials.set_detail(scaler.detail_factor() * (0.4 if Profile.open().reflections == 0 else 1.0))
+				if vp:
+					vp.mesh_lod_threshold = 1.0/maxf(0.4,finer)
 	if moved and driver and is_visible_in_tree():
 		var began := Time.get_ticks_usec()
 		moved = false

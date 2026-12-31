@@ -26,8 +26,8 @@ const Relief = preload("../city_relief.gd")
 const CELL := 10.0
 # Metros até onde as frutas são desenhadas: de longe ninguém as distingue.
 const FRUIT_SEEN := 100.0
-const MAX_PART_BODIES := 64
-const MAX_FRUIT_BODIES := 130
+const MAX_PART_BODIES := 28
+const MAX_FRUIT_BODIES := 48
 const MAX_MEMOS := 140
 const DEBRIS_LIFE := 22.0
 const ZERO_XFORM := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)

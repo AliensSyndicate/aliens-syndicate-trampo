@@ -66,15 +66,15 @@ func setup(language: RefCounted,scene: Node3D,map: Control) -> void:
 	_card_border.anti_aliasing = true
 	_card_shd.bg_color = Color(INK,0.18)
 	_card_shd.set_corner_radius_all(16)
-	_card_shd.anti_aliasing = true
+	_card_shd.anti_aliasing = false
 	_chip_bg.bg_color = Color(PAPER.r,PAPER.g,PAPER.b,0.88)
 	_chip_bg.border_color = Color(INK,0.22)
 	_chip_bg.set_border_width_all(1)
 	_chip_bg.set_corner_radius_all(5)
-	_chip_bg.anti_aliasing = true
+	_chip_bg.anti_aliasing = false
 	_dist_bg.set_border_width_all(0)
 	_dist_bg.set_corner_radius_all(10)
-	_dist_bg.anti_aliasing = true
+	_dist_bg.anti_aliasing = false
 	_btn_bg.set_corner_radius_all(10)
 	_btn_bg.anti_aliasing = true
 	work.paid.connect(func(job):
@@ -153,20 +153,41 @@ func arrange() -> void:
 		if free>=0 and not job in slots:
 			slots[free] = job
 
+# Throttle HUD redraws when only animated guide/bars tick (state changes redraw immediately).
+var _redraw_wait := 0.0
+var _last_hud_key := ""
+
 func _process(dt: float) -> void:
 	visible = tour.manual
 	if not visible:
 		return
+	var anim := cheer > 0.0 or flash > 0.0 or sorry > 0.0
 	cheer = maxf(0,cheer-dt)
 	flash = maxf(0,flash-dt*2.5)
 	sorry = maxf(0,sorry-dt)
 	arrange()
-	if guiding():
+	var active_guide := guiding()
+	if active_guide:
 		# Always point straight to the destination (not the next route turn).
 		var to: Vector2 = work.job.target().place-minimap.here
 		if to.length()>0.5:
 			turn = lerp_angle(turn,minimap.ahead.angle_to(to),1-exp(-9*dt))
-	queue_redraw()
+	var key := "%d|%d|%d|%d" % [
+		work.job.state if work.job else -1,
+		1 if slots[0] else 0,
+		1 if slots[1] else 0,
+		1 if slots[2] else 0,
+	]
+	if key != _last_hud_key:
+		_last_hud_key = key
+		_redraw_wait = 0.0
+		queue_redraw()
+		return
+	if anim or active_guide:
+		_redraw_wait -= dt
+		if _redraw_wait <= 0.0:
+			_redraw_wait = 0.066
+			queue_redraw()
 
 func guiding() -> bool:
 	return work.job!=null and work.job.state in [State.COLLECT,State.DELIVER]
@@ -205,7 +226,7 @@ func _draw_rounded_logo(rect: Rect2,app: String,corner_r: float,alpha := 1.0) ->
 	var r := minf(corner_r,minf(rect.size.x,rect.size.y)*0.5)
 	var pts := PackedVector2Array()
 	var uvs := PackedVector2Array()
-	var steps := 5
+	var steps := 2
 	var centers := [
 		Vector2(rect.end.x-r,rect.position.y+r),
 		Vector2(rect.end.x-r,rect.end.y-r),
@@ -232,13 +253,10 @@ func _draw_bolt_track(left_x: float,right_x: float,y: float,part: float,color: C
 	var clamped := clampf(part,0.0,1.0)
 	var span := maxf(10.0,(track_end-marker_half)-left_x)
 	var pos_x := left_x+span*clamped
-	# Rounded track background.
+	# Track background & active colored segment (skip tiny 2px end-cap circles).
 	draw_line(Vector2(left_x,y),Vector2(right_x-end_r-6.0,y),TRACK,4.0,true)
-	draw_circle(Vector2(left_x,y),2.0,TRACK,true,-1,true)
-	# Active colored segment.
 	if pos_x>left_x+2.0:
 		draw_line(Vector2(left_x,y),Vector2(pos_x,y),color,4.0,true)
-		draw_circle(Vector2(left_x,y),2.0,color,true,-1,true)
 	# Destination donut ring.
 	draw_circle(Vector2(right_x-end_r,y),end_r,color,true,-1,true)
 	draw_circle(Vector2(right_x-end_r,y),2.8,PAPER,true,-1,true)
@@ -377,7 +395,7 @@ static func dart(scale_f := 1.0) -> PackedVector2Array:
 		Vector2(-30.0,28.0),
 	]
 	var cuts := [0.16,0.18,0.22,0.18]
-	var steps := 5
+	var steps := 2
 	var pts := PackedVector2Array()
 	for i in 4:
 		var prev: Vector2 = corners[(i+3)%4]

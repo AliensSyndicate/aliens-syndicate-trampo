@@ -112,14 +112,23 @@ vec3 se_floor(vec2 p, float blur) {
 	vec3 c = mix(slab, vec3(0.17, 0.115, 0.15), joint);
 	float r = length(p);
 	if (r > 13.0) return c;
-	float a = atan(p.y, p.x);
 	// Disco claro, com as placas em anéis.
 	float ring_joint = smoothstep(0.42, 0.5, abs(fract(r / 1.3) - 0.5));
 	c = mix(c, mix(vec3(0.43, 0.31, 0.29), vec3(0.22, 0.155, 0.18), ring_joint * 0.6), 1.0 - smoothstep(12.2 - blur, 12.2 + blur, r));
+	// Precomputed unit directions for the 8 compass points (eliminates 16 cos/sin per pixel).
+	const vec2 WAYS[8] = vec2[8](
+		vec2(1.0, 0.0),
+		vec2(0.70710678, 0.70710678),
+		vec2(0.0, 1.0),
+		vec2(-0.70710678, 0.70710678),
+		vec2(-1.0, 0.0),
+		vec2(-0.70710678, -0.70710678),
+		vec2(0.0, -1.0),
+		vec2(0.70710678, -0.70710678)
+	);
 	// Oito pontas: quatro longas e quatro curtas, cada metade num tom.
 	for (int i = 0; i < 8; i++) {
-		float t = float(i) * 0.7853981634;
-		vec2 way = vec2(cos(t), sin(t));
+		vec2 way = WAYS[i];
 		float u = dot(p, way);
 		float v = way.x * p.y - way.y * p.x;
 		bool long_one = (i % 2) == 0;
@@ -220,11 +229,10 @@ void paulista_road(vec2 p, float blur, inout vec3 alb, inout float rough, inout 
 	vec3 curb_c = vec3(0.52, 0.49, 0.44);
 
 	float aa = max(blur * 0.6, 0.03);
-	// Slight asphalt micro-breakup on the red bike path
-	float grain = 0.94 + 0.12 * sin(p.x * 0.35 + p.y * 0.5) * cos(p.x * 0.17 - p.y * 0.4);
 
 	// 1. Central red bidirectional ciclofaixa (between junctions + subtle crossing tint through junctions)
 	if (ady < 1.38) {
+		float grain = 0.94 + 0.12 * sin(p.x * 0.35 + p.y * 0.5) * cos(p.x * 0.17 - p.y * 0.4);
 		float red_m = 1.0 - smoothstep(1.32 - aa, 1.36 + aa, ady);
 		alb = mix(alb, bike_red * grain, red_m * mix(1.0, 0.72, in_box));
 		rough = mix(rough, 0.74, red_m);
@@ -241,6 +249,7 @@ void paulista_road(vec2 p, float blur, inout vec3 alb, inout float rough, inout 
 			alb = mix(alb, paint_w, icon * 0.95);
 		}
 	} else if (ady <= 1.92 && near_cross < 0.5) {
+		float grain = 0.94 + 0.12 * sin(p.x * 0.35 + p.y * 0.5) * cos(p.x * 0.17 - p.y * 0.4);
 		// Low concrete separator curb between bike lane and car lanes
 		float cm = 1.0 - smoothstep(1.86 - aa, 1.92 + aa, ady);
 		float edge_d = 1.0 - smoothstep(1.34 - aa, 1.42 + aa, ady);
@@ -431,11 +440,17 @@ void fragment() {
 	float seam_ao = 1.0 - clamp(kerb_seam, 0.0, 1.0) * 0.16;
 
 	// Wet ground is darker and mirrors the sky + city + sun; puddles form with rain ripples.
+	// Skip puddle trig/smoothstep entirely on dry sunny matches.
 	float wet = is_up ? street_wet : street_wet * 0.4;
-	float pool_raw = sin(v_world_pos.x * 0.27 + sin(v_world_pos.z * 0.11)) * sin(v_world_pos.z * 0.21 + 0.6) * 0.5 + 0.5;
-	float pool = smoothstep(0.50, 0.86, pool_raw);
-	float pool_edge = smoothstep(0.42, 0.56, pool_raw) * (1.0 - smoothstep(0.66, 0.86, pool_raw));
-	float sheen = wet * (0.34 + 0.66 * pool);
+	float pool = 0.0;
+	float pool_edge = 0.0;
+	float sheen = 0.0;
+	if (wet > 0.01) {
+		float pool_raw = sin(v_world_pos.x * 0.27 + sin(v_world_pos.z * 0.11)) * sin(v_world_pos.z * 0.21 + 0.6) * 0.5 + 0.5;
+		pool = smoothstep(0.50, 0.86, pool_raw);
+		pool_edge = smoothstep(0.42, 0.56, pool_raw) * (1.0 - smoothstep(0.66, 0.86, pool_raw));
+		sheen = wet * (0.34 + 0.66 * pool);
+	}
 	bump_amt *= near;
 	vec3 n_ws_final = v_world_nor;
 	if (bump_amt > 0.02) {
@@ -453,7 +468,8 @@ void fragment() {
 	if (is_up && sheen > 0.02) {
 		vec3 sun_dir = normalize(vec3(-0.4176, 0.6157, 0.6682));
 		vec3 refl = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n_view), 0.0)).xyz;
-		float fres = 0.12 + 0.78 * pow(1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0), 3.0);
+		float omv = 1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0);
+		float fres = 0.12 + 0.78 * (omv * omv * omv);
 		// Refracted sky + warm urban horizon band inside puddles (simulates reflected buildings/cars).
 		vec3 sky_top = vec3(0.16, 0.38, 0.72);
 		vec3 city_band = mix(vec3(0.46, 0.43, 0.40), vec3(0.76, 0.80, 0.86), smoothstep(0.02, 0.18, refl.y));

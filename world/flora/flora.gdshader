@@ -3,7 +3,7 @@ shader_type spatial;
 // vertex: foliage, shade of the leaves (a quarter of 1.25), how much the wind moves it.
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D picture : source_color, filter_linear_mipmap, repeat_enable;
 
 // How hard it blows, and how wet everything is: see world/weather.gd.
 global uniform float wind;
@@ -33,10 +33,12 @@ void fragment() {
 	SPECULAR = mix(0.15, 0.45, street_wet);
 	// The bark has no holes, whatever its picture says.
 	ALPHA = max(paint.a, 1.0 - leaf);
-	// Only leaves that all but touch the camera open up: nearer than the car, which is
-	// some ten metres away, a tree stays whole.
-	float near = smoothstep(2.0, 4.5, length(VERTEX));
-	float grain = fract(52.98 * fract(dot(FRAGCOORD.xy, vec2(0.0671, 0.0058))));
-	ALPHA *= step(leaf * grain, near + 0.001);
+	// Only leaves that all but touch the camera open up: skip dither math past 4.5 m.
+	float dist_sq = dot(VERTEX, VERTEX);
+	if (leaf > 0.5 && dist_sq < 20.25) {
+		float near = smoothstep(2.0, 4.5, sqrt(dist_sq));
+		float grain = fract(52.98 * fract(dot(FRAGCOORD.xy, vec2(0.0671, 0.0058))));
+		ALPHA *= step(grain, near + 0.001);
+	}
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
 }

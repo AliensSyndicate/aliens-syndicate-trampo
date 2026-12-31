@@ -22,6 +22,9 @@ environment/defaults/default_clear_color=Color(0.04,0.06,0.11,1)
 [internationalization]
 locale/fallback="en"
 
+[editor_plugins]
+enabled=PackedStringArray("res://addons/trampo_thermal/plugin.cfg")
+
 [shader_globals]
 
 wind={

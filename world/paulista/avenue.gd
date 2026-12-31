@@ -78,11 +78,11 @@ func _init(drawn := true, br: BreakableProps = null) -> void:
 	build_masp_bollards()
 	build_bus_shelters()
 	build_kiosks()
-	commit(SEEN, true)
+	commit(SEEN, false)
 
 	build_sidewalk_trees()
 	build_trianon_park()
-	commit(SEEN, true)
+	commit(SEEN, false)
 
 	build_brigadeiro_station()
 	build_skyline_antennas()

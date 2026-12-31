@@ -13,7 +13,7 @@ const SIDE := 200.0
 # From the middle of a square to where its things may be.
 const HALF := 100.0
 # Beyond this only the share of them that the profile wants is drawn.
-const THIN := 260.0
+const THIN := 160.0
 
 class Patch:
 	var many := MultiMesh.new()

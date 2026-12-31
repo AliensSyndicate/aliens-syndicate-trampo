@@ -138,21 +138,17 @@ func _draw() -> void:
 	for i in NITRO_SEGMENTS:
 		var sx := inner_left + float(i) * (seg_w + SEG_GAP)
 		var cell := Rect2(sx, BAR_PAD, seg_w, inner_h)
-		_seg.bg_color = EMPTY_SEG
-		draw_style_box(_seg, cell)
+		draw_rect(cell, EMPTY_SEG)
 		var fill_amt := clampf(fuel * float(NITRO_SEGMENTS) - float(i), 0.0, 1.0)
 		if fill_amt > 0.01:
 			var fw := maxf(4.0, cell.size.x * fill_amt)
 			var frect := Rect2(cell.position, Vector2(fw, cell.size.y))
-			_seg.bg_color = fill_col
-			draw_style_box(_seg, frect)
+			draw_rect(frect, fill_col)
 			# Subtle top gloss and bottom depth strip for a polished game-UI feel.
 			if fw > 7.0:
 				var gh := maxf(4.0, inner_h * 0.28)
-				draw_style_box(_gloss, Rect2(frect.position.x + 2.0, frect.position.y + 2.0, fw - 4.0, gh))
-				_gloss.bg_color = MINT_SHADE
-				draw_style_box(_gloss, Rect2(frect.position.x + 2.0, frect.end.y - 5.0, fw - 4.0, 3.5))
-				_gloss.bg_color = Color(1.0, 1.0, 1.0, 0.22)
+				draw_rect(Rect2(frect.position.x + 2.0, frect.position.y + 2.0, fw - 4.0, gh), Color(1.0, 1.0, 1.0, 0.22))
+				draw_rect(Rect2(frect.position.x + 2.0, frect.end.y - 5.0, fw - 4.0, 3.5), MINT_SHADE)
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

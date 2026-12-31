@@ -106,19 +106,20 @@ void fragment() {
 	float light_lvl = mix(emissive_day, emissive_night, night_amt);
 	// Grounded lower-body ambient occlusion skirt so cars sit heavily on the asphalt
 	float skirt_ao = mix(0.66, 1.0, smoothstep(0.04, 0.28, h));
-	// Cheap view-independent analytic sky + sun Fresnel reflection (works even when reflections = 0)
+	// View-independent analytic sky + sun Fresnel reflection (computed only on reflective roles below).
 	vec3 n_view = normalize(NORMAL);
-	float fres = pow(1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0), 3.0);
-	vec3 refl_ws = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, n_view), 0.0)).xyz);
-	vec3 sun_dir = normalize(vec3(-0.4176, 0.6157, 0.6682));
-	vec3 sky_lo = mix(vec3(0.86, 0.82, 0.76), vec3(0.64, 0.68, 0.74), env_wet * 0.75);
-	vec3 sky_hi = mix(vec3(0.16, 0.40, 0.76), vec3(0.38, 0.44, 0.52), env_wet * 0.75);
-	vec3 sky_refl = refl_ws.y > 0.0 ? mix(sky_lo, sky_hi, clamp(refl_ws.y * 1.6, 0.0, 1.0)) : mix(sky_lo, vec3(0.16, 0.20, 0.28), clamp(-refl_ws.y * 4.0, 0.0, 1.0));
-	float sun_glint = pow(max(dot(refl_ws, sun_dir), 0.0), 30.0) * (1.0 - env_wet * 0.75);
+	float omv = 1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0);
+	float omv2 = omv * omv;
 
 	// Classify UV.x role with clean bands
 	float r = v_role;
 	if (r < 0.05) {
+		vec3 refl_ws = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, n_view), 0.0)).xyz);
+		vec3 sun_dir = normalize(vec3(-0.4176, 0.6157, 0.6682));
+		vec3 sky_lo = mix(vec3(0.86, 0.82, 0.76), vec3(0.64, 0.68, 0.74), env_wet * 0.75);
+		vec3 sky_hi = mix(vec3(0.16, 0.40, 0.76), vec3(0.38, 0.44, 0.52), env_wet * 0.75);
+		vec3 sky_refl = refl_ws.y > 0.0 ? mix(sky_lo, sky_hi, clamp(refl_ws.y * 1.6, 0.0, 1.0)) : mix(sky_lo, vec3(0.16, 0.20, 0.28), clamp(-refl_ws.y * 4.0, 0.0, 1.0));
+		float sun_glint = pow(max(dot(refl_ws, sun_dir), 0.0), 30.0) * (1.0 - env_wet * 0.75);
 		// BODY paint + optional fictionalized Brazilian livery bands
 		alb = adjust_sat(body_color.rgb, color_saturation);
 		int liv = int(livery_mode + 0.5);
@@ -169,11 +170,18 @@ void fragment() {
 		rough = mix(body_roughness, max(0.08, body_roughness * 0.36), env_wet);
 		metal = body_metallic;
 		// Crisp automotive clearcoat Fresnel rim sheen (keeps yellow roof punchy & unwashed!)
-		float rim = pow(1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0), 4.0);
+		float rim = omv2 * omv2;
 		float coat = (0.02 + 0.24 * rim) * mix(1.0, 1.5, env_wet) * far_detail;
 		emit += (sky_refl * coat * 0.42 + vec3(1.0, 0.92, 0.76) * sun_glint * 0.22) * skirt_ao;
 	} else if (r < 0.15) {
 		// GLASS
+		vec3 refl_ws = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, n_view), 0.0)).xyz);
+		vec3 sun_dir = normalize(vec3(-0.4176, 0.6157, 0.6682));
+		vec3 sky_lo = mix(vec3(0.86, 0.82, 0.76), vec3(0.64, 0.68, 0.74), env_wet * 0.75);
+		vec3 sky_hi = mix(vec3(0.16, 0.40, 0.76), vec3(0.38, 0.44, 0.52), env_wet * 0.75);
+		vec3 sky_refl = refl_ws.y > 0.0 ? mix(sky_lo, sky_hi, clamp(refl_ws.y * 1.6, 0.0, 1.0)) : mix(sky_lo, vec3(0.16, 0.20, 0.28), clamp(-refl_ws.y * 4.0, 0.0, 1.0));
+		float sun_glint = pow(max(dot(refl_ws, sun_dir), 0.0), 30.0) * (1.0 - env_wet * 0.75);
+		float fres = omv2 * omv;
 		alb = glass_color.rgb * mix(1.0, 0.84, env_wet);
 		rough = mix(glass_roughness, 0.04, env_wet);
 		metal = glass_metallic;
@@ -243,11 +251,15 @@ void fragment() {
 		emit = vec3(0.12, 0.48, 1.0) * (pulse * 3.2);
 	} else if (r < 1.1) {
 		// ACCENT / LIVERY SECONDARY
+		vec3 refl_ws = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, n_view), 0.0)).xyz);
+		vec3 sky_lo = mix(vec3(0.86, 0.82, 0.76), vec3(0.64, 0.68, 0.74), env_wet * 0.75);
+		vec3 sky_hi = mix(vec3(0.16, 0.40, 0.76), vec3(0.38, 0.44, 0.52), env_wet * 0.75);
+		vec3 sky_refl = refl_ws.y > 0.0 ? mix(sky_lo, sky_hi, clamp(refl_ws.y * 1.6, 0.0, 1.0)) : mix(sky_lo, vec3(0.16, 0.20, 0.28), clamp(-refl_ws.y * 4.0, 0.0, 1.0));
 		alb = adjust_sat(accent_color.rgb, color_saturation) * grain_mod * skirt_ao;
 		alb *= mix(1.0, 0.86, env_wet * far_detail);
 		rough = mix(body_roughness, max(0.08, body_roughness * 0.36), env_wet);
 		metal = body_metallic;
-		float coat_a = (0.02 + 0.22 * pow(1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0), 4.0)) * mix(1.0, 1.4, env_wet) * far_detail;
+		float coat_a = (0.02 + 0.22 * (omv2 * omv2)) * mix(1.0, 1.4, env_wet) * far_detail;
 		emit += sky_refl * coat_a * 0.36 * skirt_ao;
 	} else {
 		// FIXED: painted in the vertices, one material for any colour.

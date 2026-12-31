@@ -24,6 +24,10 @@ const GONE := 0.5
 const WARMUP := 4.0
 var rate := FULL
 var warmup := WARMUP
+# 0 = nominal, 1 = fair, 2 = serious, 3 = critical (set by OS thermal bridge in Phase 3)
+var thermal_level := 0
+# Display-divisible FPS tiers up to 60 (floor 30). E.g. 90 Hz -> [60, 45, 30], 120 Hz -> [60, 40, 30].
+var tiers: Array[int] = [FULL, STEADY]
 # Seconds at 30: how many it will be this time, the next time, and so far.
 var wait := AGAIN
 var next := AGAIN
@@ -42,12 +46,21 @@ func _ready() -> void:
 	if DisplayServer.get_name()=="headless" or Engine.time_scale!=1:
 		set_process(false)
 		return
+	tiers = display_tiers(DisplayServer.screen_get_refresh_rate())
 	take(FULL)
 
-# The menus keep the full rate.
+## Returns smooth integer-divisor FPS steps up to 60 with 30 as the hard floor.
+static func display_tiers(refresh_hz: float) -> Array[int]:
+	if refresh_hz >= 85.0 and refresh_hz < 105.0:
+		return [FULL, 45, STEADY]
+	if refresh_hz >= 115.0 and refresh_hz < 130.0:
+		return [FULL, 40, STEADY]
+	return [FULL, STEADY]
+
+# Keep the highest sustainable rate the device held (60 when healthy, 30 while cooling down).
 func _exit_tree() -> void:
 	if is_processing():
-		Engine.max_fps = limit(FULL)
+		Engine.max_fps = limit(rate)
 
 # A screen of 60 Hz sets the pace by itself. Counting to 60 as well would slowly drift
 # away from it, and now and then a picture would be shown twice.
@@ -88,24 +101,35 @@ func note(took: float) -> void:
 		return
 	if rate==STEADY:
 		rested += took
-		if rested>=wait:
-			take(FULL)
+		if rested>=wait and thermal_level<=1:
+			var up_idx := maxi(0, tiers.find(rate)-1)
+			take(tiers[up_idx])
 		return
 	clock += took
 	pictures += 1
-	late += int(took>LATE/FULL)
+	late += int(took>LATE/float(rate))
 	if clock<WINDOW:
 		return
 	if late>pictures*SHARE:
 		bad += 1
 		held = 0
+		rested = 0
 	else:
 		bad = 0
 		held += clock
-		if held>=AGAIN:
+		if rate<FULL:
+			rested += clock
+			if rested>=wait and thermal_level<=1:
+				var up_idx := maxi(0, tiers.find(rate)-1)
+				clear()
+				take(tiers[up_idx])
+				return
+		elif held>=AGAIN:
 			next = AGAIN
 	clear()
 	if bad>=TIMES:
 		wait = next
 		next = minf(next*2,LONGEST)
-		take(STEADY)
+		var idx := tiers.find(rate)
+		var lower := tiers[idx+1] if idx>=0 and idx+1<tiers.size() else STEADY
+		take(lower)

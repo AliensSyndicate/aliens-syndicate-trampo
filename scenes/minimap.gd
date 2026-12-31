@@ -119,7 +119,7 @@ static func hex_points(center: Vector2,r: float,cut := 0.26) -> PackedVector2Arr
 		var a := -PI*0.5+i*(TAU/6.0)
 		corners.append(center+Vector2(cos(a),sin(a))*r)
 	var pts := PackedVector2Array()
-	var steps := 5
+	var steps := 2
 	for i in 6:
 		var prev := corners[(i+5)%6]
 		var curr := corners[i]

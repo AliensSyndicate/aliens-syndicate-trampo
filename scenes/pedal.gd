@@ -57,7 +57,7 @@ func _hex_points(center: Vector2, r: float, cut := 0.26) -> PackedVector2Array:
 		var a := -PI * 0.5 + i * (TAU / 6.0)
 		corners.append(center + Vector2(cos(a), sin(a)) * r)
 	var pts := PackedVector2Array()
-	var steps := 5
+	var steps := 2
 	for i in 6:
 		var prev := corners[(i + 5) % 6]
 		var curr := corners[i]
@@ -135,10 +135,11 @@ func _draw() -> void:
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+static var _nitro_cyl: StyleBoxFlat
+
 static func _round_seg_on(item: CanvasItem, a: Vector2, b: Vector2, color: Color, width: float) -> void:
+	# Single line draw instead of 1 line + 2 circles (cuts 3x draw calls across HUD).
 	item.draw_line(a, b, color, width, true)
-	item.draw_circle(a, width * 0.5, color, true, -1, true)
-	item.draw_circle(b, width * 0.5, color, true, -1, true)
 
 func _round_seg(a: Vector2, b: Vector2, color: Color, width: float) -> void:
 	_round_seg_on(self, a, b, color, width)
@@ -191,7 +192,7 @@ static func hex_points(center: Vector2, r: float, cut := 0.26) -> PackedVector2A
 		var a := -PI * 0.5 + i * (TAU / 6.0)
 		corners.append(center + Vector2(cos(a), sin(a)) * r)
 	var pts := PackedVector2Array()
-	var steps := 5
+	var steps := 2
 	for i in 6:
 		var prev := corners[(i + 5) % 6]
 		var curr := corners[i]
@@ -218,16 +219,17 @@ static func draw_nitro_bottle(item: CanvasItem, pivot: Vector2, angle: float, sc
 		item.draw_colored_polygon(PackedVector2Array([Vector2(-3.1, 21.2), Vector2(0.0, 28.0), Vector2(3.1, 21.2)]), PAPER)
 
 	var body_rect := Rect2(-11.0, -9.5, 22.0, 27.5)
-	var cyl := StyleBoxFlat.new()
-	cyl.bg_color = body_col
-	cyl.border_color = line_col
-	cyl.set_border_width_all(3)
-	cyl.corner_radius_top_left = 11
-	cyl.corner_radius_top_right = 11
-	cyl.corner_radius_bottom_left = 7
-	cyl.corner_radius_bottom_right = 7
-	cyl.anti_aliasing = true
-	item.draw_style_box(cyl, body_rect)
+	if not _nitro_cyl:
+		_nitro_cyl = StyleBoxFlat.new()
+		_nitro_cyl.border_color = line_col
+		_nitro_cyl.set_border_width_all(3)
+		_nitro_cyl.corner_radius_top_left = 11
+		_nitro_cyl.corner_radius_top_right = 11
+		_nitro_cyl.corner_radius_bottom_left = 7
+		_nitro_cyl.corner_radius_bottom_right = 7
+		_nitro_cyl.anti_aliasing = true
+	_nitro_cyl.bg_color = body_col
+	item.draw_style_box(_nitro_cyl, body_rect)
 
 	_round_seg_on(item, Vector2(-5.2, -1.5), Vector2(-5.2, 4.0), Color(line_col, 0.25), 2.4)
 	_round_seg_on(item, Vector2(-7.8, 8.8), Vector2(7.8, 4.6), line_col, 7.2)
