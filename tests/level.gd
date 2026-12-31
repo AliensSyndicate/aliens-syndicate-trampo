@@ -155,6 +155,9 @@ func exits() -> void:
 		for id in w.next:
 			entered[id] = true
 	for w in streets.ways:
+		# Closed to vehicles on purpose: nothing leads in. See streets.gd.
+		if w.title in streets.CLOSED:
+			continue
 		if w.next.is_empty() or not entered.has(w.id):
 			stuck.append([1.0,w.title,Vector3(w.points[-1].x,0,w.points[-1].y)])
 	check("traffic always has a way on",streets.ways.size(),stuck)

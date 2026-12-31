@@ -138,6 +138,147 @@ vec3 se_floor(vec2 p, float blur) {
 	return mix(c, vec3(0.07, 0.05, 0.09), dark);
 }
 
+// Avenida Paulista: red bidirectional central bike lane (ciclofaixa), 3 lanes per direction,
+// yellow box junction grid, zebra crosswalks, and Portuguese mosaic wide sidewalks.
+float paulista_bike_icon(vec2 p) {
+	// p is in local metres centered on the icon, x along direction of travel (forward = +x)
+	float w1 = abs(length(p - vec2(-0.46, 0.16)) - 0.22) - 0.042;
+	float w2 = abs(length(p - vec2(0.46, 0.16)) - 0.22) - 0.042;
+	// Simple diamond frame bars
+	vec2 f0 = vec2(-0.46, 0.16);
+	vec2 f1 = vec2(-0.04, 0.16);
+	vec2 f2 = vec2(0.22, -0.18);
+	vec2 f3 = vec2(-0.18, -0.18);
+	vec2 f4 = vec2(0.46, 0.16);
+	float d = min(w1, w2);
+	float seg;
+	vec2 pa, ba;
+	pa = p - f0; ba = f1 - f0; seg = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - 0.036; d = min(d, seg);
+	pa = p - f1; ba = f2 - f1; seg = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - 0.036; d = min(d, seg);
+	pa = p - f2; ba = f3 - f2; seg = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - 0.036; d = min(d, seg);
+	pa = p - f3; ba = f0 - f3; seg = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - 0.036; d = min(d, seg);
+	pa = p - f2; ba = f4 - f2; seg = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - 0.036; d = min(d, seg);
+	// Rider handlebar / seat ticks
+	pa = p - vec2(0.18, -0.32); ba = vec2(0.12, 0.0); seg = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - 0.038; d = min(d, seg);
+	pa = p - vec2(-0.24, -0.30); ba = vec2(0.14, 0.0); seg = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - 0.038; d = min(d, seg);
+	// Directional arrow ahead of bike
+	vec2 ap = p - vec2(1.45, 0.0);
+	pa = ap - vec2(-0.42, 0.0); ba = vec2(0.68, 0.0); seg = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - 0.048; d = min(d, seg);
+	pa = ap - vec2(0.06, -0.22); ba = vec2(0.28, 0.22); seg = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - 0.048; d = min(d, seg);
+	pa = ap - vec2(0.06, 0.22); ba = vec2(0.28, -0.22); seg = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - 0.048; d = min(d, seg);
+	return 1.0 - smoothstep(-0.02, 0.03, d);
+}
+
+vec3 paulista_walk(vec2 p, float blur) {
+	// Classic São Paulo Portuguese mosaic (cream limestone & charcoal geometric pattern)
+	vec2 q = p * 0.95;
+	float w = sin(q.x * 1.15) * 0.28 + q.y * 0.95;
+	float wave = smoothstep(0.0 - blur * 0.5, 0.08 + blur * 0.5, abs(fract(w) - 0.5) - 0.23);
+	// Subtle fine stone tile joints
+	vec2 tile = abs(fract(p * 3.1) - 0.5);
+	float grit = 0.94 + 0.08 * sin(dot(floor(p * 3.1), vec2(12.7, 31.3)));
+	float joint = smoothstep(0.42, 0.49, max(tile.x, tile.y)) * (1.0 - smoothstep(0.2, 0.65, blur)) * 0.14;
+	vec3 cream = vec3(0.56, 0.50, 0.42) * grit;
+	vec3 dark = vec3(0.15, 0.14, 0.16) * grit;
+	// Subtle blue/yellow tactile guide band close to the kerb
+	float dy = abs(p.y - 688.10678);
+	vec3 col = mix(dark, cream, wave);
+	float tactile = 1.0 - smoothstep(0.18, 0.24, abs(dy - 12.95));
+	col = mix(col, vec3(0.72, 0.54, 0.09), tactile * 0.72);
+	return col * (1.0 - joint);
+}
+
+void paulista_road(vec2 p, float blur, inout vec3 alb, inout float rough, inout float spec) {
+	float center_z = 688.10678;
+	float dy = p.y - center_z;
+	float ady = abs(dy);
+	if (ady > 12.05) return;
+
+	// Check proximity to each north-side cross street junction along Avenida Paulista
+	float jx_list[8];
+	jx_list[0] = -600.0; jx_list[1] = -515.0; jx_list[2] = -302.0; jx_list[3] = -205.0;
+	jx_list[4] = 10.0;   jx_list[5] = 100.0;  jx_list[6] = 335.0;  jx_list[7] = 512.0;
+	float jhalf[8];
+	jhalf[0] = 8.5; jhalf[1] = 6.5; jhalf[2] = 6.5; jhalf[3] = 6.5;
+	jhalf[4] = 6.5; jhalf[5] = 10.0; jhalf[6] = 8.5; jhalf[7] = 12.0;
+
+	float in_box = 0.0;
+	float in_zebra = 0.0;
+	float near_cross = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float dx = abs(p.x - jx_list[i]);
+		float hw = jhalf[i];
+		if (dx < hw + 1.0) in_box = max(in_box, 1.0);
+		if (dx >= hw + 1.4 && dx <= hw + 5.4 && ady > 1.7 && ady < 11.7) in_zebra = 1.0;
+		if (dx < hw + 6.0) near_cross = 1.0;
+	}
+
+	// Keep the crisp white paint color (warm daylight white)
+	vec3 paint_w = vec3(0.84, 0.82, 0.76);
+	vec3 paint_y = vec3(0.86, 0.56, 0.06);
+	vec3 bike_red = vec3(0.54, 0.075, 0.085);
+	vec3 curb_c = vec3(0.52, 0.49, 0.44);
+
+	float aa = max(blur * 0.6, 0.03);
+	// Slight asphalt micro-breakup on the red bike path
+	float grain = 0.94 + 0.12 * sin(p.x * 0.35 + p.y * 0.5) * cos(p.x * 0.17 - p.y * 0.4);
+
+	// 1. Central red bidirectional ciclofaixa (between junctions + subtle crossing tint through junctions)
+	if (ady < 1.38) {
+		float red_m = 1.0 - smoothstep(1.32 - aa, 1.36 + aa, ady);
+		alb = mix(alb, bike_red * grain, red_m * mix(1.0, 0.72, in_box));
+		rough = mix(rough, 0.74, red_m);
+		// Dashed white center divider inside bike lane
+		float dash_c = step(0.45, fract(p.x / 4.2));
+		float line_c = (1.0 - smoothstep(0.055 - aa, 0.085 + aa, ady)) * dash_c * (1.0 - in_box);
+		alb = mix(alb, paint_w, line_c);
+		// Procedural white bike icon + direction arrow every 16 m
+		if (in_box < 0.5 && near_cross < 0.5 && blur < 0.8) {
+			float cy = dy > 0.0 ? 0.68 : -0.68;
+			float dir_x = dy > 0.0 ? 1.0 : -1.0;
+			vec2 bp = vec2((fract((p.x + 8.0) / 16.0) - 0.5) * 16.0 * dir_x, (dy - cy) * dir_x);
+			float icon = paulista_bike_icon(bp);
+			alb = mix(alb, paint_w, icon * 0.95);
+		}
+	} else if (ady <= 1.92 && near_cross < 0.5) {
+		// Low concrete separator curb between bike lane and car lanes
+		float cm = 1.0 - smoothstep(1.86 - aa, 1.92 + aa, ady);
+		float edge_d = 1.0 - smoothstep(1.34 - aa, 1.42 + aa, ady);
+		alb = mix(alb, curb_c * grain, cm);
+		alb = mix(alb, vec3(0.28, 0.27, 0.25), edge_d * 0.35);
+	}
+
+	// 2. Three lanes per carriageway: solid inner/outer lines + 2 dashed white lane dividers per side
+	if (ady > 1.92 && ady < 11.95) {
+		float dash_l = step(0.50, fract(p.x / 5.4));
+		if (near_cross < 0.5) {
+			float l1 = (1.0 - smoothstep(0.065 - aa, 0.095 + aa, abs(ady - 5.27))) * dash_l;
+			float l2 = (1.0 - smoothstep(0.065 - aa, 0.095 + aa, abs(ady - 8.53))) * dash_l;
+			float l_in = 1.0 - smoothstep(0.065 - aa, 0.095 + aa, abs(ady - 2.02));
+			float l_out = 1.0 - smoothstep(0.065 - aa, 0.095 + aa, abs(ady - 11.65));
+			float lm = max(max(l1, l2), max(l_in, l_out));
+			alb = mix(alb, paint_w, lm * 0.92);
+			rough = mix(rough, 0.55, lm);
+			spec = mix(spec, 0.45, lm);
+		}
+		// White zebra crosswalks flanking every intersection
+		if (in_zebra > 0.5) {
+			float stripe = step(0.46, fract(ady / 0.85));
+			alb = mix(alb, paint_w, stripe * 0.95);
+		}
+		// Yellow box junction grid (caixa amarela) inside intersections
+		if (in_box > 0.5 && ady > 1.5 && ady < 11.6) {
+			float g1 = abs(fract((p.x + p.y) / 3.4) - 0.5);
+			float g2 = abs(fract((p.x - p.y) / 3.4) - 0.5);
+			float grid = smoothstep(0.43 - aa * 0.08, 0.46 + aa * 0.08, max(g1, g2));
+			alb = mix(alb, paint_y, grid * 0.82);
+			// Outer yellow box border
+			float b_top = 1.0 - smoothstep(0.11, 0.15, abs(ady - 11.55));
+			alb = mix(alb, paint_y, b_top * 0.9);
+		}
+	}
+}
+
 void fragment() {
 	// Seamless world-space UVs (consistent orientation across every block and 200 m sector)
 	vec2 uv_xz = v_world_pos.xz;
@@ -273,6 +414,15 @@ void fragment() {
 		float square = clamp(m_land + m_yard + m_walk, 0.0, 1.0) * (1.0 - m_kerb);
 		if (square > 0.01) {
 			alb = mix(alb, se_floor(uv_xz, clamp(length(gx) + length(gy), 0.01, 1.0) * 0.8), square);
+		}
+	}
+	// Avenida Paulista: central red ciclofaixa, 3 lanes per direction, yellow box junctions & Portuguese mosaic sidewalks.
+	if (is_up && uv_xz.x > -696.5 && uv_xz.x < 696.5 && uv_xz.y > 668.0 && uv_xz.y < 707.5) {
+		float p_blur = clamp(length(gx) + length(gy), 0.01, 1.2);
+		if (max(m_road, m_mark) > 0.25 && abs(uv_xz.y - 688.10678) <= 12.05) {
+			paulista_road(uv_xz, p_blur, alb, rough, spec);
+		} else if (m_walk > 0.25 && m_kerb < 0.5) {
+			alb = mix(alb, paulista_walk(uv_xz, p_blur), m_walk);
 		}
 	}
 

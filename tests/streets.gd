@@ -75,6 +75,7 @@ func network(s: Streets) -> void:
 		for w in s.ways:
 			for id in w.next:
 				links.get_or_add(id if backwards else w.id,[]).append(w.id if backwards else id)
+		var closed := s.ways.filter(func(w): return w.title in Streets.CLOSED).size()
 		var seen := {0:true}
 		var queue := [0]
 		while not queue.is_empty():
@@ -82,7 +83,7 @@ func network(s: Streets) -> void:
 				if not seen.has(id):
 					seen[id] = true
 					queue.append(id)
-		check(seen.size()==s.ways.size(),"every street leads to every other"+(" and back" if backwards else ""),[seen.size(),s.ways.size()])
+		check(seen.size()==s.ways.size()-(0 if backwards else closed),"every street leads to every other"+(" and back" if backwards else ""),[seen.size(),s.ways.size(),closed])
 	var car := Car.new()
 	car.reset()
 	var start := Vector2(car.position.x,car.position.z)

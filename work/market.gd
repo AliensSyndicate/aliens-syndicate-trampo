@@ -45,6 +45,12 @@ const MEALS := 4
 # on the table: before that it is only for the others.
 const TOTAL := 100
 const HEAD_START := 8.0
+# The map is cut into this many squares a side, and the jobs of the list go round all of
+# them, both to start and to end.
+const SQUARES := 4
+# The passenger may be at the other end of the map: the time to get there counts on
+# this part of the easy pace, so that the slow vehicles make it too.
+const FAR_PACE := 0.6
 const NAMELESS := ["trunk_link","primary_link","secondary_link","tertiary_link","trunk","primary","secondary","tertiary","residential","unclassified",""]
 
 class Worker:
@@ -238,39 +244,100 @@ func prepare(count := TOTAL) -> void:
 	if drivers.is_empty():
 		return
 	var turns: Array = []
-	var ways := streets.ways.filter(func(way): return way.busy and way.length>=26)
-	for attempt in count*60:
+	# The streets of each square where somebody may wait.
+	var ways := {}
+	for way: Streets.Way in streets.ways:
+		if way.busy and way.length>=26 and not way.title in NAMELESS and way.deck.is_empty():
+			ways.get_or_add(square(way.at(way.length/2)),[]).append(way)
+	# How often each square was used, and the part of the trips still to be given out.
+	var starts := {}
+	var ends := {}
+	for cell in ways:
+		starts[cell] = 0.0
+		ends[cell] = 0.0
+	var sizes: Array = []
+	var band := (longest-shortest)/3
+	for attempt in count*40:
 		if queue.size()==count:
 			break
-		var from := place_on(ways[random.randi()%ways.size()])
-		if not from:
-			continue
-		var to: Stop
+		var first: Vector2i = least(starts)[0]
+		var from: Stop
 		for i in 12:
-			var way: Streets.Way = ways[random.randi()%ways.size()]
-			var far := way.at(way.length/2).distance_to(from.place)
-			if far>shortest*0.6 and far<longest*0.75:
-				to = place_on(way)
-				if to:
-					break
-		if not to or to.place.distance_to(from.place)<shortest*0.45 or to.title==from.title:
+			from = place_on(ways[first][random.randi()%ways[first].size()])
+			if from:
+				break
+		if not from:
+			# A square where nobody can wait must not be tried for ever.
+			starts[first] += 0.05
 			continue
-		var trip := routes.find([from.way,from.along],Vector2.ZERO,[to.way,to.along])
-		if not trip or trip.length<=shortest or trip.length>=longest:
+		if sizes.is_empty():
+			sizes = [0,1,2]
+			shuffle(sizes)
+		# Short, medium or long.
+		var low: float = shortest+band*sizes.back()
+		var to: Stop
+		var trip: RefCounted
+		var tries := 0
+		for cell: Vector2i in least(ends):
+			to = waiting(ways[cell],from,low*0.6,(low+band)*0.9)
+			if not to:
+				continue
+			trip = routes.find([from.way,from.along],Vector2.ZERO,[to.way,to.along])
+			if trip and trip.length>low and trip.length<low+band:
+				break
+			trip = null
+			tries += 1
+			if tries==12:
+				break
+		if not trip:
+			starts[first] += 0.05
 			continue
+		starts[first] += 1.0
+		ends[square(to.place)] = ends.get(square(to.place),0.0)+1.0
+		sizes.pop_back()
 		if turns.is_empty():
 			turns = drivers.duplicate()
-			for i in range(turns.size()-1,0,-1):
-				var j := random.randi()%(i+1)
-				var other: Worker = turns[i]
-				turns[i] = turns[j]
-				turns[j] = other
+			shuffle(turns)
 		var job := make(from,to,trip.length,turns.pop_back())
 		job.number = queue.size()+1
 		queue.append(job)
 	total = queue.size()
 	for job in queue:
 		job.total = total
+
+# A place to go to on one of these streets, that far from the start in a straight line.
+# Most tries find none: where there are few of them, it takes many.
+func waiting(ways: Array,from: Stop,low: float,high: float) -> Stop:
+	for i in 24:
+		var way: Streets.Way = ways[random.randi()%ways.size()]
+		var far := way.at(way.length/2).distance_to(from.place)
+		if far>low and far<high:
+			var stop := place_on(way)
+			if stop and stop.title!=from.title:
+				return stop
+	return null
+
+# Which square of the map a place is in.
+static func square(at: Vector2) -> Vector2i:
+	var cell := ((at+Vector2(Plan.HALF,Plan.HALF))/(Plan.HALF*2/SQUARES)).floor()
+	return Vector2i(cell).clampi(0,SQUARES-1)
+
+# The squares, the least used first; those used as much in any order.
+func least(used: Dictionary) -> Array:
+	var cells := used.keys()
+	shuffle(cells)
+	var order := {}
+	for i in cells.size():
+		order[cells[i]] = used[cells[i]]+i*0.001
+	cells.sort_custom(func(a,b): return order[a]<order[b])
+	return cells
+
+func shuffle(list: Array) -> void:
+	for i in range(list.size()-1,0,-1):
+		var j := random.randi()%(i+1)
+		var other: Variant = list[i]
+		list[i] = list[j]
+		list[j] = other
 
 # The next of the list that a free driver has room for goes on the table, while the
 # screens of those drivers have room for it.
@@ -484,7 +551,7 @@ func accept(seat: int,id: int) -> bool:
 			job.owner = seat
 			job.state = State.COLLECT
 			# The list was made for nobody in particular: whoever is far gets more time.
-			job.fetch = maxf(Job.FETCH,Job.START+w.at().distance_to(job.from.place)*1.35/Job.PACE) if total else Job.FETCH
+			job.fetch = maxf(Job.FETCH,Job.START+w.at().distance_to(job.from.place)*1.35/(Job.PACE*FAR_PACE)) if total else Job.FETCH
 			job.left = job.fetch
 			w.job = job
 			w.grace = 0

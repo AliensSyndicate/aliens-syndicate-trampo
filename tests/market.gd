@@ -363,6 +363,7 @@ func queued() -> void:
 	var numbers := market.queue.map(func(j): return j.number)
 	check(market.total==Market.TOTAL and numbers==range(1,101),"a hundred jobs, numbered",market.total)
 	check(market.queue.all(func(j): return market.workers.values().any(func(w): return j.fits(w.seats,w.room))),"each fits one of the vehicles")
+	spread()
 	await go(30)
 	var offered := news(What.OFFER).map(func(h): return h[3].number)
 	var mine := market.offers_for(market.workers[0])
@@ -381,6 +382,27 @@ func queued() -> void:
 			break
 	var paid := range(1,10).map(func(seat): return market.deeds(seat))
 	check(market.finished() and seen.size()==100,"all of them are done once, and then it is over",[seen.size(),paid])
+
+# The jobs of a match use the whole map: they start and end in every part of it, and
+# there are short, medium and long ones.
+func spread() -> void:
+	var starts := {}
+	var ends := {}
+	for job: Job in market.queue:
+		var a := Market.square(job.from.place)
+		var b := Market.square(job.to.place)
+		starts[a] = starts.get(a,0)+1
+		ends[b] = ends.get(b,0)+1
+	var sizes := [0,0,0]
+	for job: Job in market.queue:
+		sizes[mini(2,int((job.length-market.shortest)/(market.longest-market.shortest)*3))] += 1
+	print("INFO starts by square ",starts)
+	print("INFO ends by square ",ends)
+	print("INFO short, medium, long ",sizes)
+	var squares := Market.SQUARES*Market.SQUARES
+	check(starts.size()==squares and starts.values().min()>=2 and starts.values().max()<=12,"they start all over the map",[starts.size(),starts.values().min(),starts.values().max()])
+	check(ends.size()==squares and ends.values().min()>=2 and ends.values().max()<=12,"and end all over it",[ends.size(),ends.values().min(),ends.values().max()])
+	check(sizes.min()>=20,"short, medium and long ones",sizes)
 
 func check_twice(seen: Dictionary,job: Job) -> void:
 	if seen.has(job):

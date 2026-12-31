@@ -404,14 +404,19 @@ func perimeter(outline: PackedVector2Array) -> void:
 		for k in range(j,i-1,-1):
 			lot.append(back[k%size])
 		if site:
-			var walls := []
-			for k in line.size()-1:
-				walls.append([line[k],line[k+1],-1,(line[k]+line[k+1])/2+outline[i]-back[i]])
-			terrace(lot,walls,high+Landmarks.TERRACE)
-			var way := (last-first).orthogonal().normalized()
-			if way.dot(outline[i]-back[i])<0:
-				way = -way
-			landmarks.stand(fronts,site[0],(first+last)/2-way*14,first.distance_to(last),27,high+Landmarks.TERRACE,way)
+			if site[1]=="park":
+				# Open park frontage on the south side of Paulista (Parque Trianon): green floor only.
+				fronts.roof(fronts.near,Massing.turned(lot),high+0.15,Fronts.paint(Color("4f8a42"),Fronts.LAJE),6)
+				fronts.roof(fronts.far,Massing.turned(lot),high+0.15,Fronts.paint(Color("4f8a42"),Fronts.LAJE),6)
+			else:
+				var walls := []
+				for k in line.size()-1:
+					walls.append([line[k],line[k+1],-1,(line[k]+line[k+1])/2+outline[i]-back[i]])
+				terrace(lot,walls,high+Landmarks.TERRACE)
+				var way := (last-first).orthogonal().normalized()
+				if way.dot(outline[i]-back[i])<0:
+					way = -way
+				landmarks.stand(fronts,site[0],(first+last)/2-way*14,first.distance_to(last),27,high+Landmarks.TERRACE,way)
 		else:
 			var house := fronts.plan(middle,high,levels*3.4)
 			fronts.front(house,line,outline[i]-back[i])
@@ -425,10 +430,10 @@ func perimeter(outline: PackedVector2Array) -> void:
 		i = j
 	scenery()
 
-# The landmark that stands on this stretch of the edge, or [].
+# The landmark (or edge park like Parque Trianon) that stands on this stretch of the edge, or [].
 static func beyond(p: Vector2) -> Array:
 	for place: Array in Plan.PLACES:
-		if place[1]=="site" and place[3]>Plan.HALF and absf(p.x-place[2])<place[4]/2.0 and absf(p.y-place[3])<place[5]:
+		if place[1] in ["site","park"] and place[3]>Plan.HALF and absf(p.x-place[2])<place[4]/2.0 and absf(p.y-place[3])<place[5]:
 			return place
 	return []
 

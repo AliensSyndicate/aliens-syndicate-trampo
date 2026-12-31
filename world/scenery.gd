@@ -2,12 +2,18 @@ extends Node3D
 # The look of the city over what is saved in its sectors: warm light and clouds, wave
 # pavements and kerbs, yellow touch tiles, drains and manholes, open railings with old lamp posts on the viaducts, and full trees and palms
 # on open ground. Where the trees go was worked out by tools/scenery.gd.
-# A server has no screen: it only needs the trunks.
+# The tunnels get their vault, tiles and arched fronts from tunnels.gd.
+# A server has no screen: it only needs the trunks and the pillars of the tunnels.
 const Relief = preload("roads/relief.gd")
 const Square = preload("se/square.gd")
 const Anhangabau = preload("anhangabau/valley.gd")
+const AnhangabauViaducts = preload("anhangabau/viaducts.gd")
 const AnhangabauLayout = preload("anhangabau/layout.gd")
+const PaulistaAvenue = preload("paulista/avenue.gd")
+const Liberdade = preload("liberdade/district.gd")
+const LiberdadeLayout = preload("liberdade/layout.gd")
 const BreakableProps = preload("breakable_props.gd")
+const Tunnels = preload("tunnels.gd")
 const Materials = preload("materials/city_surface_materials.gd")
 const HERE := "res://art/vegetacao/scenery.res"
 const TRUNKS := 64
@@ -44,6 +50,10 @@ func _init(of: Node3D = null,sky_of: Node = null,br: BreakableProps = null) -> v
 		trunks()
 	add_child(Square.new(of!=null,breakable))
 	add_child(Anhangabau.new(of!=null,breakable))
+	add_child(PaulistaAvenue.new(of!=null,breakable))
+	add_child(Liberdade.new(of!=null,breakable))
+	add_child(Tunnels.new(of!=null))
+	add_child(AnhangabauViaducts.barrier())
 
 func _ready() -> void:
 	if not tour:
@@ -59,6 +69,7 @@ func _ready() -> void:
 	glow.emission_energy_multiplier = 0.6
 	street()
 	railing()
+	add_child(AnhangabauViaducts.new(self))
 	lamps()
 	garden()
 	details()
@@ -177,12 +188,14 @@ func railing() -> void:
 	ball(st,0.28,Vector3(0,0.29,0),GREEN,0.6)
 	for x: float in [-1.8,1.8]:
 		box(st,Vector3(0.09,0.9,0.1),Vector3(x,0.7,0),GREEN)
-	many(st,along(BAY,BAY/2),paint,RAILS_SEEN,false)
+	# The two viaducts of the Anhangabaú have railings of their own.
+	var others := decks().filter(func(e: Dictionary): return not e.name in [AnhangabauViaducts.CHA,AnhangabauViaducts.IFIGENIA])
+	many(st,along(BAY,BAY/2,others),paint,RAILS_SEEN,false)
 
 # Frames on both sides of every deck, one each step metres, x forward.
-func along(step: float,start: float) -> Array:
+func along(step: float,start: float,over: Array = decks()) -> Array:
 	var frames := []
-	for e: Dictionary in decks():
+	for e: Dictionary in over:
 		var line: PackedVector3Array = e.path
 		var side: float = e.width/2+0.2
 		var next := start
@@ -296,7 +309,8 @@ func trunks() -> void:
 	round.radius = 0.3
 	round.height = 4.0
 	for i in range(0,list.size(),6):
-		if AnhangabauLayout.contains(Vector2(list[i],list[i+2])):
+		var at2 := Vector2(list[i],list[i+2])
+		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2):
 			continue
 		var shape := CollisionShape3D.new()
 		shape.shape = round
@@ -308,7 +322,8 @@ func _register_trees() -> void:
 	_tree_entries = [[],[],[]]
 	var styles := [BreakableProps.Style.GREEN_TREE,BreakableProps.Style.PURPLE_TREE,BreakableProps.Style.PALM]
 	for i in range(0,list.size(),6):
-		if AnhangabauLayout.contains(Vector2(list[i],list[i+2])):
+		var at2 := Vector2(list[i],list[i+2])
+		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2):
 			continue
 		var kind := int(list[i+5])
 		var sc: float = list[i+4]
@@ -319,7 +334,8 @@ func garden() -> void:
 	var list := places()
 	var kinds := [[],[],[]]
 	for i in range(0,list.size(),6):
-		if AnhangabauLayout.contains(Vector2(list[i],list[i+2])):
+		var at2 := Vector2(list[i],list[i+2])
+		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2):
 			continue
 		kinds[int(list[i+5])].append(Transform3D(Basis(Vector3.UP,list[i+3]).scaled(Vector3.ONE*list[i+4]),
 			Vector3(list[i],list[i+1],list[i+2])))

@@ -19,7 +19,7 @@ extends RefCounted
 # The ring is straight, and its outer sidewalk ends exactly on the limit of the map.
 const LIMIT := 707.10678
 const RING := LIMIT-11.0
-const PAULISTA := LIMIT-17.0
+const PAULISTA := LIMIT-19.0
 
 # Label, lanes, width of the asphalt, sidewalk, steepest slope, radius of bends and
 # radius of the crests and dips that a car takes at full speed.
@@ -51,7 +51,7 @@ const STREETS := [
 	["Rua Bresser","ring",[Vector2(RING,-RING),Vector2(RING,-165)],{}],
 	["Rua Otto de Alencar","ring",[Vector2(RING,-165),Vector2(RING,285)],{"grade":0.08}],
 	["Rua Pires da Mota","ring",[Vector2(RING,285),Vector2(RING,PAULISTA)],{"grade":0.1}],
-	["Avenida Paulista","main",[Vector2(RING,PAULISTA),Vector2(-RING,PAULISTA)],{"width":22.0,"lanes":6,"walk":6.0}],
+	["Avenida Paulista","main",[Vector2(RING,PAULISTA),Vector2(-RING,PAULISTA)],{"width":24.0,"lanes":6,"walk":7.0}],
 	# --- from the Paulista down to the Centro --------------------------------------
 	["Rua da Consolação","main",[Vector2(-RING,360),Vector2(-589,291),Vector2(-438,207)],{"width":17.5,"lanes":5,"grade":0.085}],
 	["Rua Coronel Xavier de Toledo","secondary",[Vector2(-438,207),Vector2(-383,109),Vector2(-381,53),Vector2(-393,-3)],{}],
@@ -183,7 +183,7 @@ const DENSITIES := {
 	"shortcut":[0.2,0.3],"ring":[0.9,0.4],"ramp":[0.8,0.0],"tunnel":[1.0,0.0],"viaduct":[1.0,0.1],
 }
 # Streets with a density of their own.
-const CROWDED := {"Avenida Paulista":[1.0,1.0],"Rua Vinte e Cinco de Março":[0.4,2.0],"Praça da Sé":[0.6,1.0],"Rua Roberto Simonsen":[0.4,1.0],"Praça Clóvis Beviláqua":[0.6,1.0],"Praça Doutor João Mendes":[0.7,1.0]}
+const CROWDED := {"Avenida Paulista":[1.0,1.6],"Rua Vinte e Cinco de Março":[0.4,2.0],"Praça da Sé":[0.6,1.0],"Rua Roberto Simonsen":[0.4,1.0],"Praça Clóvis Beviláqua":[0.6,1.0],"Praça Doutor João Mendes":[0.7,1.0]}
 
 # How fast the traffic goes on each kind of street, in metres per second, before every
 # driver adds a bit of their own.

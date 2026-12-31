@@ -53,8 +53,10 @@ const WHO := {
 	"Edifício Itália":["italia",Vector2.UP,0.9],
 	"Terminal Bandeira":["bandeira",Vector2.DOWN,1.0],
 	"MASP":["masp",Vector2.DOWN,1.0],
-	"Edifício da FIESP":["fiesp",Vector2.UP,0.95],
-	"Conjunto Nacional":["nacional",Vector2.UP,0.95],
+	"Edifício da FIESP":["fiesp",Vector2.UP,1.0],
+	"Méqui 1000":["mequi1000",Vector2.UP,1.0],
+	"Edifício Gazeta":["gazeta",Vector2.DOWN,1.0],
+	"Conjunto Nacional":["nacional",Vector2.UP,1.0],
 	"Estação da Luz":["luz",Vector2.DOWN,1.05],
 	"Pinacoteca":["pinacoteca",Vector2.LEFT,0.95],
 	# A normal house with this on its wall.

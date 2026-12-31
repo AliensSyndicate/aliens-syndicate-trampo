@@ -105,7 +105,9 @@ func rides(car: CharacterBody3D) -> bool:
 	# From behind, along the truck: a touch on the side is a crash like any other.
 	var way := -frame.basis.z
 	var along := (-car.global_basis.z).dot(way)
-	if along<0.8 or absf(at.x)>HALF+0.05 or at.z<HEAD.z-0.4 or at.z>TIP.z+2.5:
+	# The longer the car, the farther its middle is when its nose touches the truck.
+	var reach: float = TIP.z+car.size.z*0.5+1.0
+	if along<0.8 or absf(at.x)>HALF+0.05 or at.z<HEAD.z-0.4 or at.z>reach:
 		return false
 	var closing: float = car.velocity.dot(way)-body.motion.dot(way)
 	# By its nose, so that even a long car is thrown before it reaches the guard.

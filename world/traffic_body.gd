@@ -3,6 +3,7 @@ const Mesher = preload("mesher.gd")
 const Ranges = preload("view/ranges.gd")
 const Police = preload("police.gd")
 const Rig = preload("rig.gd")
+const Rider = preload("rider.gd")
 const Ramp = preload("ramp.gd")
 const Tiers = preload("tiers.gd")
 const Impact = preload("impact.gd")
@@ -171,6 +172,8 @@ func assign_fleet(seed_id: int) -> void:
 		model.add_child(rig)
 		rig.paint(fleet_entry.body,fleet_entry.accent)
 		rig.lights(false,kind==Kind.TOW)
+		if kind==Kind.BIKE:
+			rig.lean.add_child(Rider.new(seed_id,mesh_id,self,Rig.REACH[mesh_id]))
 		pending_mesh = ""
 		if kind==Kind.TOW:
 			ramp = Ramp.new()

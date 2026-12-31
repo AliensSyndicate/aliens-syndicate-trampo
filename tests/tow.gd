@@ -4,6 +4,7 @@ extends SceneTree
 const Body = preload("../world/traffic_body.gd")
 const Kind = Body.Kind
 const Car = preload("../world/car.gd")
+const Vehicle = preload("../world/vehicle.gd")
 const Rig = preload("../world/rig.gd")
 const Catalog = preload("../world/fleet_catalog.gd")
 const Traffic = preload("../world/traffic.gd")
@@ -50,6 +51,13 @@ func run() -> void:
 	check(boosted.far>still.far,"nitro carries it farther",[still.far,boosted.far])
 	check(not slow.crashed and slow.high<2.2 and slow.past<0,"an almost stopped car climbs and is not thrown",slow)
 	check(await side(Vector3(320,HIGH,0)),"a blow on the side is a crash like any other")
+	# The longer cars touch the truck with their middle farther back.
+	var x := 400.0
+	for id: String in Vehicle.NAMES:
+		for c: Array in [[0.0,14.0],[0.0,26.0],[9.0,20.0]]:
+			var r := await jump(Vector3(x,HIGH,0),c[0],c[1],false,id)
+			x += 80
+			check(not r.crashed and r.high>2.6 and r.past>2.0,"%s jumps at %d, truck at %d" % [id,c[1],c[0]],r)
 	quit(int(failed))
 
 func fleet() -> void:
@@ -130,9 +138,9 @@ func slopes() -> void:
 		check(absf(tail(other)-ground)<0.08,"and follows a slope of %.2f" % slope,tail(other)-ground)
 		other.free()
 
-func drive_car(at: Vector3,speed: float) -> Car:
+func drive_car(at: Vector3,speed: float,id := "hatch") -> Car:
 	var car := Car.new()
-	car.take(load("res://world/vehicles/hatch.tres"))
+	car.take(load("res://world/vehicles/%s.tres" % id))
 	car.collision_layer = 0
 	car.collision_mask = 17
 	traffic.add_child(car)
@@ -142,11 +150,11 @@ func drive_car(at: Vector3,speed: float) -> Car:
 	car.top_speed = speed
 	return car
 
-func jump(at: Vector3,pace: float,speed: float,nitro: bool) -> Dictionary:
+func jump(at: Vector3,pace: float,speed: float,nitro: bool,id := "hatch") -> Dictionary:
 	var body := truck(at)
 	for i in 10:
 		await physics_frame
-	var car := drive_car(at+Vector3(0,0.02,16),speed)
+	var car := drive_car(at+Vector3(0,0.02,16),speed,id)
 	var out := {crashed=false,high=0.0,past=-99.0,landed=false,far=0.0,left=0.0}
 	var up := false
 	for i in 200:

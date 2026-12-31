@@ -36,9 +36,17 @@ class Piece:
 	var body: RigidBody3D
 	var age := 0.0
 
+class DebrisMemo:
+	var node: MeshInstance3D
+	var expires_at := 0.0
+
+const MAX_DEBRIS_MEMOS := 120
+
 var cells := {} # Vector2i -> Array[Entry]
 var entries: Array[Entry] = []
 var pieces: Array[Piece] = []
+var debris_memos: Array[DebrisMemo] = []
+var clock := 0.0
 var impacts := 0
 var _meshes := {} # Style -> Array[Dictionary]
 
@@ -114,11 +122,24 @@ func _part_defs(style: int) -> Array:
 	return defs
 
 func step(dt: float, car: CharacterBody3D, tour: Node3D = null) -> void:
+	clock += dt
 	if car and not cells.is_empty():
 		_check_car(car, tour)
+	var focus := Vector2(car.position.x, car.position.z) if car else Vector2.ZERO
+	if not debris_memos.is_empty():
+		var keep_memos: Array[DebrisMemo] = []
+		for m: DebrisMemo in debris_memos:
+			if not is_instance_valid(m.node):
+				continue
+			var pos2 := Vector2(m.node.position.x, m.node.position.z)
+			var too_close := car != null and pos2.distance_squared_to(focus) < 45.0 * 45.0
+			if clock >= m.expires_at and (not too_close or clock >= m.expires_at + 15.0):
+				m.node.queue_free()
+				continue
+			keep_memos.append(m)
+		debris_memos = keep_memos
 	if pieces.is_empty():
 		return
-	var focus := Vector2(car.position.x, car.position.z) if car else Vector2.ZERO
 	var keep: Array[Piece] = []
 	for p: Piece in pieces:
 		p.age += dt
@@ -126,10 +147,36 @@ func step(dt: float, car: CharacterBody3D, tour: Node3D = null) -> void:
 			continue
 		var far := Vector2(p.body.position.x, p.body.position.z).distance_squared_to(focus) > Tiers.DEBRIS * Tiers.DEBRIS
 		if p.age >= MAX_LIFE or (far and p.age > 3.0) or p.body.position.y < -120.0:
+			if p.body.position.y >= -120.0:
+				_remember_piece(p.body)
 			p.body.queue_free()
 			continue
 		keep.append(p)
 	pieces = keep
+
+func _remember_piece(body: RigidBody3D) -> void:
+	if not is_inside_tree():
+		return
+	var vis: MeshInstance3D = null
+	for c: Node in body.get_children():
+		if c is MeshInstance3D:
+			vis = c
+			break
+	if not vis or not vis.mesh:
+		return
+	while debris_memos.size() >= MAX_DEBRIS_MEMOS:
+		var old: DebrisMemo = debris_memos.pop_front()
+		if is_instance_valid(old.node):
+			old.node.queue_free()
+	var copy := MeshInstance3D.new()
+	copy.mesh = vis.mesh
+	copy.visibility_range_end = vis.visibility_range_end
+	add_child(copy)
+	copy.global_transform = vis.global_transform
+	var memo := DebrisMemo.new()
+	memo.node = copy
+	memo.expires_at = clock + Tiers.MEMORY
+	debris_memos.append(memo)
 
 func _check_car(car: CharacterBody3D, tour: Node3D) -> void:
 	var spd := car.velocity.length()
@@ -266,6 +313,11 @@ func reset() -> void:
 		if is_instance_valid(p.body):
 			p.body.queue_free()
 	pieces.clear()
+	for m: DebrisMemo in debris_memos:
+		if is_instance_valid(m.node):
+			m.node.queue_free()
+	debris_memos.clear()
+	clock = 0.0
 	impacts = 0
 	for e: Entry in entries:
 		if e.broken:

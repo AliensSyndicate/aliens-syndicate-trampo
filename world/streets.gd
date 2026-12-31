@@ -7,6 +7,8 @@ const HERE := "res://world/streets.res"
 # Tables the result depends on. When one of them changes the file is out of date.
 const TABLES := ["NODES","EDGES","BUILDINGS","DEM_HEIGHTS"]
 const CELL := 40.0
+# Only for people, bicycles, skates and scooters: no vehicle drives on them.
+const CLOSED := ["Viaduto Santa Ifigênia"]
 # Kept from one match to the next.
 static var city: Resource
 @export var stamp := 0
@@ -406,6 +408,12 @@ func unfold() -> void:
 		way.busy = not way.next.is_empty()
 		way.turns.resize(way.lanes.size())
 		ways.append(way)
+	for w in ways:
+		for i in range(w.next.size()-1,-1,-1):
+			if ways[w.next[i]].title in CLOSED:
+				w.next.remove_at(i)
+		if w.title in CLOSED:
+			w.busy = false
 	for w in ways:
 		var twin: int = data.ways[w.id][10]
 		if twin>=0:

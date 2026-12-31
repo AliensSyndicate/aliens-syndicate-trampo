@@ -32,6 +32,9 @@ func _init(map: Streets) -> void:
 			net.connect_points(w.id*3+1,w.id*3+2,false)
 	# Only the turns that the traffic makes: others would cut a corner.
 	for w in map.ways:
+		# A closed street has no points here, though it still has ways out.
+		if not w.busy:
+			continue
 		for id in w.next:
 			if map.ways[id].busy:
 				net.connect_points(w.id*3+2,id*3,false)

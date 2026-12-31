@@ -29,7 +29,7 @@ const STRIPS := 5
 const MARGIN := 0.55
 # People per point of a square or of the shared roadway, and per point of the sidewalks
 # of these streets, on top of those that are everywhere.
-const DENSITY := {"Praça da Sé":0.16,SHARED:0.7,"Avenida Paulista":0.55,"MASP":0.12,
+const DENSITY := {"Praça da Sé":0.16,SHARED:0.7,"Avenida Paulista":1.0,"MASP":0.28,
 	"Terminal Parque Dom Pedro II":0.12,"Terminal Bandeira":0.12}
 const COMMON := 0.05
 # Metres between the trees of the beds.

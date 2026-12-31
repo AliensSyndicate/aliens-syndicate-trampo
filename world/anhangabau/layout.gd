@@ -56,8 +56,8 @@ static func fountain_jets() -> Array[Vector2]:
 # Pontos das palmeiras, árvores verdes, ipês roxos e bancos minimalistas.
 static func trees_green() -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	for k in 6:
-		var z := lerpf(-24.0, -112.0, float(k) / 5.0)
+	for k in 11:
+		var z := lerpf(-24.0, -114.0, float(k) / 10.0)
 		for s: float in [-1.0, 1.0]:
 			if s < 0.0 and z < -54.0 and z > -98.0:
 				continue # Livre para a arquibancada/skate de granito rosa!
@@ -77,6 +77,13 @@ static func palms() -> Array[Vector2]:
 	for s: float in [-1.0, 1.0]:
 		for z: float in [-16.0, -40.0, -116.0]:
 			out.append(to_world(s * (PLANTER_X - 3.6), z))
+	return out
+
+# Na calçada do Theatro, entre ele e a Rua Formosa.
+static func theatre_palms() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for z: float in [-56.0, -50.0, -44.0, -26.0, -20.0, -14.0]:
+		out.append(Vector2(-348.0, z))
 	return out
 
 # Blocos minimalistas de concreto claro para sentar ao longo da esplanada.

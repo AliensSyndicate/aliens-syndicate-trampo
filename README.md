@@ -339,6 +339,15 @@ Entre 230 e 270 pessoas e animais de 20 tipos vivem nas calçadas em volta do jo
 - **Última barreira:** ninguém é atropelado nem arremessado. Se não der tempo de sair, o veículo atravessa a pessoa sem contato: não freia, não desvia e não perde velocidade. Vale para o jogador, o trânsito, os veículos batidos e cada pedaço quebrado.
 - **Desenho** (world/crowd/cast.gd, living.gdshader): um único shader com ossos, paletas e estampas em texturas e luz de anime (uma linha entre claro e sombra), um MultiMesh por tipo e distância. Quem está longe do perigo é simulado em passos longos e desenhado como deslize contínuo.
 
+### Pilotos de moto
+
+Toda moto em movimento leva um adulto do elenco (world/rider.gd), sem crianças, animais nem quem usa bengala, vassoura ou cadeira. Na batida ele se separa da moto, voa, rola, fica um pouco no chão e levanta. É só visual: não colide e não muda a partida. A posição sentada vem das medidas de tools/vehicles/motos.py e a queda vem do Mixamo (dive-roll, fall-over e getting-up). O resultado é world/crowd/rider.res; rode de novo sempre que cast.res mudar, com o Python do Blender:
+
+```sh
+/Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.13 -I art/gente/src/rider.py build/vroid/elenco build/rider
+tools/godot --headless -s art/gente/src/rider_importer.gd -- build/rider
+```
+
 ### Refazer os personagens
 
 Os modelos são gerados por código em art/gente/src, com o Blender em segundo plano. Boa parte dos movimentos das pessoas vem do Mixamo: os FBX ficam em art/gente/mixamo, fora do git por causa da licença, capture.py os lê e mocap.py os põe no esqueleto. Sem essa pasta, a geração usa só os movimentos feitos por código. art/gente/pranchas mostra cada tipo de frente, lado e costas. A ordem é desenho e modelo (cast.py, figure.py, wardrobe.py, animals.py), esqueleto e animações (motion.py, instinct.py), gravação (act.py), empacotamento (pack.py) e importação no Godot (importer.gd). O resultado são world/crowd/cast.res e world/crowd/pages.png. O pack.py grava pages.png na pasta de saída: copie para world/crowd e rode `tools/godot --headless --import`, senão a pintura sai trocada. Os olhos, o nariz e a boca são pintados em paint_head, em figure.py.

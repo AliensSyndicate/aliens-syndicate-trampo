@@ -7,6 +7,7 @@ const Streets = preload("../streets.gd")
 const Kind = preload("../traffic_body.gd").Kind
 const BreakableProps = preload("../breakable_props.gd")
 const AnhangabauLayout = preload("../anhangabau/layout.gd")
+const LiberdadeLayout = preload("../liberdade/layout.gd")
 # A tall tree of the street is a thick one drawn narrower and higher: its trunk leaves
 # room on the sidewalk.
 const TALL := Vector3(0.55,1.45,0.55)
@@ -46,6 +47,10 @@ static func sow(streets: Streets) -> void:
 		s.loop = int(d.grove[i+3])
 		s.index = int(d.grove[i+4])
 		s.light = -1
+		if LiberdadeLayout.clears_any(s.at):
+			s.gone = true
+			streets.spots.append(s)
+			continue
 		streets.spots.append(s)
 		streets.spot_cells.get_or_add(Streets.cell(s.at,Streets.CELL),[]).append(s)
 
@@ -65,7 +70,8 @@ func _init(drawn := true, breakable: BreakableProps = null) -> void:
 		var groups := {}
 		var entry_groups := {}
 		for i in range(0,list.size(),5):
-			if AnhangabauLayout.contains(Vector2(list[i],list[i+2])):
+			var at2 := Vector2(list[i],list[i+2])
+			if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2):
 				continue
 			var at := Vector3(list[i],list[i+1],list[i+2])
 			var sc: float = list[i+4]

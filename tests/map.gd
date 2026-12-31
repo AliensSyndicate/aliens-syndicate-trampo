@@ -52,7 +52,7 @@ func check_city(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 		var lot: Rect2 = marker.get_meta("lot")
 		verify(not titles.has(title) and lot.has_area() and Rect2(-Plan.GRID,-Plan.GRID,Plan.GRID*2,Plan.GRID*2).encloses(lot),title)
 		titles[title] = true
-	verify(districts==14 and titles.size()==58 and stations==7,[districts,titles.size(),stations])
+	verify(districts==14 and titles.size()==60 and stations==7,[districts,titles.size(),stations])
 	# Relevo real: Paulista > Centro Histórico > Anhangabaú, com a Paulista na margem sul.
 	var paulista := Plan.point(0,690).y
 	var historic := Plan.point(0,0).y
@@ -119,7 +119,7 @@ func square(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 # Os pontos prioritários existem, cabem no quarteirão e não invadem nenhuma rua.
 func landmarks(city: Node3D) -> void:
 	var titles := Plan.PLACES.map(func(p): return p[0])
-	for title in ["Praça da Sé","Catedral da Sé","Avenida Paulista","MASP","Rua 25 de Março","Mercado Municipal","Impostômetro","Vale do Anhangabaú","Viaduto do Chá","Theatro Municipal","Edifício Copan","Edifício Itália","Edifício Martinelli","Edifício Altino Arantes","Praça da República","Mosteiro de São Bento","Pátio do Colégio","Praça da Liberdade","Avenida Nove de Julho","Estação da Luz"]:
+	for title in ["Praça da Sé","Catedral da Sé","Avenida Paulista","MASP","Edifício da FIESP","Méqui 1000","Edifício Gazeta","Conjunto Nacional","Metrô Brigadeiro","Rua 25 de Março","Mercado Municipal","Impostômetro","Vale do Anhangabaú","Viaduto do Chá","Theatro Municipal","Edifício Copan","Edifício Itália","Edifício Martinelli","Edifício Altino Arantes","Praça da República","Mosteiro de São Bento","Pátio do Colégio","Praça da Liberdade","Avenida Nove de Julho","Estação da Luz"]:
 		verify(title in titles,title)
 	for p: Array in Plan.PLACES:
 		if p[1]!="site" and p[1]!="park" or absf(p[3])>Plan.HALF:

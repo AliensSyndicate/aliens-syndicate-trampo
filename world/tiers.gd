@@ -16,6 +16,9 @@ const THINKS := [1,3,6]
 const DEBRIS := 120.0
 # Seconds that a piece may keep moving before it is told to rest.
 const TIRED := 10.0
+# Seconds that passed-by characters, animals, vehicles and broken debris are remembered
+# so going back the same way finds the street as it was left.
+const MEMORY := 45.0
 # On the plan. The player of this phone, or on a server everybody.
 static var players := PackedVector2Array()
 

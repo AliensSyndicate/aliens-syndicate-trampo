@@ -15,12 +15,12 @@ const TRUNKS := 64
 const SEEN := 320.0
 
 # Paleta Fortnite calibrada para sol 2.05 (rica, saturada e sem estourar para branco puro).
-const TRAV_A := Color("c4a884")
-const TRAV_B := Color("b0916c")
-const SEAM := Color("7d664c")
-const SLATE_A := Color("667391")
-const SLATE_B := Color("55617f")
-const BORDER := Color("3b445c")
+const TRAV_A := Color("b9b1bd")
+const TRAV_B := Color("a9a0ae")
+const SEAM := Color("8a8292")
+const SLATE_A := Color("8f8696")
+const SLATE_B := Color("7f7788")
+const BORDER := Color("5d566a")
 const PLINTH := Color("aba194")
 const PLINTH_D := Color("877e72")
 const LAMP_DARK := Color("1f232a")
@@ -40,7 +40,7 @@ const GREEN := [Color("236324"), Color("499e27"), Color("99d130")]
 const PURPLE := [Color("7724a3"), Color("b83ee0"), Color("eb99ff")]
 const RED_SHRUB := [Color("9e1938"), Color("d1324f"), Color("f75e76")]
 const NOZZLE := Color("3d4554")
-const WET_RING := Color("2e6da8")
+const WET_RING := Color("8fb4d6")
 
 # Perfil real do tabuleiro do Viaduto do Chá medido na malha (x -> y do deck)
 const VIADUCT_POINTS := [
@@ -89,6 +89,10 @@ func _init(drawn := true, breakable: BreakableProps = null) -> void:
 	commit(SEEN, true)
 	# Canteiros tropicais, árvores verdes, ipês roxos, palmeiras e cordylines vermelhas
 	planters_and_flora()
+	commit(SEEN, true)
+	# Palmeiras imperiais do lado do Theatro Municipal, de frente para o vale
+	for p: Vector2 in Layout.theatre_palms():
+		palm_tree(foot(p), 1.5)
 	commit(SEEN, true)
 	# Fonte seca interativa com jatos d'água animados
 	fountains()
@@ -152,7 +156,7 @@ func solids() -> void:
 		add_cyl.call(item[0], 0.52, 4.0)
 	for p: Vector2 in Layout.trees_green() + Layout.ipes_purple():
 		add_cyl.call(p, 0.42, 4.0)
-	for p: Vector2 in Layout.palms():
+	for p: Vector2 in Layout.palms() + Layout.theatre_palms():
 		add_cyl.call(p, 0.34, 5.0)
 	_skate_solid(TRUNKS)
 
@@ -525,8 +529,8 @@ func stylized_tree(at: Vector3, palette: Array, sc: float) -> void:
 			clump(h + Vector3(cos(ang) * rad, luck.randf_range(-0.2, 0.65) * sc, sin(ang) * rad),
 				luck.randf_range(0.75, 1.15) * sc, palette[2 if i % 2 == 0 else 0], 0.72)
 
-func palm_tree(at: Vector3) -> void:
-	var h := luck.randf_range(8.5, 10.2)
+func palm_tree(at: Vector3, tall := 1.0) -> void:
+	var h := luck.randf_range(8.5, 10.2) * tall
 	var lean := Vector3(luck.randf_range(-0.7, 0.7), 0.0, luck.randf_range(-0.7, 0.7))
 	var rings := 10
 	for k in rings:

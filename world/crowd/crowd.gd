@@ -44,6 +44,9 @@ const NOTHING := []
 # come and go; closer they only do it behind a wall or outside of the view.
 const EDGE := Cast.RANGE-6
 const GONE := Cast.RANGE+14
+# Memory limits for recently passed walkers/animals and scenes.
+const MAX_ROAMER_MEMO := 200
+const MAX_SCENE_MEMO := 80
 # Those who stroll look for company in stretches of the sidewalk this long.
 const STRETCH := 12
 const SLICE := 20
@@ -113,6 +116,39 @@ class Scene:
 	var places := []
 	var spot: Streets.Spot
 
+class RoamerMemo:
+	var agent: Agent
+	var place: Vector2
+	var yaw: float
+	var mode: int
+	var loop: int
+	var along: float
+	var way: int
+	var lane: float
+	var want_lane: float
+	var ground: int
+	var path: PackedInt64Array
+	var leg: int
+	var leaving: bool
+	var wary: bool
+	var home: Vector2
+	var home_yaw: float
+	var home_clip: String
+	var gait: String
+	var frame: float
+	var wander: float
+	var has_pet := false
+	var pet_place: Vector2
+	var pet_yaw: float
+	var pet_frame: float
+	var pet_mode: int
+	var expires_at := 0.0
+
+class SceneMemo:
+	var scene: Scene
+	var spot: Streets.Spot
+	var expires_at := 0.0
+
 var walks := Walks.new()
 var others: Array = []
 var cast := Cast.new()
@@ -127,6 +163,9 @@ var scenes: Array[Scene] = []
 # Whoever walks the streets: people and stray dogs, not their pets.
 var roamers: Array[Agent] = []
 var pets := {}
+# Recent locations for passed-by roamers and scenes.
+var roamer_memory := {} # agent.id -> RoamerMemo
+var scene_memory := {} # spot.id -> SceneMemo
 # Who turns up at a gathering of supporters, and where it is while there is one.
 var fans: Array[Agent] = []
 var gathered := Vector2.INF
@@ -532,26 +571,189 @@ func stance(a: Agent) -> String:
 		return "phone"
 	return "wait" if random.randf()<0.5 else "idle"
 
+func _snapshot_roamer(a: Agent) -> RoamerMemo:
+	if a.mode==Mode.AWAY or a.owner or a.fixed or a.mode in ABOARD:
+		return null
+	var m := RoamerMemo.new()
+	m.agent = a
+	m.place = a.place
+	m.yaw = a.yaw
+	m.loop = a.loop
+	m.along = a.along
+	m.way = a.way
+	m.lane = a.lane
+	m.want_lane = a.want_lane
+	m.ground = a.ground
+	m.path = a.path.duplicate()
+	m.leg = a.leg
+	m.leaving = a.leaving
+	m.wary = a.wary
+	m.home = a.home
+	m.home_yaw = a.home_yaw
+	m.home_clip = a.home_clip
+	m.gait = a.gait
+	m.frame = a.frame
+	m.wander = a.wander
+	if a.mode==Mode.ROAM and a.ground>=0:
+		m.mode = Mode.ROAM
+	elif a.mode==Mode.STAND and a.kind==Kind.DOG:
+		m.mode = Mode.STAND
+	else:
+		m.mode = Mode.WALK
+		if Walks.on_road(m.place) and Walks.streets and a.loop>=0 and a.loop<Walks.streets.loops.size():
+			m.place = walks.spot(a.loop,a.along,a.lane)
+			m.ground = -1
+	if pets.has(a):
+		var pet: Agent = pets[a]
+		if pet.mode!=Mode.AWAY:
+			m.has_pet = true
+			m.pet_place = pet.place
+			m.pet_yaw = pet.yaw
+			m.pet_frame = pet.frame
+			m.pet_mode = Mode.WALK
+	m.expires_at = Agent.now+Tiers.MEMORY
+	return m
+
+func _store_roamer_memo(m: RoamerMemo) -> void:
+	if not m:
+		return
+	if not roamer_memory.has(m.agent.id) and roamer_memory.size()>=MAX_ROAMER_MEMO:
+		var oldest_id := -1
+		var oldest_exp := INF
+		for id: int in roamer_memory:
+			var other: RoamerMemo = roamer_memory[id]
+			if other.expires_at<oldest_exp:
+				oldest_exp = other.expires_at
+				oldest_id = id
+		if oldest_id>=0:
+			roamer_memory.erase(oldest_id)
+	roamer_memory[m.agent.id] = m
+
+func _restore_roamer(m: RoamerMemo) -> void:
+	var a := m.agent
+	free_corner(a)
+	a.settle(m.place,m.yaw,m.mode)
+	a.loop = m.loop
+	a.along = m.along
+	a.way = m.way
+	a.lane = m.lane
+	a.want_lane = m.want_lane
+	a.ground = m.ground
+	a.path = m.path.duplicate()
+	a.leg = m.leg
+	a.leaving = m.leaving
+	a.wary = m.wary
+	a.home = m.home
+	a.home_yaw = m.home_yaw
+	a.home_clip = m.home_clip
+	a.gait = m.gait
+	a.frame = m.frame
+	a.wander = m.wander
+	if a.mode==Mode.ROAM and a.ground>=0 and a.ground<Walks.streets.grounds.size():
+		var g := Walks.streets.grounds[a.ground]
+		var idx: int = int(a.path[clampi(a.leg,0,a.path.size()-1)]) if not a.path.is_empty() else 0
+		a.goal = beside_node(a,a.ground,clampi(idx,0,g.nodes.size()-1))
+		a.start(a.gait)
+	elif a.mode==Mode.WALK:
+		a.start(a.gait)
+		if a.ground<0:
+			strollers.get_or_add(Vector2i(a.loop,int(a.along)/STRETCH),[]).append(a)
+	else:
+		a.start(a.home_clip)
+	file(a)
+	if m.has_pet and pets.has(a):
+		var pet: Agent = pets[a]
+		pet.settle(m.pet_place,m.pet_yaw,m.pet_mode)
+		pet.loop = a.loop
+		pet.frame = m.pet_frame
+		file(pet)
+
+func _spot_free_of_movers(spot: Vector2) -> bool:
+	for mv in movers:
+		if mv.at.distance_squared_to(spot)<64:
+			return false
+	return debris(spot).is_empty()
+
+func recall_roamers() -> void:
+	if roamer_memory.is_empty():
+		return
+	var restored := 0
+	var max_dist_sq := GONE*GONE
+	for id: int in roamer_memory.keys():
+		var m: RoamerMemo = roamer_memory[id]
+		if m.expires_at<=Agent.now:
+			roamer_memory.erase(id)
+			continue
+		if restored>=3:
+			continue
+		var dist_sq := m.place.distance_squared_to(focus)
+		if dist_sq>=max_dist_sq or dist_sq<81.0:
+			continue
+		if not unnoticed(m.place) or not _spot_free_of_movers(m.place):
+			continue
+		if m.has_pet and not unnoticed(m.pet_place):
+			continue
+		var a := m.agent
+		if a.mode==Mode.AWAY:
+			_restore_roamer(m)
+			roamer_memory.erase(id)
+			restored += 1
+		elif a.place.distance_squared_to(m.place)>16.0 and unnoticed(a.place) and (not pets.has(a) or unnoticed(pets[a].place)):
+			if a.place.distance_squared_to(focus)>dist_sq+100.0:
+				_restore_roamer(m)
+				roamer_memory.erase(id)
+				restored += 1
+
+func _remember_scene(scene: Scene) -> void:
+	if not scene.spot:
+		return
+	var spot_id := scene.spot.id
+	if not scene_memory.has(spot_id) and scene_memory.size()>=MAX_SCENE_MEMO:
+		var oldest_id := -1
+		var oldest_exp := INF
+		for id: int in scene_memory:
+			var other: SceneMemo = scene_memory[id]
+			if other.expires_at<oldest_exp:
+				oldest_exp = other.expires_at
+				oldest_id = id
+		if oldest_id>=0:
+			scene_memory.erase(oldest_id)
+	var m := SceneMemo.new()
+	m.scene = scene
+	m.spot = scene.spot
+	m.expires_at = Agent.now+Tiers.MEMORY
+	scene_memory[spot_id] = m
+
 # People too far away start again somewhere closer, a couple at a time.
 func renew() -> void:
+	recall_roamers()
 	# In a slow car nobody is left behind: there is no hurry to deal the others.
 	var tried := movers[0].speed<4 and look%6>0
+	var hold_sq := (GONE+40.0)*(GONE+40.0)
 	for k in 3:
 		var a := roamers[(look*3+k)%roamers.size()]
 		# Refill the street ahead as we leave people behind. Random places around
 		# the car alone tend to fill the part of the street already passed.
 		if not tried and not approaching.is_empty():
 			var behind := a.mode in [Mode.WALK,Mode.ROAM] and (a.place-focus).dot(movers[0].dir)<-EDGE
-			if (a.mode==Mode.AWAY or behind and unnoticed(a.place)) and deal(a,approaching[random.randi()%approaching.size()]):
-				tried = true
-				continue
+			if a.mode==Mode.AWAY or behind and unnoticed(a.place):
+				var snap := _snapshot_roamer(a) if behind else null
+				if deal(a,approaching[random.randi()%approaching.size()]):
+					if snap:
+						_store_roamer_memo(snap)
+					tried = true
+					continue
 		if a.place.distance_squared_to(focus)<GONE*GONE:
 			continue
 		if a.mode!=Mode.AWAY and unnoticed(a.place) and (not pets.has(a) or unnoticed(pets[a].place)):
+			_store_roamer_memo(_snapshot_roamer(a))
 			leave(a)
 			if pets.has(a):
 				leave(pets[a])
 		if a.mode==Mode.AWAY and not tried:
+			var memo: RoamerMemo = roamer_memory.get(a.id)
+			if memo and memo.expires_at>Agent.now and memo.place.distance_squared_to(focus)<hold_sq:
+				continue
 			tried = true
 			if random.randf()<FROM_SHOPS and come_out(a):
 				continue
@@ -564,25 +766,67 @@ func renew() -> void:
 	if look%90==0:
 		trade()
 
-# The scenes go to the closest places that suit them.
+# The scenes go to the closest places that suit them, recalling recently passed ones first.
 func arrange() -> void:
+	for id: int in scene_memory.keys():
+		if scene_memory[id].expires_at<=Agent.now:
+			scene_memory.erase(id)
 	var free := {}
 	for scene in scenes:
 		if scene.spot and scene.spot.at.distance_to(focus)>GONE and scene.members.all(func(a): return unnoticed(a.place)):
+			_remember_scene(scene)
 			scene.spot.host = null
 			scene.spot = null
 			for a in scene.members:
 				leave(a)
 		if not scene.spot:
 			free.get_or_add(scene.kind,[]).append(scene)
+	var near := Walks.streets.spots_near(focus,GONE).filter(func(s): return not s.host)
+	near.sort_custom(func(p,q): return p.at.distance_squared_to(focus)<q.at.distance_squared_to(focus))
+	var hold_sq := (GONE+40.0)*(GONE+40.0)
+	if not scene_memory.is_empty():
+		for s: Streets.Spot in near:
+			if not scene_memory.has(s.id):
+				continue
+			if s.host:
+				scene_memory.erase(s.id)
+				continue
+			if s.at.distance_to(focus)<7 or not unnoticed(s.at) or littered(s.at):
+				continue
+			var memo: SceneMemo = scene_memory[s.id]
+			var sc: Scene = memo.scene
+			if not sc.spot:
+				if free.has(sc.kind):
+					free[sc.kind].erase(sc)
+				set_scene(sc,s)
+				scene_memory.erase(s.id)
+			elif sc.spot.at.distance_squared_to(focus)>s.at.distance_squared_to(focus)+100.0 and sc.members.all(func(a): return unnoticed(a.place)):
+				_remember_scene(sc)
+				sc.spot.host = null
+				sc.spot = null
+				for a in sc.members:
+					leave(a)
+				set_scene(sc,s)
+				scene_memory.erase(s.id)
 	if free.is_empty():
 		return
-	var near := Walks.streets.spots_near(focus,GONE).filter(func(s): return not s.host and free.has(s.kind))
-	near.sort_custom(func(p,q): return p.at.distance_squared_to(focus)<q.at.distance_squared_to(focus))
+	var pinned := {}
+	for memo: SceneMemo in scene_memory.values():
+		if memo.spot.at.distance_squared_to(focus)<hold_sq:
+			pinned[memo.scene] = true
 	for s: Streets.Spot in near:
-		if free[s.kind].is_empty() or s.at.distance_to(focus)<7 or not unnoticed(s.at) or littered(s.at):
+		if s.host or not free.has(s.kind) or free[s.kind].is_empty() or s.at.distance_to(focus)<7 or not unnoticed(s.at) or littered(s.at):
 			continue
-		set_scene(free[s.kind].pop_back(),s)
+		var pool: Array = free[s.kind]
+		var picked: Scene = null
+		for i in range(pool.size()-1,-1,-1):
+			if not pinned.has(pool[i]):
+				picked = pool[i]
+				pool.remove_at(i)
+				break
+		if not picked:
+			picked = pool.pop_back()
+		set_scene(picked,s)
 
 # Is there wreckage where a scene would be?
 func littered(at: Vector2) -> bool:
@@ -642,6 +886,8 @@ func reset() -> void:
 	alert.clear()
 	strollers.clear()
 	roll.clear()
+	roamer_memory.clear()
+	scene_memory.clear()
 	for scene in scenes:
 		if scene.spot:
 			scene.spot.host = null

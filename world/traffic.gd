@@ -58,6 +58,40 @@ const REACH := 100.0
 # What was broken comes back whole after this long without any player this close to it.
 const MENDS := 30.0
 const PRESENCE := 60.0
+# Memory caps for recently passed vehicles and broken sidewalk props.
+const MAX_CAR_MEMO := 120
+const MAX_DEBRIS_MEMO := 80
+const WRECK_UNSEEN := 15.0
+
+class CarMemo:
+	var npc: Body
+	var loose := false
+	var parked := false
+	var way: Streets.Way
+	var lane := 0
+	var distance := 0.0
+	var offset := 0.0
+	var target_offset := 0.0
+	var cruise := 0.0
+	var target_speed := 0.0
+	var yaw := 0.0
+	var temper := 1.0
+	var transform := Transform3D.IDENTITY
+	var linear_velocity := Vector3.ZERO
+	var angular_velocity := Vector3.ZERO
+	var sleeping := false
+	var frozen := false
+	var age := 0.0
+	var at := Vector2.ZERO
+	var saved_at := 0.0
+	var expires_at := 0.0
+
+class DebrisMemo:
+	var spot_id := -1
+	var at := Vector2.ZERO
+	var meshes: Array[MeshInstance3D] = []
+	var permanent := false
+	var expires_at := 0.0
 var streets: Streets
 # How many players there may be: one on a phone, all of them on a server.
 var seats := 1
@@ -101,6 +135,10 @@ var scaler := FleetScaler.new()
 var base_lod := 1.0
 # What is broken, as every player must see it.
 var ruins := Ruins.new()
+# Recent vehicles and broken sidewalk debris kept in memory when out of range.
+var car_memory := {} # npc.id -> CarMemo
+var debris_memory := {} # spot.id -> DebrisMemo
+var suppress_memory := false
 var finer := 1.0
 var cards := true
 var turn := 0
@@ -211,15 +249,117 @@ func restore(npc: Body) -> void:
 	npc.transform = npc.next_slot
 	npc.motion = Vector3.ZERO
 
-# What is left of a tree when its body is needed elsewhere: only a drawing, lying where
-# the pieces came to rest, until the match ends.
-func leave_debris(npc: Body) -> void:
-	for source: Node in (npc.fragments.map(func(f): return f.get_child(1)) if npc.fragments else [npc.model]):
+# What is left of a broken prop when its body is needed elsewhere: static visual debris
+# lying where the pieces came to rest. Trees stay until the match ends; other props stay
+# for Tiers.MEMORY (and at least until the spot mends).
+func leave_debris(npc: Body,permanent := true) -> void:
+	var spot_id: int = npc.spot.id if npc.spot else -1
+	if spot_id>=0 and debris_memory.has(spot_id):
+		return
+	var sources: Array = npc.fragments.map(func(f): return f.get_child(1)) if not npc.fragments.is_empty() else [npc.model]
+	var created: Array[MeshInstance3D] = []
+	for source: Node in sources:
+		if not (source is MeshInstance3D) or not source.mesh:
+			continue
 		var copy := MeshInstance3D.new()
 		copy.mesh = source.mesh
 		copy.visibility_range_end = Ranges.open().fragment[0]
 		debris.add_child(copy)
 		copy.global_transform = source.global_transform
+		created.append(copy)
+	if spot_id<0 or created.is_empty():
+		return
+	if not permanent:
+		_cap_debris_memory()
+	var memo := DebrisMemo.new()
+	memo.spot_id = spot_id
+	memo.at = npc.spot.at
+	memo.meshes = created
+	memo.permanent = permanent
+	memo.expires_at = INF if permanent else clock+maxf(Tiers.MEMORY,MENDS)
+	debris_memory[spot_id] = memo
+
+func _cap_debris_memory() -> void:
+	var dyn := 0
+	var oldest_id := -1
+	var oldest_exp := INF
+	for id: int in debris_memory:
+		var m: DebrisMemo = debris_memory[id]
+		if m.permanent:
+			continue
+		dyn += 1
+		if m.expires_at<oldest_exp:
+			oldest_exp = m.expires_at
+			oldest_id = id
+	if dyn>=MAX_DEBRIS_MEMO and oldest_id>=0:
+		_forget_debris(oldest_id)
+
+func _forget_debris(spot_id: int) -> void:
+	if not debris_memory.has(spot_id):
+		return
+	var memo: DebrisMemo = debris_memory[spot_id]
+	for n: MeshInstance3D in memo.meshes:
+		if is_instance_valid(n):
+			n.queue_free()
+	debris_memory.erase(spot_id)
+
+func _remember_car(npc: Body) -> void:
+	if not npc.loose and npc.still>45.0:
+		return
+	var memo := CarMemo.new()
+	memo.npc = npc
+	memo.loose = npc.loose
+	memo.parked = npc.parked
+	memo.saved_at = clock
+	memo.expires_at = clock+Tiers.MEMORY
+	if npc.loose:
+		memo.transform = npc.transform
+		memo.linear_velocity = npc.linear_velocity
+		memo.angular_velocity = npc.angular_velocity
+		memo.sleeping = npc.sleeping
+		memo.frozen = npc.freeze
+		memo.age = npc.age
+		memo.at = Vector2(npc.position.x,npc.position.z)
+	elif npc.way:
+		var margin := npc.size.z*0.5+1.5
+		memo.way = npc.way
+		memo.lane = clampi(npc.lane,0,npc.way.lanes.size()-1)
+		memo.distance = clampf(npc.distance,margin,maxf(margin,npc.way.length-margin))
+		memo.offset = npc.offset
+		memo.target_offset = npc.target_offset
+		memo.cruise = npc.cruise
+		memo.target_speed = npc.target_speed
+		memo.yaw = npc.yaw
+		memo.temper = npc.temper
+		var p: Vector2 = npc.way.at(memo.distance)
+		memo.at = p
+	else:
+		return
+	if not car_memory.has(npc.id) and car_memory.size()>=MAX_CAR_MEMO:
+		var oldest_id := -1
+		var oldest_time := INF
+		for id: int in car_memory:
+			var m: CarMemo = car_memory[id]
+			if m.expires_at<oldest_time:
+				oldest_time = m.expires_at
+				oldest_id = id
+		if oldest_id>=0:
+			car_memory.erase(oldest_id)
+	car_memory[npc.id] = memo
+
+func prune_memory() -> void:
+	if not car_memory.is_empty():
+		for id: int in car_memory.keys():
+			var m: CarMemo = car_memory[id]
+			if m.expires_at<=clock:
+				car_memory.erase(id)
+	if not debris_memory.is_empty():
+		for spot_id: int in debris_memory.keys():
+			var m: DebrisMemo = debris_memory[spot_id]
+			if m.permanent:
+				continue
+			if ruins.standing(spot_id) or (m.expires_at<=clock and not watched(Soil.ground(m.at))):
+				_forget_debris(spot_id)
 
 # Under the city, each one in a place of its own. For the engine a body that is put
 # somewhere is still where it was during the next step: hundreds of them in one place
@@ -229,8 +369,13 @@ func below(npc: Body) -> Vector3:
 
 # Out of the way until there is a place for it.
 func put_away(npc: Body) -> void:
-	if npc.kind==Body.Kind.TREE and npc.loose and npc.spot and not ruins.standing(npc.spot.id):
-		leave_debris(npc)
+	if npc.loose and npc.spot and not ruins.standing(npc.spot.id):
+		if npc.kind==Body.Kind.TREE:
+			leave_debris(npc,true)
+		elif seats==1 and not suppress_memory:
+			leave_debris(npc,false)
+	elif npc.lane>=0 and seats==1 and not suppress_memory and not npc.echo and (npc.way!=null or npc.loose):
+		_remember_car(npc)
 	npc.repair()
 	npc.collision_layer = 0
 	npc.collision_mask = 0
@@ -277,12 +422,16 @@ func reset() -> void:
 	lights.reset()
 	for left in debris.get_children():
 		left.queue_free()
+	debris_memory.clear()
+	car_memory.clear()
 	flow.streets = streets
 	flow.reset()
 	var fallen := ruins.down()
 	ruins.entries.clear()
+	suppress_memory = true
 	for npc in fleet:
 		put_away(npc)
+	suppress_memory = false
 	for e: Ruins.Entry in fallen:
 		scatter.mask(streets.spots[e.spot],false)
 	if not streets:
@@ -435,15 +584,170 @@ func count(k: int) -> void:
 
 # Puts a vehicle in a lane by hand.
 func put(npc: Body,way: Streets.Way,lane: int,distance: float) -> void:
+	car_memory.erase(npc.id)
+	var prev_suppress := suppress_memory
+	suppress_memory = true
 	put_away(npc)
+	suppress_memory = prev_suppress
 	waiting.erase(npc)
 	flow.enter(npc,way,lane,distance)
 	npc.show()
 	restore(npc)
 
+# Tries to bring back a recently passed vehicle (wrecked, parked, or driving) into range.
+func recall_cars(k: int) -> bool:
+	if seats!=1 or car_memory.is_empty():
+		return false
+	for id: int in car_memory.keys():
+		var m: CarMemo = car_memory[id]
+		if m.expires_at<=clock:
+			car_memory.erase(id)
+			continue
+		var away := m.at.distance_to(places[k])
+		if away>FAR or away<12.0:
+			continue
+		if not m.loose and company[k]>=quota[k]:
+			continue
+		var npc := m.npc
+		if not is_instance_valid(npc):
+			car_memory.erase(id)
+			continue
+		if npc.loose:
+			continue
+		if npc.way!=null:
+			if npc.position.distance_to(Vector3(places[k].x,npc.position.y,places[k].y))<=CLOSE or watched(npc.position):
+				continue
+		if m.loose:
+			var wrecks := 0
+			for other in vehicles:
+				wrecks += int(other.loose)
+			if wrecks>=PILE*places.size():
+				continue
+			if watched(m.transform.origin):
+				continue
+			if not eyes.is_empty():
+				room.shape.size = npc.size+Vector3(0.2,-0.1,0.2)
+				room.transform = m.transform
+				room.exclude = [npc.get_rid()]
+				if not get_world_3d().direct_space_state.intersect_shape(room,1).is_empty():
+					continue
+			var prev_suppress := suppress_memory
+			suppress_memory = true
+			put_away(npc)
+			suppress_memory = prev_suppress
+			waiting.erase(npc)
+			npc.repair()
+			npc.loose = true
+			npc.transform = m.transform
+			npc.next_slot = m.transform
+			npc.sane = m.transform
+			npc.collision_layer = 16
+			npc.watch(true)
+			npc.freeze = m.frozen
+			npc.linear_velocity = m.linear_velocity
+			npc.angular_velocity = m.angular_velocity
+			npc.sleeping = m.sleeping
+			npc.age = m.age
+			npc.unseen = 0.0
+			npc.show()
+			broken.append(npc)
+			car_memory.erase(id)
+			count(k)
+			return true
+		if not m.way:
+			car_memory.erase(id)
+			continue
+		if m.parked:
+			var at := m.way.ground(m.distance,m.way.bay)
+			if watched(at):
+				continue
+			var blocked := false
+			for o: Body in m.way.parked:
+				if o!=npc and absf(o.distance-m.distance)<(o.size.z+npc.size.z)/2+SNUG:
+					blocked = true
+					break
+			if blocked:
+				continue
+			var prev_slot := npc.next_slot
+			var probe_slot := m.way.ground(m.distance,m.way.bay)
+			if not eyes.is_empty():
+				var u := m.way.heading(m.distance)
+				room.shape.size = npc.size+Vector3(0.4,-0.1,2)
+				room.transform = Transform3D(Basis.looking_at(Vector3(u.x,0,u.y)),probe_slot+Vector3.UP*(npc.size.y*0.5+0.025))
+				room.exclude = [npc.get_rid()]
+				if not get_world_3d().direct_space_state.intersect_shape(room,1).is_empty():
+					continue
+			var prev_suppress := suppress_memory
+			suppress_memory = true
+			put_away(npc)
+			suppress_memory = prev_suppress
+			flow.park(npc,m.way,m.distance)
+			npc.offset = m.offset
+			npc.target_offset = m.target_offset
+			npc.next_slot = flow.slot(npc)
+			if not settled(npc,k):
+				npc.next_slot = prev_slot
+				count(k)
+				continue
+			car_memory.erase(id)
+			count(k)
+			return true
+		var at_d := m.way.ground(m.distance)
+		if watched(at_d):
+			continue
+		var lane := clampi(m.lane,0,m.way.lanes.size()-1)
+		var occupied := false
+		for o: Body in m.way.cars:
+			if o!=npc and not o.turn and absf(o.distance-m.distance)<(o.size.z+npc.size.z)/2+5.0 and o.lane==lane:
+				occupied = true
+				break
+		if occupied:
+			continue
+		if not eyes.is_empty():
+			var u := m.way.heading(m.distance)
+			room.shape.size = npc.size+Vector3(0.4,-0.1,2)
+			room.transform = Transform3D(Basis.looking_at(Vector3(u.x,0,u.y)),at_d+Vector3.UP*(npc.size.y*0.5+0.025))
+			room.exclude = [npc.get_rid()]
+			if not get_world_3d().direct_space_state.intersect_shape(room,1).is_empty():
+				continue
+		var prev_slot_d := npc.next_slot
+		var prev_suppress := suppress_memory
+		suppress_memory = true
+		put_away(npc)
+		suppress_memory = prev_suppress
+		flow.enter(npc,m.way,lane,m.distance)
+		npc.offset = m.offset
+		npc.target_offset = m.target_offset
+		npc.cruise = m.cruise
+		npc.target_speed = m.target_speed
+		npc.yaw = m.yaw
+		npc.temper = m.temper
+		npc.next_slot = flow.slot(npc)
+		if not settled(npc,k):
+			npc.next_slot = prev_slot_d
+			count(k)
+			continue
+		car_memory.erase(id)
+		count(k)
+		return true
+	return false
+
+func _pick_waiting() -> Body:
+	var fallback: Body = waiting[flow.tick%waiting.size()]
+	if seats!=1 or car_memory.is_empty():
+		return fallback
+	for i in mini(waiting.size(),12):
+		var cand: Body = waiting[(flow.tick+i)%waiting.size()]
+		var m: CarMemo = car_memory.get(cand.id)
+		if not m or m.expires_at<=clock or m.at.distance_squared_to(focus)>(FAR+60.0)*(FAR+60.0):
+			return cand
+	return fallback
+
 func renew() -> void:
 	if turn%8==0 or seats>1:
 		explore(flow.tick%places.size())
+	if turn==0:
+		prune_memory()
 	# One or two are looked at in each step, for each player.
 	for i in seats:
 		var npc := vehicles[(flow.tick*seats+i)%vehicles.size()]
@@ -456,13 +760,16 @@ func renew() -> void:
 				if seats==1:
 					count(0)
 	for k in places.size():
+		if seats==1 and recall_cars(k):
+			continue
 		if waiting.is_empty():
 			return
 		if company[k]>=quota[k]:
 			continue
-		var next := waiting[flow.tick%waiting.size()]
+		var next := _pick_waiting()
 		for attempt in 8:
 			if summon(next,CLOSE,k):
+				car_memory.erase(next.id)
 				break
 
 # --- objects follow the driver ----------------------------------------------
@@ -507,6 +814,7 @@ func mend() -> void:
 			s.back = maxf(s.back,clock+MENDS)
 		elif s.back<=clock and not watched(Soil.ground(s.at)):
 			ruins.mark(s.id,s.at,false)
+			_forget_debris(s.id)
 			scatter.mask(s,false)
 
 func occupy(prop: Body,s: Streets.Spot) -> void:
@@ -695,8 +1003,13 @@ func recover(npc: Body,dt: float) -> void:
 		return
 	steady(npc,dt)
 	if npc.lane>=0:
-		if npc.unseen>=(5.0 if excess<=0 else 1.0):
+		var limit := WRECK_UNSEEN if excess<=0 else 1.0
+		if npc.unseen>=limit:
+			var prev_suppress := suppress_memory
+			if excess>0:
+				suppress_memory = true
 			put_away(npc)
+			suppress_memory = prev_suppress
 			excess -= 1
 		return
 	if npc.unseen<30 or beside(npc.next_slot.origin)<40:
@@ -710,6 +1023,7 @@ func recover(npc: Body,dt: float) -> void:
 		restore(npc)
 		if npc.spot:
 			ruins.mark(npc.spot.id,npc.spot.at,false)
+			_forget_debris(npc.spot.id)
 
 # What a car touches now. A little longer than the car, for how far it goes in one step.
 func touching(car: Node3D) -> Array[Dictionary]:

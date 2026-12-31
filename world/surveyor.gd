@@ -470,7 +470,9 @@ func lay(c: Chain,lanes: int) -> void:
 		# With two lanes painted, the one by the kerb is for those who park.
 		if lanes==1 and half>=PARKING:
 			half /= 2
-		c.lanes = [spread(0,half,lanes),spread(0,half,lanes)]
+		# Avenida Paulista reserves the central 4.0 m corridor for the red bidirectional ciclofaixa + curbs.
+		var inner := 2.0 if c.title=="Avenida Paulista" else 0.0
+		c.lanes = [spread(inner,half,lanes),spread(inner,half,lanes)]
 
 # Half of the narrowest street with a lane to drive and another one to park.
 const PARKING := 5.6

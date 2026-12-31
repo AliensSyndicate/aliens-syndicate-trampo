@@ -45,11 +45,16 @@ static func _read(file: String,far: bool) -> Dictionary:
 		var node: Node = found
 		var steered := false
 		var folds := false
+		# The riders of the files gave way to the people of the crowd: see rider.gd.
+		var ridden := false
 		while node!=scene:
+			ridden = ridden or node.name==&"rider"
 			place = (node as Node3D).transform*place
 			steered = steered or node.name==&"steer"
 			folds = folds or node.name==&"bed"
 			node = node.get_parent()
+		if ridden:
+			continue
 		if found.name==&"steer":
 			made.head = place.origin
 		if found.name==&"bed":
