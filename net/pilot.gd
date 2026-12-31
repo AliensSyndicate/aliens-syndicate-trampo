@@ -5,6 +5,7 @@ extends RefCounted
 const Soil = preload("../world/soil.gd")
 const Streets = preload("../world/streets.gd")
 const Body = preload("../world/traffic_body.gd")
+const Market = preload("../work/market.gd")
 
 class Driver:
 	var path: Curve3D
@@ -17,6 +18,7 @@ class Driver:
 	var blocked := 0.0
 	var around := 0.0
 	var halt := 0.0
+	# Seconds until the job in hand is done and the next one taken.
 	var pays := 0.0
 	var braking := false
 	# Front wheels, from -1 to 1.
@@ -29,16 +31,22 @@ static func start(d: Driver,car: Node3D,streets: Streets,random: RandomNumberGen
 	d.aside = car.position-d.path.sample_baked(d.along)
 	d.aside.y = 0
 	d.cruise = random.randf_range(11,19)
-	d.pays = random.randf_range(30,80)
+	d.pays = random.randf_range(3,20)
 
-# A job of theirs ends: they stop for a moment and are paid. Zero while there is none.
-static func earn(d: Driver,dt: float,random: RandomNumberGenerator) -> int:
+# Now and then a job of theirs ends: they stop for a moment, are paid for it and take
+# the next one of the list. Says whether that changed any money.
+static func work(d: Driver,dt: float,random: RandomNumberGenerator,market: Market,seat: int) -> bool:
 	d.pays -= dt
 	if d.pays>0:
-		return 0
-	d.pays = random.randf_range(45,90)
-	d.halt = 2.5
-	return random.randi_range(35,90)
+		return false
+	# The first one of the match is a short one.
+	var first: bool = market.workers[seat].holding==null and market.workers[seat].done==0
+	d.pays = random.randf_range(20,60) if first else random.randf_range(40,75)
+	var paid := market.settle(seat)
+	if paid:
+		d.halt = 2.5
+	market.claim(seat)
+	return paid
 
 # Thrown aside by a blow, in metres per second.
 static func shove(d: Driver,push: Vector3) -> void:

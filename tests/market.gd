@@ -54,6 +54,7 @@ func run() -> void:
 	await lateness()
 	await whole()
 	await rules()
+	await queued()
 	quit(int(failed))
 
 func begin() -> void:
@@ -350,3 +351,38 @@ func rules() -> void:
 	check(heard.size()==1 and heard[0][2]==What.GIVEN and heard[0][3]==big,"and hears of it on the way back")
 	market.close()
 	check(lost.job==null and market.open.is_empty() and market.purse(0)>0,"the end of the match calls everything off, and the money stays")
+
+# The list of a match: made whole before it, offered in order, and then it is over.
+func queued() -> void:
+	begin()
+	for seat in range(1,10):
+		market.workers[seat].bot = true
+	var began := Time.get_ticks_msec()
+	market.prepare()
+	print("INFO list made in ",Time.get_ticks_msec()-began," ms")
+	var numbers := market.queue.map(func(j): return j.number)
+	check(market.total==Market.TOTAL and numbers==range(1,101),"a hundred jobs, numbered",market.total)
+	check(market.queue.all(func(j): return market.workers.values().any(func(w): return j.fits(w.seats,w.room))),"each fits one of the vehicles")
+	await go(30)
+	var offered := news(What.OFFER).map(func(h): return h[3].number)
+	var mine := market.offers_for(market.workers[0])
+	check(mine.size()==Market.MOST and offered==mine.map(func(j): return j.number) and news(What.LAPSED).is_empty(),"the next ones wait on the table, in order",offered)
+	check(market.accept(0,mine[0].id) and mine[0].left>=Job.FETCH and not market.finished(),"taken by whoever accepts it",mine[0].number)
+	var seen := {mine[0]: true}
+	market.call_off(market.workers[0])
+	for turn in 200:
+		for seat in range(1,10):
+			market.settle(seat)
+			var job := market.claim(seat)
+			if job:
+				check_twice(seen,job)
+		await go(1)
+		if market.finished():
+			break
+	var paid := range(1,10).map(func(seat): return market.deeds(seat))
+	check(market.finished() and seen.size()==100,"all of them are done once, and then it is over",[seen.size(),paid])
+
+func check_twice(seen: Dictionary,job: Job) -> void:
+	if seen.has(job):
+		check(false,"no job is given twice",job.number)
+	seen[job] = true

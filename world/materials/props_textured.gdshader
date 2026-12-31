@@ -42,25 +42,28 @@ void fragment() {
 
 	if (m_trunk > 0.05) {
 		vec3 bark = texture(tex_bark, uv * 1.15).rgb;
-		alb = mix(alb, bark * 1.05, m_trunk);
+		float root_ao = mix(0.76, 1.0, smoothstep(0.0, 0.8, v_local_pos.y));
+		alb = mix(alb, bark * 1.05 * root_ao, m_trunk);
 		rough = mix(rough, 0.90, m_trunk);
 		metal = mix(metal, 0.0, m_trunk);
 	} else if (m_leaf > 0.05) {
 		vec3 leaf = texture(tex_foliage, uv * 1.35).rgb;
-		// Enhance leaf contrast so foliage clusters read crisply on mobile
-		vec3 leaf_c = clamp((leaf - 0.18) * 1.85 + 0.20, vec3(0.02), vec3(1.0));
-		vec3 leaf_tint = mix(vec3(0.38, 0.92, 0.56), vec3(0.86, 1.24, 0.48), m_leaf_hi);
-		alb = mix(alb, leaf_c * leaf_tint * 1.22, m_leaf);
+		// Rich olive/forest-emerald foliage + soft underside crown AO (simulates dappled shade)
+		float canopy_ao = mix(0.78, 1.06, clamp(v_local_nor.y * 0.5 + 0.5, 0.0, 1.0));
+		vec3 leaf_c = clamp((leaf - 0.18) * 1.8 + 0.20, vec3(0.02), vec3(1.0));
+		vec3 leaf_tint = mix(vec3(0.24, 0.56, 0.26), vec3(0.62, 0.78, 0.28), m_leaf_hi);
+		alb = mix(alb, leaf_c * leaf_tint * 1.18 * canopy_ao, m_leaf);
 		rough = mix(rough, 0.76, m_leaf);
 		metal = mix(metal, 0.0, m_leaf);
 	} else {
-		// Subtle micro-grain on painted vehicles/props so they don't look plastic-flat
+		// Subtle micro-grain + soft metallic sheen on urban props/poles/signs
 		vec3 grain = texture(tex_detail, uv * 0.75).rgb;
 		float lum = dot(v_color, vec3(0.333));
-		alb = v_color * mix(0.95, 1.06, grain.r);
-		// Matte rubber/dark parts, glossy painted vehicle bodies
+		float base_ao = mix(0.84, 1.0, smoothstep(0.0, 0.5, v_local_pos.y));
+		alb = v_color * mix(0.95, 1.06, grain.r) * base_ao;
+		// Matte rubber/dark parts, satin painted metals
 		rough = lum < 0.04 ? 0.86 : 0.30;
-		metal = lum < 0.04 ? 0.0 : 0.25;
+		metal = lum < 0.04 ? 0.0 : 0.28;
 	}
 
 	ALBEDO = alb;

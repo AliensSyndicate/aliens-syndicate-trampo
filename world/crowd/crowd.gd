@@ -181,6 +181,8 @@ var dodges := 0
 # and its places. And the part of those who arrive that go there. See grounds.gd.
 var draws := []
 var pull := 0.0
+# Shared roadway just beyond the view in the direction of travel (ground, node).
+var approaching: Array[Vector2i] = []
 # Doors of shops within sight.
 var shops: Array[Vector2i] = []
 var doorways := preload("doorways.gd").new()
@@ -387,17 +389,15 @@ func unnoticed(at: Vector2) -> bool:
 	return at.distance_to(focus)>EDGE or not town or not town.watched(Walks.ground(at))
 
 # Puts somebody nearby, on a sidewalk or in a square. False when that place will not do.
-func deal(a: Agent) -> bool:
-	var found := Vector2i(-1,0)
-	var ground := -1
-	if a.kind!=Kind.DOG and random.randf()<pull:
+func deal(a: Agent,road := Vector2i(-1,-1)) -> bool:
+	var found := road
+	var ground := road.x
+	if ground<0 and a.kind!=Kind.DOG and random.randf()<pull:
 		var place := drawn_place()
 		if place.z==0:
 			ground = place.x
-			if not fits(a,ground):
-				return false
 		found = Vector2i(place.x,place.y)
-	else:
+	elif ground<0:
 		var away := sqrt(random.randf_range(0.01,1))*(GONE-4)
 		var angle := random.randf()*TAU
 		if movers and movers[0].speed>6 and random.randf()<0.6:
@@ -405,6 +405,8 @@ func deal(a: Agent) -> bool:
 			away = random.randf_range(EDGE,GONE-4)
 			angle = movers[0].dir.angle()+random.randf_range(-1.2,1.2)
 		found = Walks.streets.walk_near(focus+Vector2.from_angle(angle)*away,12)
+	if ground>=0 and not fits(a,ground):
+		return false
 	if ground<0 and (found.x<0 or walks.shut(found.x,found.y) or walks.shut(found.x,found.y+a.way*3)):
 		return false
 	var lane: float = ([1,3] if a.way>0 else [0,2])[random.randi()%2]
@@ -454,8 +456,18 @@ func opportune(spot: Vector2,sidewalk: bool) -> bool:
 func sight() -> void:
 	draws.clear()
 	shops.clear()
+	approaching.clear()
 	var total := 0.0
 	var map := Walks.streets
+	if movers and movers[0].speed>2:
+		for g in map.grounds:
+			if not g.shared:
+				continue
+			for i in g.nodes.size():
+				var delta := g.nodes[i]-focus
+				var away := delta.length_squared()
+				if away>=Cast.RANGE*Cast.RANGE and away<GONE*GONE and delta.dot(movers[0].dir)>Cast.RANGE*0.7:
+					approaching.append(Vector2i(g.id,i))
 	var reach := GONE-4
 	for x in range(floori((focus.x-reach)/map.CELL),floori((focus.x+reach)/map.CELL)+1):
 		for y in range(floori((focus.y-reach)/map.CELL),floori((focus.y+reach)/map.CELL)+1):
@@ -522,6 +534,13 @@ func renew() -> void:
 	var tried := movers[0].speed<4 and look%6>0
 	for k in 3:
 		var a := roamers[(look*3+k)%roamers.size()]
+		# Refill the street ahead as we leave people behind. Random places around
+		# the car alone tend to fill the part of the street already passed.
+		if not tried and not approaching.is_empty():
+			var behind := a.mode in [Mode.WALK,Mode.ROAM] and (a.place-focus).dot(movers[0].dir)<-EDGE
+			if (a.mode==Mode.AWAY or behind and unnoticed(a.place)) and deal(a,approaching[random.randi()%approaching.size()]):
+				tried = true
+				continue
 		if a.place.distance_squared_to(focus)<GONE*GONE:
 			continue
 		if a.mode!=Mode.AWAY and unnoticed(a.place) and (not pets.has(a) or unnoticed(pets[a].place)):
@@ -1032,8 +1051,14 @@ func escape(a: Agent,m: Mover,time: float) -> void:
 		if shift*way<0:
 			shift = way*0.3
 		for slide: float in [0.0,0.6,-0.6,1.2]:
+			# In a crowd an empty landing spot can be a step back towards the
+			# oncoming car. With little time left, keep moving away from it.
+			if time<0.6 and slide<0:
+				continue
 			var to := a.place+m.side*shift+m.dir*slide
 			var price := absf(shift)+absf(slide)*0.6
+			if time<0.6 and shift*side<0:
+				price += absf(side)*4
 			if Walks.on_road(to):
 				price += 1.8 if clear_lane(to) else 5.0
 			for taken in landings:
@@ -1458,7 +1483,7 @@ func set_off(a: Agent) -> void:
 			join(a)
 			return
 		var here := a.path[-1]
-		if random.randf()<(0.12 if g.shared else 0.4):
+		if not g.shared and random.randf()<0.4:
 			a.leg = a.path.size()
 			a.clock = -random.randf_range(3,11)
 			a.play(stance(a))
@@ -1467,13 +1492,11 @@ func set_off(a: Agent) -> void:
 		a.leaving = random.randf()<(0.08 if g.shared else 0.5)
 		for attempt in 3:
 			var other := g.doors[random.randi()%g.doors.size()].x if a.leaving else random.randi()%g.nodes.size()
-			if g.shared:
-				# Up or down the street, a good stretch at a time.
-				other = clampi(int(here)+random.randi_range(9,45)*(1 if random.randf()<0.5 else -1),0,g.nodes.size()-1)
-				if a.leaving and g.strips[other]==1:
-					continue
 			if to<0 or g.nodes[other].distance_squared_to(a.place)>g.nodes[to].distance_squared_to(a.place):
 				to = other
+			# Keep walking for a stretch without drawing everybody to the two ends.
+			if g.shared and g.nodes[to].distance_squared_to(a.place)>=18*18:
+				break
 		a.path = g.route(here,maxi(to,0))
 		a.leg = mini(1,a.path.size()-1)
 	a.wary = g.shared and a.leg>0 and g.strips[a.path[a.leg]]!=g.strips[a.path[a.leg-1]]

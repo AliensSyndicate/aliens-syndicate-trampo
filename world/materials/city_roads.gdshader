@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D tex_asphalt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D nor_asphalt : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D nor_asphalt : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_walk : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_concrete : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -15,11 +15,12 @@ const float FLOOR_SLABS = 34.0;
 // how far into the round place with a pattern. See world/roads/gardens.gd.
 uniform sampler2D gardens : filter_linear, repeat_disable;
 const float MAP = 1600.0;
-// How wet the street is, from 0 to 1: see world/weather.gd.
+// How wet the street is (0..1) and active rain ripple intensity (0..1): see world/weather.gd.
 global uniform float street_wet;
+uniform float rain_ripples : hint_range(0.0, 1.0) = 0.0;
 // The sidewalks and slabs are light, and the sun is strong: this keeps their drawing.
-const vec3 SUNNY = vec3(0.66, 0.64, 0.60);
-const vec3 STONE = vec3(0.64, 0.61, 0.56);
+const vec3 SUNNY = vec3(0.74, 0.67, 0.58);
+const vec3 STONE = vec3(0.64, 0.57, 0.49);
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nor;
@@ -31,6 +32,20 @@ varying vec3 v_other; // yard, concrete, painted line
 
 float match_col(vec3 c, vec3 target, float radius) {
 	return 1.0 - smoothstep(radius * 0.35, radius, length(c - target));
+}
+
+// Low-cost animated concentric raindrop ripples in world XZ for puddles.
+vec2 rain_ripple_normal(vec2 p, float t) {
+	vec2 cell = floor(p);
+	vec2 f = fract(p) - 0.5;
+	float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+	float phase = fract(t * 0.85 + h);
+	vec2 off = vec2(fract(h * 13.7), fract(h * 7.3)) - 0.5;
+	vec2 d = f - off * 0.45;
+	float dist = length(d);
+	float wave = sin((dist - phase * 0.55) * 42.0) * exp(-dist * 7.0) * (1.0 - phase);
+	float ring = smoothstep(0.0, 0.04, dist) * (1.0 - smoothstep(0.04, 0.48, dist));
+	return (dist > 0.001 ? d / dist : vec2(0.0)) * wave * ring;
 }
 
 void vertex() {
@@ -90,13 +105,14 @@ void fragment() {
 	// Compute screen-space derivatives once outside branches so textureGrad is 100% valid on Mali/Adreno/Metal!
 	vec2 gx = dFdx(uv);
 	vec2 gy = dFdy(uv);
-	float near = is_up ? 1.0 - smoothstep(40.0, 65.0, -VERTEX.z) : 0.0;
+	// Long, smooth bump fade so there is no visible divider band ahead of the car.
+	float near = is_up ? 1.0 - smoothstep(55.0, 140.0, -VERTEX.z) : 0.0;
 
 	vec3 t_asf = vec3(0.0);
 	vec3 n_asf = vec3(0.5, 0.5, 1.0);
 	if (max(m_road, m_mark) > 0.05) {
-		t_asf = textureGrad(tex_asphalt, uv / 4.8, gx / 4.8, gy / 4.8).rgb;
-		if (near > 0.0) n_asf = textureGrad(nor_asphalt, uv / 4.8, gx / 4.8, gy / 4.8).rgb;
+		t_asf = textureGrad(tex_asphalt, uv / 6.2, gx / 6.2, gy / 6.2).rgb;
+		if (near > 0.0) n_asf = textureGrad(nor_asphalt, uv / 6.2, gx / 6.2, gy / 6.2).rgb;
 	}
 	vec3 t_conc = vec3(0.151, 0.141, 0.132);
 	if (max(m_road, max(m_walk, m_land)) < 0.99) {
@@ -133,67 +149,106 @@ void fragment() {
 
 	// Subtle macro breakup for sunlight variation across blocks and parks
 	float macro = 0.94 + 0.12 * sin(v_world_pos.x * 0.045) * cos(v_world_pos.z * 0.041);
+	// Low-cost asphalt wear variation (breaks tiling cleanly without extra texture reads)
+	float wear = 0.92 + 0.16 * sin(v_world_pos.x * 0.19 + v_world_pos.z * 0.05) * sin(v_world_pos.z * 0.17 - v_world_pos.x * 0.04);
 
 	vec3 alb = v_color * mix(vec3(1.0), t_conc * 1.40, 0.50);
 	float rough = 0.80;
+	float spec = 0.34;
+	vec3 emit = vec3(0.0);
 	vec3 bump_sample = vec3(0.5, 0.5, 1.0);
 	float bump_amt = 0.0;
 
 	if (m_road > 0.05) {
-		// Rich urban charcoal asphalt matching world/gataki/paving.gdshader seamlessly
-		vec3 road_base = t_asf * vec3(0.92, 0.94, 0.98) * macro;
-		alb = mix(alb, clamp(road_base, vec3(0.03), vec3(0.55)), m_road);
-		rough = mix(rough, 0.76, m_road);
+		// Rich warm-neutral charcoal asphalt calibrated to Crazy Taxi: World Tour frames
+		vec3 road_base = t_asf * vec3(0.76, 0.72, 0.68) * macro * wear;
+		alb = mix(alb, clamp(road_base, vec3(0.06), vec3(0.44)), m_road);
+		rough = mix(rough, mix(0.86, 0.48, clamp((wear - 0.86) * 3.0, 0.0, 1.0)), m_road);
+		spec = mix(spec, 0.52, m_road);
 		bump_sample = mix(bump_sample, n_asf, m_road);
-		bump_amt = max(bump_amt, m_road * 0.95);
+		bump_amt = max(bump_amt, m_road * 1.25);
 	}
 	if (m_walk > 0.05) {
 		// Single unified Gataki R063 sidewalk matching world/gataki/paving.gdshader everywhere
-		vec3 walk_alb = mix(t_conc * 0.96, t_walk * SUNNY * macro, 0.92);
-		alb = mix(alb, clamp(walk_alb, vec3(0.04), vec3(0.92)), m_walk);
+		vec3 walk_alb = mix(t_conc * 0.94, t_walk * SUNNY * macro, 0.92);
+		alb = mix(alb, clamp(walk_alb, vec3(0.04), vec3(0.90)), m_walk);
 		rough = mix(rough, 0.78, m_walk);
 	}
 	if (m_kerb > 0.05) {
 		// Crisp bright kerbstone for instant driving edge readability
-		alb = mix(alb, t_conc * vec3(1.18, 1.15, 1.08), m_kerb);
-		rough = mix(rough, 0.70, m_kerb);
+		alb = mix(alb, t_conc * vec3(1.16, 1.13, 1.06), m_kerb);
+		rough = mix(rough, 0.68, m_kerb);
+		spec = mix(spec, 0.38, m_kerb);
 	}
 	if (m_land > 0.05) {
-		// Rich park grass with natural breakup and visible blade texture at mid-distance
-		float turf = 0.86 + 0.28 * sin(v_world_pos.x * 0.09 + 1.3) * cos(v_world_pos.z * 0.08 - 0.7);
-		vec3 grass_alb = t_grass * vec3(0.92, 1.14, 0.78) * macro * turf;
-		vec3 ground = mix(t_floor * STONE * macro, clamp(grass_alb, vec3(0.03), vec3(0.68)), bed);
-		ground = mix(ground, vec3(0.42, 0.39, 0.34), stone_edge);
+		// Rich realistic olive-emerald park grass calibrated to Crazy Taxi: World Tour
+		float turf = 0.88 + 0.24 * sin(v_world_pos.x * 0.09 + 1.3) * cos(v_world_pos.z * 0.08 - 0.7);
+		vec3 grass_alb = t_grass * vec3(0.82, 0.96, 0.52) * macro * turf;
+		vec3 ground = mix(t_floor * STONE * macro, clamp(grass_alb, vec3(0.03), vec3(0.60)), bed);
+		ground = mix(ground, vec3(0.38, 0.34, 0.28), stone_edge);
 		alb = mix(alb, ground, m_land);
-		rough = mix(rough, mix(0.74, 0.90, bed), m_land);
+		rough = mix(rough, mix(0.76, 0.90, bed), m_land);
 	}
 	if (m_yard > 0.05) {
 		alb = mix(alb, t_floor * STONE * macro, m_yard);
 		rough = mix(rough, 0.80, m_yard);
 	}
 	if (m_conc > 0.05) {
-		float shade = v_color.g < 0.12 ? 0.60 : (v_color.g < 0.25 ? 0.82 : 1.06);
-		alb = mix(alb, t_conc * shade * 1.14, m_conc);
-		rough = mix(rough, 0.76, m_conc);
+		// Deepen viaduct undersides and concrete shadows so bridges feel grounded and solid
+		float shade = v_color.g < 0.12 ? 0.44 : (v_color.g < 0.25 ? 0.74 : 0.98);
+		float under = v_world_nor.y < -0.35 ? 0.68 : 1.0;
+		alb = mix(alb, t_conc * shade * under * 1.12, m_conc);
+		rough = mix(rough, 0.80, m_conc);
 	}
 	if (m_mark > 0.05) {
-		// Crisp warm-white & amber arcade lane markings with light tire wear
-		vec3 paint_alb = v_color * (0.90 + 0.20 * dot(t_asf, vec3(0.333)));
-		alb = mix(alb, clamp(paint_alb * 1.12, vec3(0.05), vec3(1.0)), m_mark);
+		// Weathered warm amber/cream arcade lane markings embedded into asphalt grain
+		float grit = dot(t_asf, vec3(0.333));
+		vec3 paint_tint = mix(v_color, v_color * vec3(1.04, 0.92, 0.74), 0.45);
+		vec3 paint_alb = paint_tint * (0.86 + 0.24 * grit) * mix(0.92, 1.04, wear);
+		alb = mix(alb, clamp(paint_alb * 1.06, vec3(0.05), vec3(0.94)), m_mark);
 		rough = mix(rough, 0.56, m_mark);
+		spec = mix(spec, 0.50, m_mark);
 	}
 
-	// Wet ground is darker and mirrors the sky; puddles gather here and there.
+	// Seam contact AO where road, kerb, and sidewalk meet (grounds edges without SSAO cost).
+	float kerb_seam = clamp(min(m_road, m_kerb) + min(m_kerb, m_walk), 0.0, 1.0) * 2.2;
+	float seam_ao = 1.0 - clamp(kerb_seam, 0.0, 1.0) * 0.16;
+
+	// Wet ground is darker and mirrors the sky + city + sun; puddles form with rain ripples.
 	float wet = is_up ? street_wet : street_wet * 0.4;
-	float pool = smoothstep(0.55, 0.95, sin(v_world_pos.x * 0.31) * sin(v_world_pos.z * 0.23) * 0.5 + 0.5);
-	ALBEDO = alb * (1.0 - wet * (0.28 + 0.14 * pool));
-	ROUGHNESS = mix(rough, mix(0.34, 0.12, pool), wet);
-	METALLIC = 0.0;
+	float pool_raw = sin(v_world_pos.x * 0.27 + sin(v_world_pos.z * 0.11)) * sin(v_world_pos.z * 0.21 + 0.6) * 0.5 + 0.5;
+	float pool = smoothstep(0.50, 0.86, pool_raw);
+	float pool_edge = smoothstep(0.42, 0.56, pool_raw) * (1.0 - smoothstep(0.66, 0.86, pool_raw));
+	float sheen = wet * (0.34 + 0.66 * pool);
 	bump_amt *= near;
+	vec3 n_ws_final = v_world_nor;
 	if (bump_amt > 0.02) {
-		// World-space tangent-free bump for asphalt and both sidewalk styles
+		// World-space tangent-free bump for asphalt and both sidewalk styles (softened inside puddles)
 		vec3 n_ts = bump_sample * 2.0 - 1.0;
-		vec3 n_ws = normalize(v_world_nor + vec3(n_ts.x, 0.0, n_ts.y) * (bump_amt * 0.42));
-		NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
+		float bump_scale = mix(bump_amt * 0.42, bump_amt * 0.12, wet * pool);
+		n_ws_final = normalize(v_world_nor + vec3(n_ts.x, 0.0, n_ts.y) * bump_scale);
 	}
+	if (is_up && near > 0.05 && wet > 0.08 && pool > 0.05 && rain_ripples > 0.02) {
+		vec2 rip = rain_ripple_normal(v_world_pos.xz * 1.15, TIME) + rain_ripple_normal(v_world_pos.xz * 1.85 + vec2(3.7, 1.9), TIME * 1.23);
+		n_ws_final = normalize(n_ws_final + vec3(rip.x, 0.0, rip.y) * (0.18 * rain_ripples * pool * near));
+	}
+	vec3 n_view = normalize((VIEW_MATRIX * vec4(n_ws_final, 0.0)).xyz);
+	NORMAL = n_view;
+	if (is_up && sheen > 0.02) {
+		vec3 sun_dir = normalize(vec3(-0.4176, 0.6157, 0.6682));
+		vec3 refl = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n_view), 0.0)).xyz;
+		float fres = 0.12 + 0.78 * pow(1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0), 3.0);
+		// Refracted sky + warm urban horizon band inside puddles (simulates reflected buildings/cars).
+		vec3 sky_top = vec3(0.16, 0.38, 0.72);
+		vec3 city_band = mix(vec3(0.46, 0.43, 0.40), vec3(0.76, 0.80, 0.86), smoothstep(0.02, 0.18, refl.y));
+		vec3 sky_refl = mix(city_band, sky_top, clamp(refl.y * 1.8, 0.0, 1.0));
+		float sun_glint = pow(max(dot(normalize(refl), sun_dir), 0.0), 30.0) * (1.0 - 0.50 * rain_ripples);
+		emit += (sky_refl * fres * mix(0.36, 0.62, pool) + vec3(1.0, 0.90, 0.68) * sun_glint * 0.46) * sheen;
+	}
+	float depth_darken = wet * (0.24 + 0.18 * pool + 0.08 * pool_edge);
+	ALBEDO = alb * seam_ao * (1.0 - depth_darken);
+	ROUGHNESS = mix(rough, mix(0.30, 0.05, pool), wet);
+	METALLIC = 0.0;
+	SPECULAR = mix(spec, 0.86, sheen);
+	EMISSION = emit;
 }

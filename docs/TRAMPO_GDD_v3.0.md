@@ -894,6 +894,8 @@ O loop fundamental é explorar, receber oferta, aceitar antes dos outros, coleta
 - **Trabalho para todos:** numa simulação de dez minutos com dez motoristas em ritmo comum, cada um fez de 5 a 7 serviços e ficou de 12 a 22 s sem nenhum.
 - **Limitação:** passageiros e caixas aparecem só para o dono do serviço. As falas do Mercado Aberto ainda são só texto, porque a dublagem é da atividade 17.
 
+**Lista de 100 missões (implementada em 30/12/2026).** Vale em toda partida e substitui, nela, o sorteio de ofertas descrito acima. Antes da contagem o jogo cria 100 trabalhos numerados, com tamanhos que cabem em algum veículo presente. Eles vão para a mesa na ordem, até 3 por jogador livre, com o número no card ("3 de 100"), e não expiram: quem aceita primeiro leva. Não há limite por jogador. Um jogador fictício também pega da lista (da mesa só depois de 8 s lá) e recebe o valor da corrida 40 a 75 s depois (a primeira, 20 a 60 s). Missão perdida por atraso não volta. O prazo para chegar à coleta cresce com a distância, com mínimo de 60 s. A partida acaba no que vier primeiro: os 10 minutos ou as 100 missões encerradas.
+
 ### 16.3 Dados de uma oferta
 
 Identificador, empresa, origem, destino, quantidade de passageiros e de caixas, valor, prazo, limite de expiração, regras específicas, estado, veículos elegíveis, dono e partida. A distância é a da rota viária, não a linha reta. Coleta e entrega precisam ser acessíveis a partir da área jogável.
@@ -935,7 +937,7 @@ O ranking usa o saldo, com pagamentos, descontos e gorjetas. Não há outra font
 
 **Um jogo só (decidido em 29/12/2026).** Não há um modo de partida em rede separado: jogar é entrar numa partida. O botão "Partida em rede" saiu da tela inicial.
 
-**Partida simulada (implementada em 29/12/2026).** Enquanto não há servidor em produção, "Jogar" abre a tela da sala (papel de parede em tela cheia, trocado a cada sala, com as imagens de scenes/wallpapers; no centro só os jogadores entrando; sem relógio), onde os jogadores entram um a um, e depois a partida no próprio aparelho com a mesma forma da partida em rede: contagem, dez minutos, classificação, tela de resultado e, 12 s depois, outra partida. Os nove adversários têm nomes sorteados de uma lista de 50 jogadores fictícios (net/names.gd), andam de carro pelas ruas, recebem por serviços e podem ser abalroados. O ganho deles é sorteado (R$ 35 a 90 a cada 45 a 90 s): eles não disputam as suas ofertas. Com o endereço de um servidor configurado, "Jogar" vai para a partida em rede.
+**Partida simulada (implementada em 29/12/2026).** Enquanto não há servidor em produção, "Jogar" abre a tela da sala (papel de parede em tela cheia, trocado a cada sala, com as imagens de scenes/wallpapers; no centro só os jogadores entrando; sem relógio), onde os jogadores entram um a um, e depois a partida no próprio aparelho com a mesma forma da partida em rede: contagem, dez minutos, classificação, tela de resultado e, 12 s depois, outra partida. Os nove adversários têm nomes sorteados de uma lista de 50 jogadores fictícios (net/names.gd), andam de carro pelas ruas, recebem por serviços e podem ser abalroados. Eles pegam missões da mesma lista de 100 (seção 16). Com o endereço de um servidor configurado, "Jogar" vai para a partida em rede.
 
 **No servidor (implementado em 29/12/2026):** se a sala não encher em 30 s de espera (`fill=` na linha de comando), os lugares que sobram vão para jogadores fictícios, que o próprio servidor dirige, paga e deixa serem abalroados. Os aparelhos recebem o nome deles. O protocolo passou à versão 6.
 

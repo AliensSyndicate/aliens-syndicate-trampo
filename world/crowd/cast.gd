@@ -20,6 +20,9 @@ var seconds := PackedFloat32Array()
 var pools: Array[MultiMesh] = []
 var nodes: Array[MultiMeshInstance3D] = []
 var counts := PackedInt32Array()
+var box_has: Array[bool] = []
+var box_lo: Array[Vector3] = []
+var box_hi: Array[Vector3] = []
 # Agents of each type, and those of them close to the camera.
 var groups: Array = []
 var near: Array = []
@@ -81,8 +84,8 @@ func pool(mesh: Mesh,room: int,paint: Material) -> void:
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
 	many.mesh = mesh
-	# A fixed box: measuring it again for each change would cost more than drawing.
-	many.custom_aabb = AABB(Vector3(-2000,-200,-2000),Vector3(4000,500,4000))
+	# Tight dynamic AABB updated per frame in draw() for true frustum culling.
+	many.custom_aabb = AABB()
 	many.instance_count = room
 	many.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()
@@ -94,6 +97,9 @@ func pool(mesh: Mesh,room: int,paint: Material) -> void:
 	pools.append(many)
 	nodes.append(node)
 	counts.append(0)
+	box_has.append(false)
+	box_lo.append(Vector3.ZERO)
+	box_hi.append(Vector3.ZERO)
 
 # People nearby are refreshed in every frame. The distant ones take turns, a
 # third of the models at a time: nobody can tell from thirty metres away.
@@ -125,6 +131,7 @@ func draw(cam: Camera3D) -> void:
 		if whole:
 			near[type] = []
 			counts[base+2] = 0
+			box_has[base+2] = false
 		elif list.is_empty():
 			continue
 		var close: Array = near[type]
@@ -132,6 +139,8 @@ func draw(cam: Camera3D) -> void:
 		var second := seconds[type]
 		counts[base] = 0
 		counts[base+1] = 0
+		box_has[base] = false
+		box_has[base+1] = false
 		for agent: Agent in list:
 			agent.seen = false
 			var spot := agent.place
@@ -197,11 +206,21 @@ func draw(cam: Camera3D) -> void:
 			sheet[i+14] = clampf(1-(now-agent.began)*7,0,0.999)+(floorf(lift*32) if lift>0 else 0.0)
 			sheet[i+15] = agent.tag
 			agent.seen = depth<40
+			if not box_has[slot]:
+				box_lo[slot] = at-Vector3(1.5,0.5,1.5)
+				box_hi[slot] = at+Vector3(1.5,2.6,1.5)
+				box_has[slot] = true
+			else:
+				box_lo[slot] = box_lo[slot].min(at-Vector3(1.5,0.5,1.5))
+				box_hi[slot] = box_hi[slot].max(at+Vector3(1.5,2.6,1.5))
 		for slot in range(base,base+(3 if whole else 2)):
 			var start := starts[slot]
 			if counts[slot]>0:
 				pools[slot].buffer = sheet.slice(start,start+pools[slot].instance_count*16)
 				pools[slot].visible_instance_count = counts[slot]
+				pools[slot].custom_aabb = AABB(box_lo[slot],box_hi[slot]-box_lo[slot])
+			else:
+				pools[slot].custom_aabb = AABB()
 			if nodes[slot].visible!=(counts[slot]>0):
 				nodes[slot].visible = counts[slot]>0
 	shadows(over>40)
@@ -211,13 +230,25 @@ func shadows(aerial: bool) -> void:
 	var under := PackedFloat32Array()
 	shown = 0
 	var last := pools.size()-1
+	var has_sh := false
+	var sh_lo := Vector3.ZERO
+	var sh_hi := Vector3.ZERO
 	for slot in last:
 		if counts[slot]>0:
 			shown += counts[slot]
 			under.append_array(sheet.slice(starts[slot],starts[slot]+counts[slot]*16))
+			if box_has[slot]:
+				if not has_sh:
+					sh_lo = box_lo[slot]
+					sh_hi = box_hi[slot]
+					has_sh = true
+				else:
+					sh_lo = sh_lo.min(box_lo[slot])
+					sh_hi = sh_hi.max(box_hi[slot])
 	under.resize(pools[last].instance_count*16)
 	pools[last].buffer = under
 	pools[last].visible_instance_count = shown
+	pools[last].custom_aabb = AABB(sh_lo,sh_hi-sh_lo) if has_sh else AABB()
 	nodes[last].visible = shown>0
 	if aerial!=high:
 		high = aerial

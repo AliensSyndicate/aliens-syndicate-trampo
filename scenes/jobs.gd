@@ -138,6 +138,13 @@ func tap(at: Vector2) -> bool:
 	return false
 
 func arrange() -> void:
+	# Those of the list in its order, the next one in front.
+	if work.offers.any(func(job): return job.total>0):
+		var next := work.offers.duplicate()
+		next.sort_custom(func(a,b): return a.number<b.number)
+		for i in slots.size():
+			slots[i] = next[i] if i<next.size() else null
+		return
 	for i in slots.size():
 		if not slots[i] in work.offers:
 			slots[i] = null
@@ -260,6 +267,7 @@ func draw_offer(job: Shift.Job,box: Rect2,depth: int) -> void:
 	if depth>0:
 		_draw_rounded_logo(Rect2(px,box.position.y+5.0,20.0,20.0),job.app,5.0,alpha)
 		text(Vector2(px+28.0,box.position.y+3.0),pay,19,Color(INK,alpha))
+		draw_number(job,right_x,box.position.y+6.0,Color(SLATE,alpha))
 		return
 
 	# Front card: rounded company logo on the left spanning the first two lines.
@@ -269,6 +277,7 @@ func draw_offer(job: Shift.Job,box: Rect2,depth: int) -> void:
 	var tw := right_x-tx
 	# Line 1: bold pay value.
 	text(Vector2(tx,box.position.y+10.0),pay,25,INK,tw)
+	draw_number(job,right_x,box.position.y+16.0,SLATE)
 	# Line 2: distance chip and where from. Line 3: where to, in a line of its own.
 	var away: float = Vector2(tour.car.position.x,tour.car.position.z).distance_to(job.from.place)
 	var chip_txt: String = lang.msg("metres") % (roundi(job.length/10)*10)
@@ -281,7 +290,8 @@ func draw_offer(job: Shift.Job,box: Rect2,depth: int) -> void:
 	text(Vector2(tx,box.position.y+74.0),"→ %s" % job.to.title,15,route_col,tw)
 
 	# Progress bar with rounded company logo marker (no white border).
-	var part := clampf(job.patience/Market.PATIENCE,0.0,1.0)
+	# An offer of the list does not run out.
+	var part := 0.0 if job.total else clampf(job.patience/Market.PATIENCE,0.0,1.0)
 	_draw_bolt_track(px,right_x,box.position.y+108.0,part,app_col,job.app)
 
 	# Tall rounded Accept button in the company's color, respecting card padding (14px).
@@ -323,6 +333,7 @@ func draw_task() -> void:
 	var clock := time_of(job)
 	# Line 1: bold countdown.
 	text(Vector2(tx,box.position.y+8.0),clock,19,RED if job.left<10 else INK,tw)
+	draw_number(job,right_x,box.position.y+11.0,SLATE)
 	# Line 2: pay chip + destination name.
 	var pay: String = lang.msg("money") % job.pay
 	var chip_w := width(pay,12)+12.0
@@ -333,10 +344,18 @@ func draw_task() -> void:
 
 	# Progress track with rounded company logo marker (no white border).
 	var late := job.left<0
-	var whole: float = job.limit if job.aboard() else Shift.Job.FETCH
+	var whole: float = job.limit if job.aboard() else job.fetch
 	var remaining_part := clampf(1+job.left/(whole*Shift.Job.LATE) if late else job.left/whole,0,1)
 	var progress := clampf(1.0-remaining_part,0.0,1.0)
 	_draw_bolt_track(px,right_x,box.end.y-17.0,progress,app_col,job.app)
+
+# Which one of the list it is, against the right edge of its card.
+func draw_number(job: Shift.Job,right_x: float,y: float,color: Color) -> void:
+	if not job.total:
+		return
+	var words: String = lang.msg("job_number") % [job.number,job.total]
+	var wide := width(words,14)
+	text(Vector2(right_x-wide,y),words,14,color)
 
 func time_of(job: Shift.Job) -> String:
 	if job.left>=0:

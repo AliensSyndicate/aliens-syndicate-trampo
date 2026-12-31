@@ -33,6 +33,11 @@ class Stop:
 	var title: String
 
 var id := 0
+# Its place in the list of the match and how long that list is; 0 without a list.
+var number := 0
+var total := 0
+# Seconds given to get to whoever waits.
+var fetch := FETCH
 var app := "69"
 var state := State.OFFERED
 var people := 0
@@ -69,7 +74,7 @@ func aboard() -> bool:
 func price() -> void:
 	pay = maxi(1,roundi(length*PER_KM/1000))
 	limit = START+length/PACE
-	left = FETCH
+	left = fetch
 
 # What would come on top of the pay now, or go away from it.
 func extra() -> int:

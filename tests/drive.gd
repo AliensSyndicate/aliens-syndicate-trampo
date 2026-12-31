@@ -121,15 +121,15 @@ func run() -> void:
 	var gate: Vector2 = graph.nodes[graph.edges.filter(func(e): return e.name=="Rua Três Rios")[0].to].at
 	car.position = Plan.point(gate.x,gate.y)+Vector3.UP*0.3
 	car.rotation = Vector3.ZERO
-	var entry := car.position
 	for i in 800:
 		await physics_frame
 		car.drive(1.0/60,0,false,true)
 	check(car.position.z<=gate.y+1 and car.position.z> -960 and car.boost==0,"outer barrier and cooldown")
+	var wall := car.position
 	for i in 120:
 		await physics_frame
 		car.drive(1.0/60,1,false,false)
-	check(car.position.distance_to(entry)>3,"steer away from wall")
+	check(car.position.distance_to(wall)>3 and car.speed>5,"steer away from wall")
 	while pending>0:
 		await physics_frame
 	quit(int(failed))

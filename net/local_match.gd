@@ -13,6 +13,7 @@ const Body = preload("../world/traffic_body.gd")
 const Router = preload("../services/scene_router.gd")
 const Vehicle = preload("../world/vehicle.gd")
 const Pilot = preload("pilot.gd")
+const Market = preload("../work/market.gd")
 const Phase = Match.Phase
 const SEATS := Match.SEATS
 const VACANT := 255
@@ -124,11 +125,14 @@ func step(dt: float) -> void:
 			if now>=until:
 				while bots.size()<SEATS-1:
 					arrive()
+				prepare()
 				enter(Phase.GRID,Match.COUNT)
 		Phase.GRID:
 			if now>=until:
 				enter(Phase.RUNNING,length)
 		Phase.RUNNING:
+			if not tour.work.market.total:
+				prepare()
 			for b in bots:
 				drive(b,dt)
 				earn(b,dt)
@@ -136,7 +140,8 @@ func step(dt: float) -> void:
 			desk.done[seat] = tour.work.market.deeds(seat)
 			if tick%30==0:
 				rank()
-			if now>=until:
+			if now>=until or tour.work.market.finished():
+				desk.purses[seat] = tour.work.earned
 				rank()
 				enter(Phase.OVER,Match.REST)
 		Phase.OVER:
@@ -150,12 +155,21 @@ func rank() -> void:
 			return desk.purses[a]>desk.purses[b]
 		return desk.done[a]>desk.done[b] if desk.done[a]!=desk.done[b] else a<b)
 
+# The list of the jobs of this match, before the countdown.
+func prepare() -> void:
+	var market: Market = tour.work.market
+	for b in bots:
+		if not market.workers.has(b.seat):
+			var w := market.hire(b.seat,b.car,b.car.data.seats,b.car.data.room)
+			w.bot = true
+	market.prepare()
+
 # A job of theirs ends.
 func earn(b: Bot,dt: float) -> void:
-	var pay := Pilot.earn(b,dt,random)
-	if pay>0:
-		desk.purses[b.seat] += pay
-		desk.done[b.seat] += 1
+	var market: Market = tour.work.market
+	if Pilot.work(b,dt,random,market,b.seat):
+		desk.purses[b.seat] = market.purse(b.seat)
+		desk.done[b.seat] = market.deeds(b.seat)
 
 func drive(b: Bot,dt: float) -> void:
 	var car := b.car

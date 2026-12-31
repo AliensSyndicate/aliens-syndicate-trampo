@@ -22,9 +22,10 @@ const LAWN := 0.5
 # From the kerb to the first point: past the sidewalk.
 const EDGE := 4.4
 const SHARED := "Rua Vinte e Cinco de Março"
-# Lines along the shared roadway, from its middle: the edges and the space between the
-# two lanes of vehicles.
-const STRIPS := [-3.95,0.0,3.95]
+# Each cross section has a point somewhere in each part of the roadway, including
+# the lanes where the cars travel. Leave room for a person's own stride at the kerb.
+const STRIPS := 5
+const MARGIN := 0.55
 # People per point of a square or of the shared roadway, and per point of the sidewalks
 # of these streets, on top of those that are everywhere.
 const DENSITY := {"Praça da Sé":0.16,SHARED:0.7,"Avenida Paulista":0.55,"MASP":0.12,
@@ -163,16 +164,21 @@ func paved(p: Vector2) -> bool:
 func roadway(w: RefCounted) -> Array:
 	var nodes := PackedVector2Array()
 	var places := PackedInt32Array()
+	var scatter := RandomNumberGenerator.new()
+	scatter.seed = SEED+w.id
+	var span: float = w.half-MARGIN
 	for i in range(1,int(w.length/GRID)):
-		var u: Vector2 = w.heading(i*GRID)
-		for strip in STRIPS.size():
-			var p: Vector2 = w.at(i*GRID)+Vector2(-u.y,u.x)*STRIPS[strip]
-			if Soil.firm(p) and roomy(p,0.3):
+		for strip in STRIPS:
+			var d := i*GRID+scatter.randf_range(-1.3,1.3)
+			var u: Vector2 = w.heading(d)
+			var side := lerpf(-span,span,(strip+scatter.randf_range(0.05,0.95))/STRIPS)
+			var p: Vector2 = w.at(d)+Vector2(-u.y,u.x)*side
+			if streets.kerb(p)<-0.4 and Soil.firm(p) and roomy(p,0.3):
 				nodes.append(p)
-				places.append(i*STRIPS.size()+strip)
+				places.append(i*STRIPS+strip)
 	return ground(SHARED,true,nodes,places,func(a: int,b: int) -> bool:
-		var along := absi(places[a]/3-places[b]/3)
-		var across := absi(places[a]%3-places[b]%3)
+		var along := absi(places[a]/STRIPS-places[b]/STRIPS)
+		var across := absi(places[a]%STRIPS-places[b]%STRIPS)
 		return along<=1 and across<=1 and clear(nodes[a],nodes[b],0.3,-9))
 
 # Only what hangs together, and what it takes to get in and out.
@@ -211,7 +217,7 @@ func ground(title: String,shared: bool,nodes: PackedVector2Array,places: PackedI
 		number[i] = points.size()
 		points.append(nodes[i])
 		if shared:
-			strips.append(places[i]%STRIPS.size())
+			strips.append(places[i]%STRIPS)
 	var links := PackedInt32Array()
 	for i in most:
 		for j: int in next[i]:
@@ -221,6 +227,8 @@ func ground(title: String,shared: bool,nodes: PackedVector2Array,places: PackedI
 	var doors := PackedInt32Array()
 	var taken := {}
 	for i in points.size():
+		if shared and strips[i]!=0 and strips[i]!=STRIPS-1:
+			continue
 		var found: Vector2i = streets.walk_near(points[i],14)
 		if found.x<0 or taken.has(found):
 			continue

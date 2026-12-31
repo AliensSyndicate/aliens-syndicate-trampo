@@ -249,17 +249,18 @@ func plan(places: PackedVector3Array,speeds: PackedVector3Array) -> void:
 	var far := detail()
 	var queue := []
 	var spots := reached(places,speeds)
+	var dropped := 0
+	var max_drop := 3 if loaded()>24 else 1
 	for c: Cell in cells.values():
 		var spare := need(c,spots,far)
 		c.need = spare
 		if spare>0 and not c.ready and not c.asked and not c.half:
 			queue.append([spare,c])
-		elif spare<(0.0 if lean else -KEEP) and c.ready and not pinned:
-			# One at a time: letting go also takes a moment.
+		elif spare<(0.0 if lean else -KEEP) and c.ready and not pinned and dropped<max_drop:
 			var now := Time.get_ticks_usec()
 			drop(c)
 			note("leaving",now)
-			break
+			dropped += 1
 	queue.sort_custom(func(a,b): return a[0]>b[0])
 	for item: Array in queue.slice(0,4):
 		ask(item[1])

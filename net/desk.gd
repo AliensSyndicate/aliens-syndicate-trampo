@@ -28,7 +28,7 @@ func step(dt: float) -> void:
 	for job: Job in known.values():
 		if job.state==Job.State.OFFERED:
 			job.patience -= dt
-			if job.patience< -1:
+			if job.patience< -1 and not job.total:
 				# The news of its end was lost with the connection.
 				known.erase(job.id)
 				told.emit(0,What.LAPSED,job)
@@ -93,6 +93,9 @@ static func write(what: What,job: Job) -> StreamPeerBuffer:
 		b.put_float(job.length)
 		b.put_float(job.limit)
 		b.put_float(job.patience)
+		b.put_u8(job.number)
+		b.put_u8(job.total)
+		b.put_float(job.fetch)
 		put_stop(b,job.from)
 		put_stop(b,job.to)
 	return b
@@ -133,6 +136,9 @@ func hear(b: StreamPeerBuffer,streets: Resource) -> void:
 		job.length = b.get_float()
 		job.limit = b.get_float()
 		job.patience = b.get_float()
+		job.number = b.get_u8()
+		job.total = b.get_u8()
+		job.fetch = b.get_float()
 		job.from = take_stop(b,streets)
 		job.to = take_stop(b,streets)
 		job.left = left

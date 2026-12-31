@@ -16,7 +16,7 @@ const NITRO_PULL := 1.8
 const GRAVITY := 21.0
 # This far under the asphalt, the car has passed through it.
 const SUNK := 1.0
-const GRIP := 15.0
+const GRIP := 20.0
 # Seconds that a drift takes to set in, and the tires to hold again.
 const SLIDE_IN := 0.1
 const SLIDE_OUT := 0.3

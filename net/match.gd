@@ -124,6 +124,11 @@ func step(dt: float) -> void:
 			if clock>=REST:
 				enter(Phase.WAITING)
 
+# There is nothing left to do before the time is over.
+func finish() -> void:
+	if phase==Phase.RUNNING:
+		enter(Phase.OVER)
+
 # The seats that are left go to made-up players.
 func complete() -> void:
 	var names := Names.draw(SEATS,random)

@@ -2,6 +2,9 @@ extends RefCounted
 # The jobs of a match: what is offered, who may see it and who gets it. There is one
 # for everybody: in the server of a match on the network, or in the phone when the
 # player drives alone. It knows no people, no screens and no messages.
+# A match has a list of TOTAL jobs, made before it begins: they are offered in that
+# order, and when the last one ends so does the match. Without the list, as in the
+# tests of the driving, offers are made up near whoever is free, without end.
 # Every offer is for all the drivers who are free and have room for it, and the first
 # one who asks for it gets it.
 const Job = preload("job.gd")
@@ -38,6 +41,10 @@ const MOST := 3
 # Meals are small. Only what is sold comes in as many boxes as the vehicle takes.
 const MEALS := 4
 # Stretches that the map only knows by their kind.
+# Jobs of a match, and the seconds after which a made-up player may take one that is
+# on the table: before that it is only for the others.
+const TOTAL := 100
+const HEAD_START := 8.0
 const NAMELESS := ["trunk_link","primary_link","secondary_link","tertiary_link","trunk","primary","secondary","tertiary","residential","unclassified",""]
 
 class Worker:
@@ -47,6 +54,9 @@ class Worker:
 	# Anything with position, basis and velocity.
 	var car: Node3D
 	var job: Job
+	# A made-up player, and the job of the list that it is doing: see claim().
+	var bot := false
+	var holding: Job
 	var earned := 0
 	var done := 0
 	# When the last money came, in steps of the market.
@@ -77,6 +87,9 @@ var choice := 2
 var workers: Dictionary[int,Worker] = {}
 var open: Array[Job] = []
 var rest := FIRST
+# The jobs of the list not yet offered, in order, and the length of the list.
+var queue: Array[Job] = []
+var total := 0
 var random := RandomNumberGenerator.new()
 var streets: Streets
 var routes: Routes
@@ -116,6 +129,8 @@ func reset() -> void:
 	workers.clear()
 	rest = FIRST
 	deck.clear()
+	queue.clear()
+	total = 0
 
 # Nothing more is offered, and what was going on is over.
 func close() -> void:
@@ -123,6 +138,9 @@ func close() -> void:
 		withdraw(job,What.LAPSED)
 	for w: Worker in workers.values():
 		call_off(w)
+	for w: Worker in workers.values():
+		w.holding = null
+	queue.clear()
 	candidates.clear()
 	origin = null
 	rest = INF
@@ -162,7 +180,7 @@ func finishing(w: Worker,dt: float) -> bool:
 	return w.grace<GRACE and is_at(w,w.job.target())
 
 func idle() -> Array:
-	return workers.values().filter(func(w): return w.available())
+	return workers.values().filter(func(w): return w.available() and not w.bot)
 
 func offers_for(w: Worker) -> Array:
 	return open.filter(func(job): return job.fits(w.seats,w.room))
@@ -175,7 +193,8 @@ func step(dt: float) -> void:
 			streets.stops.append_array([job.from.road,job.to.road])
 	for job: Job in open.duplicate():
 		job.patience -= dt
-		if job.patience<=0:
+		# What is on the list waits until somebody takes it.
+		if job.patience<=0 and not total:
 			withdraw(job,What.LAPSED)
 	for w: Worker in workers.values():
 		if not w.job:
@@ -188,6 +207,9 @@ func step(dt: float) -> void:
 	rest -= dt
 	if rest<=0:
 		var free := idle()
+		if total:
+			release(free)
+			return
 		var w := neediest(free)
 		if w:
 			look(w,free)
@@ -205,6 +227,99 @@ func neediest(free: Array) -> Worker:
 			least = count
 			best.append(w)
 	return null if best.is_empty() else best[random.randi()%best.size()]
+
+# --- the list ---------------------------------------------------------------
+
+# Makes all the jobs of the match, after everybody was hired. Each one fits the vehicle
+# of one of them, so that none is left that nobody can do.
+func prepare(count := TOTAL) -> void:
+	queue.clear()
+	var drivers := workers.values()
+	if drivers.is_empty():
+		return
+	var turns: Array = []
+	var ways := streets.ways.filter(func(way): return way.busy and way.length>=26)
+	for attempt in count*60:
+		if queue.size()==count:
+			break
+		var from := place_on(ways[random.randi()%ways.size()])
+		if not from:
+			continue
+		var to: Stop
+		for i in 12:
+			var way: Streets.Way = ways[random.randi()%ways.size()]
+			var far := way.at(way.length/2).distance_to(from.place)
+			if far>shortest*0.6 and far<longest*0.75:
+				to = place_on(way)
+				if to:
+					break
+		if not to or to.place.distance_to(from.place)<shortest*0.45 or to.title==from.title:
+			continue
+		var trip := routes.find([from.way,from.along],Vector2.ZERO,[to.way,to.along])
+		if not trip or trip.length<=shortest or trip.length>=longest:
+			continue
+		if turns.is_empty():
+			turns = drivers.duplicate()
+			for i in range(turns.size()-1,0,-1):
+				var j := random.randi()%(i+1)
+				var other: Worker = turns[i]
+				turns[i] = turns[j]
+				turns[j] = other
+		var job := make(from,to,trip.length,turns.pop_back())
+		job.number = queue.size()+1
+		queue.append(job)
+	total = queue.size()
+	for job in queue:
+		job.total = total
+
+# The next of the list that a free driver has room for goes on the table, while the
+# screens of those drivers have room for it.
+func release(free: Array) -> void:
+	for job in queue:
+		var able := free.filter(func(w): return job.fits(w.seats,w.room))
+		if able.is_empty():
+			continue
+		if able.all(func(w): return offers_for(w).size()<MOST):
+			queue.erase(job)
+			publish(job,free)
+		return
+
+# A made-up player takes the first of the list that fits its vehicle: from the table if
+# it has been there long enough, otherwise from those not yet offered.
+func claim(seat: int) -> Job:
+	var w: Worker = workers.get(seat)
+	if not w or w.holding:
+		return null
+	var fit := func(job: Job) -> bool: return job.fits(w.seats,w.room)
+	var ripe := open.filter(func(job): return fit.call(job) and PATIENCE-job.patience>=HEAD_START)
+	if not ripe.is_empty():
+		w.holding = ripe[0]
+		withdraw(w.holding,What.TAKEN,seat)
+	else:
+		for job in queue:
+			if fit.call(job):
+				w.holding = job
+				queue.erase(job)
+				break
+	if w.holding:
+		w.holding.owner = seat
+	return w.holding
+
+# Its job is done and paid.
+func settle(seat: int) -> bool:
+	var w: Worker = workers.get(seat)
+	if not w or not w.holding:
+		return false
+	w.earned += w.holding.pay
+	w.done += 1
+	w.since = tick
+	w.holding = null
+	return true
+
+# Every job of the list was done or lost.
+func finished() -> bool:
+	return total>0 and queue.is_empty() and open.is_empty() \
+		and workers.values().all(func(w): return w.job==null and w.holding==null)
 
 # --- offers -----------------------------------------------------------------
 
@@ -368,7 +483,9 @@ func accept(seat: int,id: int) -> bool:
 			withdraw(job,What.TAKEN,seat)
 			job.owner = seat
 			job.state = State.COLLECT
-			job.left = Job.FETCH
+			# The list was made for nobody in particular: whoever is far gets more time.
+			job.fetch = maxf(Job.FETCH,Job.START+w.at().distance_to(job.from.place)*1.35/Job.PACE) if total else Job.FETCH
+			job.left = job.fetch
 			w.job = job
 			w.grace = 0
 			told.emit(seat,What.GIVEN,job)

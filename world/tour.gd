@@ -349,11 +349,27 @@ func touch_down(force: float) -> void:
 			for k in 1+int(force/5):
 				sparks.puff(car.to_global(car.wheels[i].position*Vector3(1,0,1)),car.velocity*0.35+car.basis.x*(1.5 if i%2 else -1.5),sparks.DUST,0.2)
 
-# Of the back tires, while they slide.
+# Of the back tires & exhaust: drift smoke + amber sparks, nitro burst, wet spray, discrete exhaust.
 func smoke() -> void:
-	if car.slide>0.6 and car.is_on_floor() and Engine.get_physics_frames()%3==0:
+	if not car.is_on_floor():
+		return
+	var frame := Engine.get_physics_frames()
+	var tail := car.to_global(Vector3(-0.35,0.28,2.15))
+	if car.boost>0.0 and frame%2==0:
+		sparks.puff(tail,car.basis.z*5.5+car.velocity*0.2,sparks.NITRO if frame%4==0 else sparks.HOT,0.22)
+	elif absf(car.speed)>0.8 and frame%14==0:
+		sparks.puff(tail,car.basis.z*1.6+Vector3.UP*0.35,sparks.EXHAUST,0.11)
+	if car.slide>0.35:
+		var hard := car.slide>0.85
+		if frame%(2 if hard else 3)==0:
+			for i: int in [2,3]:
+				var w := car.to_global(car.wheels[i].position*Vector3(1,0,1))
+				sparks.puff(w,car.velocity*0.22+Vector3.UP*0.5,sparks.SMOKE,0.34 if hard else 0.25)
+				if hard and frame%4==0:
+					sparks.add(w+Vector3.UP*0.08,car.basis.z*randf_range(1.5,4.0)+Vector3(randf_range(-1.8,1.8),randf_range(0.8,2.6),randf_range(-1.2,1.2)),randf_range(0.08,0.16),randf_range(0.18,0.32),sparks.HOT,false)
+	elif stage and stage.sky and stage.sky.wet>0.18 and absf(car.speed)>9.0 and frame%3==0:
 		for i: int in [2,3]:
-			sparks.puff(car.to_global(car.wheels[i].position*Vector3(1,0,1)),car.velocity*0.2,sparks.SMOKE,0.2)
+			sparks.puff(car.to_global(car.wheels[i].position*Vector3(1,0,1)),car.velocity*0.32+Vector3.UP*0.8,sparks.SPRAY,0.21)
 
 func pan_map(delta_px: Vector2) -> void:
 	if not aerial:

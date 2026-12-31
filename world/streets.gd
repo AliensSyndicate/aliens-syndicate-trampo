@@ -179,7 +179,7 @@ class Ground:
 	# (node, loop, index) for each way in.
 	var doors: Array[Vector3i] = []
 	var links: PackedInt32Array
-	# On a roadway, the strip of each node: from one to another there is a lane to cross.
+	# On a shared roadway, changes of strip mean walking across the traffic.
 	var strips: PackedByteArray
 	var star: AStar2D
 
@@ -833,7 +833,9 @@ static func mouth(w: Way,at_end: bool) -> Variant:
 static func steer(a: Vector2,u: Vector2,b: Vector2,v: Vector2,shore: Callable) -> PackedVector2Array:
 	var best: PackedVector2Array
 	var least := INF
-	for reach: float in [0.6,0.72,0.84,0.94]:
+	# On a long, oblique corner the driver may need to turn a little beyond
+	# the intersection of the two tangents to clear the kerb with the inside wheels.
+	for reach: float in [0.6,0.72,0.84,0.94,1.08]:
 		var line := curve(a,u,b,v,reach)
 		var worst := -INF
 		for p in line:

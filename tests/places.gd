@@ -8,6 +8,7 @@ const Agent = preload("../world/crowd/agent.gd")
 const Mode = Agent.Mode
 const Walks = preload("../world/crowd/walks.gd")
 const Soil = preload("../world/soil.gd")
+const Streets = preload("../world/streets.gd")
 # Where the car stands, and the least and most people out of the sidewalks around it.
 const PARTS := {se=[Vector2(-45,20),35,95],marco=[Vector2(-262,-392),25,80],paulista=[Vector2(-100,690),0,5],republica=[Vector2(-575,30),12,60],comum=[Vector2(300,-300),0,5]}
 const SHARED := "Rua Vinte e Cinco de Março"
@@ -77,11 +78,13 @@ func stay(tour: Node,title: String) -> void:
 	var spot: Vector2 = PARTS[title][0]
 	var best := INF
 	var home := Vector3.ZERO
+	var street: Streets.Way
 	for w in tour.streets.ways_near(spot,40):
 		for i in int(w.length):
 			if w.at(i).distance_to(spot)<best:
 				best = w.at(i).distance_to(spot)
 				home = w.ground(i,w.lanes[-1])+Vector3.UP*0.1
+				street = w
 	tour.car.position = home
 	tour.car.velocity = Vector3.ZERO
 	tour.gather()
@@ -100,6 +103,7 @@ func stay(tour: Node,title: String) -> void:
 	var places := []
 	var frames := []
 	var samples := 0
+	var across := [0,0,0,0,0]
 	for i in SECONDS*60:
 		tour.car.position = home
 		tour.car.velocity = Vector3.ZERO
@@ -138,6 +142,10 @@ func stay(tour: Node,title: String) -> void:
 			clips[a.clip] = clips.get(a.clip,0)+1
 			if a.mode==Mode.ROAM:
 				away += 1
+				if title=="marco" and a.stride>0 and tour.streets.grounds[a.ground].shared:
+					var side := lateral(street,a.place)/street.half
+					if absf(side)<1:
+						across[floori((side+1)*2.5)] += 1
 				if walled(a.place):
 					walls["%s %s" % [a.name,a.place.round()]] = true
 				if Walks.on_road(a.place) and not tour.streets.grounds[a.ground].shared:
@@ -147,6 +155,8 @@ func stay(tour: Node,title: String) -> void:
 	for clip: String in clips:
 		clips[clip] = snappedf(clips[clip]/float(samples),0.1)
 	check(away>=PARTS[title][1]*samples and away<=PARTS[title][2]*samples,title+": people away from the sidewalks",snappedf(away/float(samples),0.1))
+	if title=="marco":
+		check(street.title==SHARED and across.min()>=4*samples,"walking across the full width of the 25 de Março",across.map(func(n): return snappedf(float(n)/samples,0.1)))
 	check(walls.is_empty(),title+": nobody inside a wall",walls)
 	check(astray.is_empty(),title+": nobody strolls among the vehicles elsewhere",astray)
 	check(slip<0.02,title+": feet do not slide, in metres",snappedf(slip,0.0001))
@@ -155,3 +165,16 @@ func stay(tour: Node,title: String) -> void:
 	if title!="se" and title!="republica":
 		check(into+out>0,title+": people go into shops and come out",[into,out])
 	check(clips.has("text") and clips.has("carry"),title+": what they do",clips)
+
+# Measure the actual walkers against the centreline, independently of their routes.
+func lateral(w: Streets.Way,p: Vector2) -> float:
+	var nearest := INF
+	var side := 0.0
+	for i in w.points.size()-1:
+		var a := w.points[i]
+		var b := w.points[i+1]
+		var delta := p-Geometry2D.get_closest_point_to_segment(p,a,b)
+		if delta.length_squared()<nearest:
+			nearest = delta.length_squared()
+			side = (b-a).normalized().cross(delta)
+	return side

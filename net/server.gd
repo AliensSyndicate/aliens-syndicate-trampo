@@ -228,7 +228,9 @@ func line_up() -> void:
 	for s: Seat in here():
 		var w := market.hire(s.player.seat,s,s.data.seats,s.data.room)
 		w.here = s.player.peer!=0 and s.player.ready
+		w.bot = s.pilot!=null
 	tell_money()
+	market.prepare()
 	gather()
 	town.stream.arrive(where())
 	traffic.gust = Vector3.ZERO
@@ -266,6 +268,8 @@ func play(dt: float) -> void:
 			traffic.lean(s)
 	if course.phase==Phase.RUNNING:
 		market.step(dt)
+		if market.finished():
+			course.finish()
 
 # A made-up player: where it goes this step, and what it earns.
 func ride(s: Seat,dt: float) -> void:
@@ -280,12 +284,7 @@ func ride(s: Seat,dt: float) -> void:
 	s.pose.speed = s.velocity
 	s.pose.lock = d.lock
 	s.pose.flags = Is.PEDAL if d.braking else 0
-	var pay := Pilot.earn(d,dt,random)
-	if pay>0:
-		var w: Market.Worker = market.workers[s.player.seat]
-		w.earned += pay
-		w.done += 1
-		w.since = market.tick
+	if course.phase==Phase.RUNNING and Pilot.work(d,dt,random,market,s.player.seat):
 		tell_money()
 
 # --- who comes and goes -----------------------------------------------------

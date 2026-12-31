@@ -93,3 +93,7 @@ static func role_for_color(color: Color) -> float:
 	if color.is_equal_approx(Color("4b5566")) or color.is_equal_approx(Color("bdc6cf")) or color.is_equal_approx(Color("d6dbe3")) or color.is_equal_approx(Color("e8ebee")):
 		return ROLE_ACCENT
 	return ROLE_BODY
+
+## Releases the cached master material reference when leaving the match scene.
+static func release() -> void:
+	_master = null

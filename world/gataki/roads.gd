@@ -20,10 +20,15 @@ static func bind(mesh: ArrayMesh) -> void:
 	var paint := mesh.surface_get_material(1) as ShaderMaterial
 	if not paint or paint==bound_paint:
 		return
+	bound_paint = paint
+	sync_shared()
+
+static func sync_shared() -> void:
+	if not bound_paint:
+		return
 	var base := SurfaceMats.roads()
 	for name: String in SHARED_TEXTURES:
-		paint.set_shader_parameter(name,base.get_shader_parameter(name))
-	bound_paint = paint
+		bound_paint.set_shader_parameter(name,base.get_shader_parameter(name))
 
 static func visual(sector: Resource,stamp: int) -> ArrayMesh:
 	if enabled:
@@ -44,22 +49,23 @@ static func crosswalks(net: Resource) -> MeshInstance3D:
 	Relief.use(net)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lift := 0.032
-	var half_len := 1.4
-	var stripe := 0.45
-	var pitch := 0.90
+	var lift := 0.014
+	var half_len := 1.25
+	var stripe := 0.44
+	var pitch := 0.88
+	var kerb_margin := 0.75
 	for c: Streets.Crossing in city.crossings:
 		if c.ends.size()<2:
 			continue
 		var p0 := c.ends[0]
 		var p1 := c.ends[1]
 		var width := p0.distance_to(p1)
-		if width<2.4:
+		if width<3.0:
 			continue
 		var across := (p1-p0)/width
 		var along := Vector2(-across.y,across.x)*half_len
-		var offset := 0.45
-		while offset+stripe<=width-0.35:
+		var offset := kerb_margin
+		while offset+stripe<=width-kerb_margin:
 			var s0 := p0+across*offset
 			var s1 := p0+across*(offset+stripe)
 			var a := Vector3(s0.x-along.x,Relief.height(s0.x-along.x,s0.y-along.y)+lift,s0.y-along.y)
@@ -80,8 +86,8 @@ static func crosswalks(net: Resource) -> MeshInstance3D:
 	if not mesh:
 		return null
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.88,0.86,0.81)
-	mat.roughness = 0.68
+	mat.albedo_color = Color(0.84,0.82,0.77)
+	mat.roughness = 0.62
 	var node := MeshInstance3D.new()
 	node.name = "Crosswalks"
 	node.mesh = mesh

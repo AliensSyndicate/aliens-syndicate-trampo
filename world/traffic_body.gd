@@ -51,6 +51,9 @@ var still := 0.0
 # Metres to the right of the middle of the lane, and where it is heading.
 var offset := 0.0
 var target_offset := 0.0
+# Metres sideways per metre forward at cruising speed, and space left by the kerb.
+const SHIFT := 0.16
+const KERB := 0.25
 # Standing by the kerb for the whole time, out of the lanes.
 var parked := false
 # How fast this driver goes, next to the others of the same street.
@@ -639,11 +642,16 @@ func roll(dt: float) -> bool:
 	distance += travel
 	if offset!=target_offset or yaw!=0:
 		# Sharper steering is allowed only when squeezing past an obstacle slowly.
-		var slope := lerpf(0.6,0.16,clampf((cruise-3)/5,0,1)) if detour>0 else 0.16
+		var slope := lerpf(0.6,SHIFT,clampf((cruise-3)/5,0,1)) if detour>0 else SHIFT
 		var before := offset
 		offset = move_toward(before,target_offset,travel*slope)
 		if travel>0.001:
 			yaw = move_toward(yaw,atan2(offset-before,travel),dt*1.2)
+			# When angled, the nose and tail extend farther sideways than the wheels.
+			var y: float = way.lanes[lane]+offset
+			var margin := minf(y-way.left,way.right-y)-size.x/2-KERB
+			var angle := maxf(0,margin*2/size.z)
+			yaw = clampf(yaw,-angle,angle)
 	return turn!=null or pass_through!=null or committed
 
 # Caught between two walls a piece trembles for ever and goes nowhere: let it rest.

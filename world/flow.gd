@@ -479,6 +479,11 @@ func level(npc: Body) -> int:
 func gap_to_stop(npc: Body) -> float:
 	return INF if npc.turn else npc.way.length-npc.distance-npc.size.z/2
 
+# Metres left before a driver must start merging back, with time to straighten
+# the vehicle before the front reaches the junction.
+func merge_room(npc: Body,offset: float) -> float:
+	return gap_to_stop(npc)-absf(offset)/Body.SHIFT-3.0
+
 # Decide how far and how fast the vehicle may go until the next decision.
 func think(npc: Body,hazards: Array) -> void:
 	if not npc.turn and not npc.plan:
@@ -495,6 +500,7 @@ func think(npc: Body,hazards: Array) -> void:
 	elif npc.plan:
 		speed = minf(speed,sqrt(pow(npc.plan.cap(0),2)+5*maxf(0,stop)))
 	var blocked := INF
+	var pass_end := 0.0
 	for hazard: Hazard in hazards:
 		if hazard.body==npc:
 			continue
@@ -509,6 +515,8 @@ func think(npc: Body,hazards: Array) -> void:
 		var pace := maxf(0,-hazard.velocity.dot(npc.next_slot.basis.z))
 		if pace<2:
 			blocked = minf(blocked,free)
+			if free<ROOM:
+				pass_end = maxf(pass_end,free+npc.size.z+2*reach(hazard.frame.basis,hazard.size,npc.next_slot.basis.z)+1)
 		var margin := 0.8 if npc.detour>0 else (GAP if pace>=2 else 6.0)
 		speed = minf(speed,pace+sqrt(8*maxf(0,free-margin)))
 	# Somebody from the other direction is using this side to pass an obstacle.
@@ -518,18 +526,24 @@ func think(npc: Body,hazards: Array) -> void:
 				var free := clearance(npc,o.next_slot,o.size,npc.offset,30)
 				if free<INF:
 					speed = minf(speed,sqrt(8*maxf(0,free-7)))
-	if not npc.turn:
-		limit = minf(limit,at_the_line(npc,maxf(0,stop)))
+	if npc.target_offset!=0:
+		# Never carry an offset into a corner or onto a narrower street. If the
+		# lane is still occupied, brake while there is room left to rejoin it.
+		var spare := merge_room(npc,npc.target_offset)
+		if (npc.detour<=0 or spare<ROOM) and fits(npc,0,hazards):
+			npc.target_offset = 0
+		else:
+			limit = minf(limit,maxf(0,spare))
+	if not npc.turn and npc.target_offset==0:
+		limit = minf(limit,at_the_line(npc,maxf(0,stop),blocked))
 	npc.room = limit
 	npc.target_speed = speed
 	if npc.detour<=0 and blocked<ROOM and tick>=npc.stuck:
-		if dodge(npc,hazards):
+		if dodge(npc,hazards,pass_end):
 			detours += 1
 			return
 		# No way around it for now: another look in a while.
 		npc.stuck = tick+THINK*4
-	if npc.detour<=0 and npc.target_offset!=0 and fits(npc,0,hazards):
-		npc.target_offset = 0
 	if npc.turn or npc.committed or npc.detour>0 or npc.offset!=0 or npc.way.lanes.size()<2 or npc.cruise<5:
 		return
 	# Now and then, or behind somebody slow, another lane.
@@ -543,7 +557,7 @@ func think(npc: Body,hazards: Array) -> void:
 
 # Metres that may be driven before the line of the next junction, or INF with
 # leave to go through it.
-func at_the_line(npc: Body,stop: float) -> float:
+func at_the_line(npc: Body,stop: float,blocked: float) -> float:
 	var braking := npc.cruise*npc.cruise/8+npc.cruise*0.15+1
 	var knot := streets.knots[npc.way.end]
 	if npc.committed:
@@ -555,7 +569,10 @@ func at_the_line(npc: Body,stop: float) -> float:
 		return stop
 	if stop>braking+3:
 		return stop
-	if may_enter(npc,npc.plan):
+	# A wreck or a stopped player can block the exit just like a queue. Wait on
+	# this side where another turn is still an option.
+	var obstructed: bool = blocked>=stop and blocked<stop+npc.plan.length+npc.size.z+GAP
+	if not obstructed and may_enter(npc,npc.plan):
 		npc.committed = true
 		npc.waited = 0
 		knot.inside.append(npc)
@@ -563,7 +580,7 @@ func at_the_line(npc: Body,stop: float) -> float:
 	if npc.cruise<0.5:
 		npc.waited += rhythm(npc)/60.0
 		# Whoever cannot go anywhere tries another way out.
-		if random.randf()<0.1 and (npc.waited>14 or npc.waited>3 and not room_beyond(npc,npc.plan)):
+		if random.randf()<0.1 and (npc.waited>14 or npc.waited>3 and (obstructed or not room_beyond(npc,npc.plan))):
 			choose(npc,npc.plan)
 	return stop
 
@@ -578,31 +595,28 @@ func change(npc: Body,lane: int) -> void:
 func fits(npc: Body,offset: float,hazards: Array) -> bool:
 	var way: Streets.Way = npc.way
 	if npc.turn:
-		# Other lanes of a junction are never entered, only the edges of this one.
-		for o: Body in streets.knots[npc.turn.from.end].inside:
-			if o!=npc and o.position.distance_squared_to(npc.position)<400 and not (o.way==npc.way and o.lane==npc.lane):
-				return false
-	else:
-		var y := way.lanes[npc.lane]+offset
-		if y-npc.size.x/2<way.left-0.1 or y+npc.size.x/2>way.right+0.3:
+		return false
+	var y := way.lanes[npc.lane]+offset
+	var half := npc.size.x/2+Body.KERB
+	if y-half<way.left or y+half>way.right:
+		return false
+	for o: Body in way.cars:
+		if o==npc or o.turn:
+			continue
+		if absf(o.distance-npc.distance)<8+(npc.size.z+o.size.z)/2 and absf(aside(o)-y)<(npc.size.x+o.size.x)/2+0.4:
 			return false
-		for o: Body in way.cars:
-			if o==npc or o.turn:
-				continue
-			if absf(o.distance-npc.distance)<8+(npc.size.z+o.size.z)/2 and absf(aside(o)-y)<(npc.size.x+o.size.x)/2+0.4:
+		if o.lane!=npc.lane and absf(o.distance-npc.distance)<8+(npc.size.z+o.size.z)/2 and absf(way.lanes[o.lane]-y)<(npc.size.x+o.size.x)/2+0.4:
+			return false
+	for o: Body in way.parked:
+		if absf(o.distance-npc.distance-6)<14+(npc.size.z+o.size.z)/2 and absf(way.bay-y)<(npc.size.x+o.size.x)/2+0.3:
+			return false
+	if way.twin and y-npc.size.x/2<0.1:
+		for o: Body in way.twin.cars:
+			var ahead := way.length-o.distance-npc.distance
+			if ahead>-8 and ahead<42 and not o.turn:
 				return false
-			if o.lane!=npc.lane and absf(o.distance-npc.distance)<8+(npc.size.z+o.size.z)/2 and absf(way.lanes[o.lane]-y)<(npc.size.x+o.size.x)/2+0.4:
-				return false
-		for o: Body in way.parked:
-			if absf(o.distance-npc.distance-6)<14+(npc.size.z+o.size.z)/2 and absf(way.bay-y)<(npc.size.x+o.size.x)/2+0.3:
-				return false
-		if way.twin and y-npc.size.x/2<0.1:
-			for o: Body in way.twin.cars:
-				var ahead := way.length-o.distance-npc.distance
-				if ahead>-8 and ahead<42 and not o.turn:
-					return false
-			if way.length-npc.distance<16:
-				return false
+		if way.length-npc.distance<16:
+			return false
 	for hazard: Hazard in hazards:
 		if hazard.body==npc:
 			continue
@@ -618,15 +632,21 @@ func fits(npc: Body,offset: float,hazards: Array) -> bool:
 
 # Around something that stands in the lane: by another lane when there is one,
 # otherwise as close to it as the asphalt allows.
-func dodge(npc: Body,hazards: Array) -> bool:
-	if not npc.turn and not npc.committed:
-		for other in [npc.lane-1,npc.lane+1]:
-			if other>=0 and other<npc.way.lanes.size() and fits(npc,npc.way.lanes[other]-npc.way.lanes[npc.lane],hazards):
-				change(npc,other)
-				npc.detour = 4
-				return true
+func dodge(npc: Body,hazards: Array,pass_end: float) -> bool:
+	# At a junction follow the reserved turn and wait behind an obstruction.
+	if npc.turn or npc.committed or npc.pass_through or npc.offset!=0 or npc.target_offset!=0:
+		return false
+	var way: Streets.Way = npc.way
+	for other: int in [npc.lane-1,npc.lane+1]:
+		if other<0 or other>=way.lanes.size() or not streets.leads_on(way,other,npc.size.z):
+			continue
+		var shift := way.lanes[other]-way.lanes[npc.lane]
+		if merge_room(npc,shift)>=0 and fits(npc,shift,hazards):
+			change(npc,other)
+			npc.detour = 4
+			return true
 	for offset: float in [0.8,-0.8,1.5,-1.5,2.2,-2.2,3.0,-3.0,3.8,-3.8,4.6,-4.6]:
-		if absf(offset-npc.target_offset)>0.3 and fits(npc,offset,hazards):
+		if merge_room(npc,offset)>=pass_end and fits(npc,offset,hazards):
 			npc.target_offset = offset
 			npc.detour = 4
 			return true

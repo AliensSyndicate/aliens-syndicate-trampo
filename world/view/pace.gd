@@ -20,7 +20,10 @@ const AGAIN := 60.0
 const LONGEST := 480.0
 # Longer than this is no slow picture: the game was away or a match was being opened.
 const GONE := 0.5
+# Ignore initial shader warmup and sector arrival right after opening a match.
+const WARMUP := 4.0
 var rate := FULL
+var warmup := WARMUP
 # Seconds at 30: how many it will be this time, the next time, and so far.
 var wait := AGAIN
 var next := AGAIN
@@ -79,6 +82,9 @@ func _process(_dt: float) -> void:
 func note(took: float) -> void:
 	if took>GONE:
 		clear()
+		return
+	if warmup>0.0:
+		warmup -= took
 		return
 	if rate==STEADY:
 		rested += took

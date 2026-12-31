@@ -10,6 +10,8 @@ const RAIN := [0.0,0.0,0.75]
 # Seconds that a change takes.
 const CHANGE := 40.0
 const DROPS := 700
+const MOTES := 84
+const LEAVES := 26
 
 var cloud := 0.0
 var rain := 0.0
@@ -17,6 +19,8 @@ var world: WorldEnvironment
 var sun: DirectionalLight3D
 var tour: Node3D
 var drops := GPUParticles3D.new()
+var motes := GPUParticles3D.new()
+var leaves := GPUParticles3D.new()
 var sky: ProceduralSkyMaterial
 var base := {}
 var wait := 0.0
@@ -59,6 +63,7 @@ func _ready() -> void:
 		ambient=e.ambient_light_energy,fog=e.fog_light_color,far=e.fog_depth_end,near=e.fog_depth_begin,
 		saturation=e.adjustment_saturation}
 	rainfall()
+	atmosphere()
 	show_sky()
 
 # Streaks around the camera: they cost the same wherever the car is.
@@ -89,7 +94,70 @@ func rainfall() -> void:
 	drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	drops.visibility_aabb = AABB(Vector3(-30,-30,-30),Vector3(60,60,60))
 	drops.emitting = false
+	drops.add_to_group("particles")
 	add_child(drops)
+
+# Fixed-pool camera-locked sunlight dust motes & wind-carried urban leaves.
+# Constant GPU cost across the entire 2 km² city, zero loading or allocation.
+func atmosphere() -> void:
+	var m_mat := ParticleProcessMaterial.new()
+	m_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	m_mat.emission_box_extents = Vector3(14,5,14)
+	m_mat.direction = Vector3(0.8,0.12,0.35)
+	m_mat.spread = 35.0
+	m_mat.initial_velocity_min = 0.25
+	m_mat.initial_velocity_max = 0.9
+	m_mat.gravity = Vector3(0,-0.04,0)
+	var m_mesh := QuadMesh.new()
+	m_mesh.size = Vector2(0.04,0.04)
+	var m_draw := StandardMaterial3D.new()
+	m_draw.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m_draw.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m_draw.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m_draw.albedo_color = Color(1.0,0.92,0.72,0.28)
+	m_draw.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m_draw.billboard_keep_scale = true
+	m_mesh.material = m_draw
+	motes.amount = MOTES
+	motes.lifetime = 4.2
+	motes.preprocess = 2.0
+	motes.local_coords = false
+	motes.process_material = m_mat
+	motes.draw_pass_1 = m_mesh
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	motes.visibility_aabb = AABB(Vector3(-28,-16,-28),Vector3(56,32,56))
+	motes.add_to_group("particles")
+	add_child(motes)
+
+	var l_mat := ParticleProcessMaterial.new()
+	l_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	l_mat.emission_box_extents = Vector3(15,3.5,15)
+	l_mat.direction = Vector3(1.0,-0.25,0.5)
+	l_mat.spread = 28.0
+	l_mat.initial_velocity_min = 1.4
+	l_mat.initial_velocity_max = 3.2
+	l_mat.gravity = Vector3(0,-0.65,0)
+	l_mat.angular_velocity_min = -180.0
+	l_mat.angular_velocity_max = 180.0
+	l_mat.angle_min = 0.0
+	l_mat.angle_max = 360.0
+	var l_mesh := QuadMesh.new()
+	l_mesh.size = Vector2(0.18,0.11)
+	var l_draw := StandardMaterial3D.new()
+	l_draw.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	l_draw.cull_mode = BaseMaterial3D.CULL_DISABLED
+	l_draw.albedo_color = Color(0.56,0.62,0.28,0.92)
+	l_mesh.material = l_draw
+	leaves.amount = LEAVES
+	leaves.lifetime = 4.6
+	leaves.preprocess = 2.0
+	leaves.local_coords = false
+	leaves.process_material = l_mat
+	leaves.draw_pass_1 = l_mesh
+	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	leaves.visibility_aabb = AABB(Vector3(-30,-14,-30),Vector3(60,28,60))
+	leaves.add_to_group("particles")
+	add_child(leaves)
 
 func _process(dt: float) -> void:
 	var table: Node = tour.table
@@ -104,13 +172,24 @@ func _process(dt: float) -> void:
 		wait = 0.2
 		show_sky()
 	var camera: Camera3D = tour.get_node("Camera")
-	var falling: bool = rain>0.02 and not tour.aerial and tour.stage.space.covered<0.5
+	var outside: bool = not tour.aerial and tour.stage.space.covered<0.5
+	var ahead := -camera.global_basis.z
+	var anchor := camera.global_position+Vector3(ahead.x*10,0,ahead.z*10)
+	var falling: bool = rain>0.02 and outside
 	drops.emitting = falling
 	drops.visible = falling
 	if falling:
 		drops.amount_ratio = clampf(rain*1.3,0.05,1.0)
-		var ahead := -camera.global_basis.z
-		drops.global_position = camera.global_position+Vector3(ahead.x*9,9,ahead.z*9)
+		drops.global_position = Vector3(anchor.x,camera.global_position.y+9,anchor.z)
+	var show_motes: bool = outside and rain<0.35
+	motes.emitting = show_motes
+	motes.visible = show_motes
+	if show_motes:
+		motes.global_position = Vector3(anchor.x,camera.global_position.y+1.8,anchor.z)
+	leaves.emitting = outside
+	leaves.visible = outside
+	if outside:
+		leaves.global_position = Vector3(anchor.x,camera.global_position.y+2.6,anchor.z)
 
 # Everything that the two numbers change. The street stays easy to read: what the sun
 # gives up, the light of the sky takes over.
@@ -126,12 +205,22 @@ func show_sky() -> void:
 	e.fog_light_color = base.fog.lerp(Color(0.70,0.73,0.77),cloud).lerp(Color(0.55,0.60,0.67),heavy)
 	e.fog_depth_end = base.far-180.0*heavy
 	e.fog_depth_begin = base.near-60.0*heavy
+	e.fog_sun_scatter = maxf(0.0,0.22*(1.0-cloud*0.85))
 	e.adjustment_saturation = base.saturation-0.1*cloud
-	RenderingServer.global_shader_parameter_set("street_wet",tour.stage.sky.wet if tour.stage.sky else rain)
+	var wet_lvl: float = tour.stage.sky.wet if tour.stage.sky else rain
+	RenderingServer.global_shader_parameter_set("street_wet",wet_lvl)
 	RenderingServer.global_shader_parameter_set("wind",0.25+0.2*cloud+0.55*rain)
+	preload("materials/city_surface_materials.gd").roads().set_shader_parameter("rain_ripples",rain)
+	var gp := preload("gataki/roads.gd").bound_paint
+	if gp:
+		gp.set_shader_parameter("rain_ripples",rain)
 	# Outside a match nobody decides the weather: whoever asks for one keeps it.
 	if tour.stage.sky and tour.table:
 		tour.stage.sky.set_weather(rain,0.15+0.35*rain,0.3 if rain>0.6 else 0.0)
 
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("street_wet",0.0)
+	preload("materials/city_surface_materials.gd").roads().set_shader_parameter("rain_ripples",0.0)
+	var gp := preload("gataki/roads.gd").bound_paint
+	if gp:
+		gp.set_shader_parameter("rain_ripples",0.0)

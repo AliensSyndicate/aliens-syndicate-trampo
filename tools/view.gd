@@ -178,18 +178,18 @@ func worn(v: Color,z: float,down := false) -> Color:
 	var tar := mean("tex_asphalt")
 	var slabs := mean("tex_walk")
 	var out := v*Color.WHITE.lerp(stone*1.40,0.50)
-	var road := (tar*Color(0.92,0.94,0.98)).clamp(Color(0.03,0.03,0.03),Color(0.55,0.55,0.55))
+	var road := (tar*Color(0.76,0.72,0.68)).clamp(Color(0.06,0.06,0.06),Color(0.44,0.44,0.44))
 	out = out.lerp(road,like.call(ROADS,0.04))
-	out = out.lerp(slabs*Color(0.66,0.64,0.60),like.call([Paving.WALK],0.09))
-	out = out.lerp(stone*Color(1.18,1.15,1.08),like.call([Paving.KERBSTONE],0.10))
-	out = out.lerp(mean("tex_grass")*Color(0.92,1.14,0.78),like.call([Paving.LAND],0.16))
-	out = out.lerp(tile(Fronts.PISO)*Color(0.64,0.61,0.56),like.call([Paving.YARD],0.08))
+	out = out.lerp(slabs*Color(0.74,0.67,0.58),like.call([Paving.WALK],0.09))
+	out = out.lerp(stone*Color(1.16,1.13,1.06),like.call([Paving.KERBSTONE],0.10))
+	out = out.lerp(mean("tex_grass")*Color(0.82,0.96,0.52),like.call([Paving.LAND],0.16))
+	out = out.lerp(tile(Fronts.PISO)*Color(0.64,0.57,0.49),like.call([Paving.YARD],0.08))
 	# The underside of a viaduct has nearly the colour of the asphalt of the Paulista.
 	var bare := maxf(like.call([Paving.CONCRETE],0.08),like.call([Paving.LINING],0.05))
 	if down:
 		bare = maxf(bare,like.call([Paving.SOFFIT],0.05))
-	out = out.lerp(stone*(0.684 if v.g<0.12 else (0.935 if v.g<0.25 else 1.208)),bare*(1-like.call(ROADS,0.04)))
-	out = out.lerp((v*(0.90+0.20*(tar.r+tar.g+tar.b)/3)*1.12).clamp(),like.call([Paving.MARK,Paving.BAND],0.17))
+	out = out.lerp(stone*(0.49 if v.g<0.12 else (0.83 if v.g<0.25 else 1.10)),bare*(1-like.call(ROADS,0.04)))
+	out = out.lerp((v*Color(1.02,0.96,0.88)*(0.86+0.24*(tar.r+tar.g+tar.b)/3)*1.06).clamp(),like.call([Paving.MARK,Paving.BAND],0.17))
 	out.a = 1
 	looks[key] = out
 	return out

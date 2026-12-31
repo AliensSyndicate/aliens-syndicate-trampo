@@ -7,6 +7,7 @@ const Soil = preload("../world/soil.gd")
 const Plan = preload("../world/city_plan.gd")
 const Network = preload("../world/roads/network.gd")
 const Body = preload("../world/traffic_body.gd")
+const Flow = preload("../world/flow.gd")
 const Car = preload("../world/car.gd")
 const Tour = preload("../world/tour.gd")
 var failed := false
@@ -115,20 +116,59 @@ func turns(s: Streets) -> void:
 	var walls := 0
 	var off := 0
 	var count := 0
+	var flow := Flow.new()
+	flow.streets = s
+	var van := Body.new()
+	van.add_child(van.model)
+	van.kind = Body.Kind.VAN
+	van.size = Body.SIZES[van.kind]
 	for w in s.ways:
 		for lane in w.lanes.size():
 			for t: Streets.Turn in s.ways_out(w,lane):
 				count += 1
-				var worst := -9.0
 				var hit := false
 				for i in range(0,t.points.size(),2):
-					if t.deck.is_empty():
-						worst = maxf(worst,s.kerb(t.points[i]))
 					hit = hit or blocked(t.points[i],t.heading(i),Vector3(1.6,1,2),NAN if t.deck.is_empty() else t.deck[i])
 				walls += int(hit)
-				off += int(worst>0.2)
+				if t.deck.is_empty():
+					van.way = w
+					van.lane = lane
+					van.turn = t
+					for i in ceili(t.length):
+						van.distance = i
+						if not on_asphalt(s,flow.slot(van),van.size):
+							off += 1
+							break
 	check(walls==0,"no turn runs into a wall",[walls,count])
-	check(off<count/50,"turns stay on the asphalt",[off,count])
+	check(off==0,"all four wheels stay on the asphalt through turns",[off,count])
+	detours(flow,van)
+	van.free()
+
+func on_asphalt(s: Streets,frame: Transform3D,size: Vector3) -> bool:
+	for x: float in [-0.5,0.5]:
+		for z: float in [-0.32,0.32]:
+			var wheel := frame*Vector3(x*size.x,0,z*size.z)
+			if s.kerb(Vector2(wheel.x,wheel.z))>0:
+				return false
+	return true
+
+func detours(flow: Flow,van: Body) -> void:
+	var w: Streets.Way = flow.streets.ways.filter(func(way): return way.title=="Rua Vinte e Cinco de Março" and way.length>100)[0]
+	flow.enter(van,w,0,w.length-16)
+	var edge := w.right-w.lanes[0]-van.size.x/2
+	check(not flow.fits(van,edge+0.1,[]),"no passing on the kerb")
+	var obstacle := Flow.Hazard.new(van.next_slot.translated_local(Vector3.FORWARD*9),van.size,Vector3.ZERO,root)
+	flow.think(van,[obstacle])
+	check(van.target_speed==0 and van.target_offset==0,"wait if there is no room to merge back before the turn")
+	van.committed = true
+	van.distance = w.length+1
+	flow.cross(van)
+	van.next_slot = flow.slot(van)
+	obstacle.frame = van.next_slot.translated_local(Vector3.FORWARD*7)
+	flow.tick = van.stuck
+	flow.think(van,[obstacle])
+	check(van.target_speed==0 and van.target_offset==0,"wait behind a blocked turn without cutting the corner")
+	flow.leave(van)
 
 func on_ramp(s: Streets,p: Vector2) -> bool:
 	for w in s.ways:

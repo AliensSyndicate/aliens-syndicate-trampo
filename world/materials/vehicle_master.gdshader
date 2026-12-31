@@ -20,16 +20,16 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D tex_detail : source_color, filter_linear_mipmap, repeat_enable;
 
-// Shared surface styling (reference: AWBMECREATIONS stylized low-poly, restrained reflections)
-uniform float body_roughness : hint_range(0.05, 1.0) = 0.38;
-uniform float body_metallic : hint_range(0.0, 1.0) = 0.14;
-uniform float body_specular : hint_range(0.0, 1.0) = 0.46;
-uniform float grain_strength : hint_range(0.0, 0.25) = 0.055;
-uniform float color_saturation : hint_range(0.5, 1.5) = 1.05;
+// Shared surface styling (arcade clearcoat, grounded lower AO, crisp mobile reflections)
+uniform float body_roughness : hint_range(0.05, 1.0) = 0.22;
+uniform float body_metallic : hint_range(0.0, 1.0) = 0.26;
+uniform float body_specular : hint_range(0.0, 1.0) = 0.72;
+uniform float grain_strength : hint_range(0.0, 0.25) = 0.04;
+uniform float color_saturation : hint_range(0.5, 1.5) = 1.16;
 
-uniform vec4 glass_color : source_color = vec4(0.10, 0.18, 0.28, 1.0);
-uniform float glass_roughness : hint_range(0.05, 1.0) = 0.22;
-uniform float glass_metallic : hint_range(0.0, 1.0) = 0.14;
+uniform vec4 glass_color : source_color = vec4(0.06, 0.12, 0.20, 1.0);
+uniform float glass_roughness : hint_range(0.05, 1.0) = 0.12;
+uniform float glass_metallic : hint_range(0.0, 1.0) = 0.24;
 
 uniform vec4 tire_color : source_color = vec4(0.045, 0.050, 0.062, 1.0);
 uniform float tire_roughness : hint_range(0.4, 1.0) = 0.88;
@@ -47,8 +47,8 @@ uniform vec4 taillight_color : source_color = vec4(0.95, 0.11, 0.08, 1.0);
 uniform vec4 reverse_color : source_color = vec4(0.96, 0.98, 1.0, 1.0);
 uniform vec4 blinker_color : source_color = vec4(1.0, 0.62, 0.08, 1.0);
 
-uniform float emissive_day : hint_range(0.0, 4.0) = 0.35;
-uniform float emissive_night : hint_range(0.0, 6.0) = 2.4;
+uniform float emissive_day : hint_range(0.0, 4.0) = 0.55;
+uniform float emissive_night : hint_range(0.0, 6.0) = 2.6;
 
 // Global environment state updated once per frame from VehicleMaterials
 uniform float env_night : hint_range(0.0, 1.0) = 0.0;
@@ -103,6 +103,17 @@ void fragment() {
 
 	float night_amt = max(env_night, env_rain * 0.55);
 	float light_lvl = mix(emissive_day, emissive_night, night_amt);
+	// Grounded lower-body ambient occlusion skirt so cars sit heavily on the asphalt
+	float skirt_ao = mix(0.66, 1.0, smoothstep(0.04, 0.28, h));
+	// Cheap view-independent analytic sky + sun Fresnel reflection (works even when reflections = 0)
+	vec3 n_view = normalize(NORMAL);
+	float fres = pow(1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0), 3.0);
+	vec3 refl_ws = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, n_view), 0.0)).xyz);
+	vec3 sun_dir = normalize(vec3(-0.4176, 0.6157, 0.6682));
+	vec3 sky_lo = mix(vec3(0.86, 0.82, 0.76), vec3(0.64, 0.68, 0.74), env_wet * 0.75);
+	vec3 sky_hi = mix(vec3(0.16, 0.40, 0.76), vec3(0.38, 0.44, 0.52), env_wet * 0.75);
+	vec3 sky_refl = refl_ws.y > 0.0 ? mix(sky_lo, sky_hi, clamp(refl_ws.y * 1.6, 0.0, 1.0)) : mix(sky_lo, vec3(0.16, 0.20, 0.28), clamp(-refl_ws.y * 4.0, 0.0, 1.0));
+	float sun_glint = pow(max(dot(refl_ws, sun_dir), 0.0), 30.0) * (1.0 - env_wet * 0.75);
 
 	// Classify UV.x role with clean bands
 	float r = v_role;
@@ -151,17 +162,23 @@ void fragment() {
 			float band = smoothstep(0.32, 0.33, h) * (1.0 - smoothstep(0.39, 0.40, h)) * (side + front_back);
 			alb = mix(alb, vec3(0.92, 0.94, 0.92), clamp(band, 0.0, 1.0));
 		}
-		alb *= grain_mod;
+		alb *= grain_mod * skirt_ao;
 		// Wet weather sheen: slightly darker albedo & smoother clearcoat reflection
-		alb *= mix(1.0, 0.88, env_wet * far_detail);
-		rough = mix(body_roughness, max(0.12, body_roughness * 0.42), env_wet);
+		alb *= mix(1.0, 0.86, env_wet * far_detail);
+		rough = mix(body_roughness, max(0.08, body_roughness * 0.36), env_wet);
 		metal = body_metallic;
+		// Crisp automotive clearcoat Fresnel rim sheen (keeps yellow roof punchy & unwashed!)
+		float rim = pow(1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0), 4.0);
+		float coat = (0.02 + 0.24 * rim) * mix(1.0, 1.5, env_wet) * far_detail;
+		emit += (sky_refl * coat * 0.42 + vec3(1.0, 0.92, 0.76) * sun_glint * 0.22) * skirt_ao;
 	} else if (r < 0.15) {
 		// GLASS
-		alb = glass_color.rgb * mix(1.0, 0.86, env_wet);
-		rough = mix(glass_roughness, 0.06, env_wet);
+		alb = glass_color.rgb * mix(1.0, 0.84, env_wet);
+		rough = mix(glass_roughness, 0.04, env_wet);
 		metal = glass_metallic;
-		spec = 0.65;
+		spec = 0.82;
+		float g_refl = 0.20 + 0.68 * fres;
+		emit += sky_refl * g_refl * 0.78 + vec3(1.0, 0.90, 0.74) * sun_glint * 0.85;
 	} else if (r < 0.25) {
 		// TIRE
 		alb = tire_color.rgb * grain_mod;
@@ -191,10 +208,10 @@ void fragment() {
 		// TAILLIGHT / BRAKE
 		float brake = lights_state.y;
 		float on = max(night_amt * 0.65, brake);
-		alb = mix(vec3(0.45, 0.05, 0.06), taillight_color.rgb, 0.5 + 0.5 * on);
-		rough = 0.18;
+		alb = mix(vec3(0.45, 0.05, 0.06), taillight_color.rgb, 0.55 + 0.45 * on);
+		rough = 0.14;
 		metal = 0.0;
-		emit = taillight_color.rgb * (night_amt * 0.9 + brake * 2.6);
+		emit = taillight_color.rgb * (0.28 + night_amt * 1.1 + brake * 2.8);
 	} else if (r < 0.75) {
 		// REVERSE
 		float rev = lights_state.z;
@@ -225,10 +242,12 @@ void fragment() {
 		emit = vec3(0.12, 0.48, 1.0) * (pulse * 3.2);
 	} else {
 		// ACCENT / LIVERY SECONDARY
-		alb = adjust_sat(accent_color.rgb, color_saturation) * grain_mod;
-		alb *= mix(1.0, 0.88, env_wet * far_detail);
-		rough = mix(body_roughness, max(0.12, body_roughness * 0.42), env_wet);
+		alb = adjust_sat(accent_color.rgb, color_saturation) * grain_mod * skirt_ao;
+		alb *= mix(1.0, 0.86, env_wet * far_detail);
+		rough = mix(body_roughness, max(0.08, body_roughness * 0.36), env_wet);
 		metal = body_metallic;
+		float coat_a = (0.02 + 0.22 * pow(1.0 - clamp(dot(n_view, VIEW), 0.0, 1.0), 4.0)) * mix(1.0, 1.4, env_wet) * far_detail;
+		emit += sky_refl * coat_a * 0.36 * skirt_ao;
 	}
 
 	ALBEDO = alb;

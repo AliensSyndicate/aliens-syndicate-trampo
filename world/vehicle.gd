@@ -19,12 +19,12 @@ const Preferences = preload("../services/preferences.gd")
 @export var acceleration := 8.0
 @export var braking := 17.0
 # Radians per second that it turns when slow and at its top speed.
-@export var turn_slow := 2.15
-@export var turn_fast := 1.05
+@export var turn_slow := 3.0
+@export var turn_fast := 1.85
 # How many times in a second the wheels could go from straight to full lock.
-@export var reply := 16.0
+@export var reply := 22.0
 # How fast its movement follows its nose while it drifts. Less slides more.
-@export var slip := 2.7
+@export var slip := 3.8
 @export_group("Shape")
 @export var size := Vector3(1.85,1.55,4.1)
 # From its middle to each axle.

@@ -13,8 +13,8 @@ static func roads() -> ShaderMaterial:
 		return _roads
 	_roads = ShaderMaterial.new()
 	_roads.shader = load("res://world/materials/city_roads.gdshader")
-	_roads.set_shader_parameter("tex_asphalt", load("res://world/materials/textures/asfalto/asfalto_real_1_fino_albedo.png"))
-	_roads.set_shader_parameter("nor_asphalt", load("res://world/materials/textures/asfalto/asfalto_real_1_fino_normal.png"))
+	_roads.set_shader_parameter("tex_asphalt", load("res://world/materials/textures/asfalto/asfalto_real_2_urbano_albedo.png"))
+	_roads.set_shader_parameter("nor_asphalt", load("res://world/materials/textures/asfalto/asfalto_real_2_urbano_normal.png"))
 	var walk_path := "res://art/gataki/sidewalk.res"
 	var use_gataki := not OS.get_cmdline_user_args().has("--sem-gataki") and ResourceLoader.exists(walk_path)
 	_roads.set_shader_parameter("tex_walk", load(walk_path if use_gataki else "res://world/materials/textures/concreto/con_cinza_medio_albedo.png"))
@@ -44,3 +44,9 @@ static func props() -> ShaderMaterial:
 	_props.set_shader_parameter("tex_foliage", load("res://world/materials/textures/grama/gra_parque_densa_albedo.png"))
 	_props.set_shader_parameter("tex_detail", load("res://world/materials/textures/concreto/con_cinza_medio_albedo.png"))
 	return _props
+
+## Releases cached static materials & texture bindings when exiting the match scene.
+static func release() -> void:
+	_roads = null
+	_buildings = null
+	_props = null
