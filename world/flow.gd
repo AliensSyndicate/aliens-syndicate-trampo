@@ -511,6 +511,7 @@ func think(npc: Body,hazards: Array) -> void:
 		if free==INF:
 			continue
 		if not hazard.body:
+			limit = minf(limit,maxf(0,free-1.0))
 			speed = minf(speed,sqrt(9*maxf(0,free-2.5)))
 			continue
 		var pace := maxf(0,-hazard.velocity.dot(npc.next_slot.basis.z))

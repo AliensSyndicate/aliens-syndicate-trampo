@@ -13,6 +13,8 @@ func _ready() -> void:
 	if not Router.play_text.is_empty():
 		play.text = Router.play_text
 	var small := []
+	if Env.MATCHES.is_empty():
+		small.append(button("online",open.bind(preload("lobby.gd"))))
 	garage = button("garage",open.bind(preload("garage.gd")))
 	small.append_array([garage,button("settings",open.bind(preload("settings.gd")))])
 	for b: Button in small:

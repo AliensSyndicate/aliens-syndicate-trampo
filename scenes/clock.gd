@@ -9,7 +9,7 @@ const LAST := 30
 var net: Node
 var top := 20.0
 var right_x := -1.0
-var shown := -1
+var shown := WHOLE
 var _bg := StyleBoxFlat.new()
 
 func setup(language: RefCounted,client: Node) -> void:

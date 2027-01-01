@@ -40,6 +40,24 @@ static func lane_point(dist_along: float) -> Vector3:
 static func front_dist() -> float:
 	return POLE_DIST
 
+# Metres past the front row that every car drives straight before taking its own way.
+const EXIT := 20.0
+# The next intersection begins 46 m past pole. Keep enough space to change lane.
+const CLEAR_AHEAD := 45.0
+const RELEASE := 6.0
+
+# Metres along the avenue, from SEG_A, of any point.
+static func along(p: Vector3) -> float:
+	return (Vector2(p.x,p.z)-SEG_A).dot(forward_2d())
+
+# Metres to the side of the axis of the avenue (right is positive).
+static func aside(p: Vector3) -> float:
+	return (Vector2(p.x,p.z)-SEG_A).dot(right_2d())
+
+# How far a car standing at p drives straight down the avenue at the start.
+static func launch_length(p: Vector3) -> float:
+	return maxf(10.0,front_dist()-along(p)+EXIT)
+
 static func back_dist() -> float:
 	return POLE_DIST - float((PLACES - 1) / COLS) * ROW_STEP - STAGGER
 

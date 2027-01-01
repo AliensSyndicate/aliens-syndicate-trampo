@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "format_regex": "^(?=.{3,16}$)[a-z0-9]+([._][a-z0-9]+)*$",
+  "max_length": 16,
+  "allowed_separators": ["_", "."],
+  "account_type": "bot_reserved",
+  "count": 50,
+  "usernames": [
+    "tonho_grau", "bia.turbo", "zeca_faisca", "nanda.sp", "juca_buzina",
+    "lari.drift", "marcao_011", "duda.veloz", "cida_pefundo", "rafa.relampago",
+    "binho_dase", "paty.corre", "seu_osmar", "kaka.nitro", "vivi_ligeira",
+    "dentinho.sp", "mari_fretista", "tiago.zl", "jo_volante", "pipoca.77",
+    "luquinha_br", "dona.neide", "vitao_cargas", "gi.atalho", "caio_busao",
+    "sabrina.69", "netinho_freio", "ju.marginal", "alemao_bras", "kelly.express",
+    "robson_turbo", "tati.garoa", "biel_motoca", "fernanda.sp", "guga_paulista",
+    "lu.docentro", "wesley_rapido", "ana.buzao", "chico_pressa", "dri.entregas",
+    "matheus.sp", "carlao_90", "isa.farol", "renato_zl", "sol.liberdade",
+    "pedrao_van", "nath.semfreio", "gordo_taxi", "milena.voa", "ze_corujao"
+  ]
+}

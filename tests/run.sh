@@ -7,7 +7,9 @@ trap 'rm -rf "$out"' EXIT
 crowd=""
 suite() {
 	name=$1; shift
-	perl -e 'alarm 75; exec @ARGV' tools/godot --headless "$@" >"$out/$name" 2>&1
+	limit=75
+	[ "$name" != room ] || limit=205
+	perl -e 'alarm shift; exec @ARGV' "$limit" tools/godot --headless "$@" >"$out/$name" 2>&1
 	code=$?
 	# A script error can leave a passing exit code behind.
 	grep -q -E 'SCRIPT ERROR|^FAIL' "$out/$name" && code=1

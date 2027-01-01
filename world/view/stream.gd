@@ -55,6 +55,8 @@ var cells: Dictionary[Vector2i,Cell] = {}
 var paint := StandardMaterial3D.new()
 var last := PackedVector3Array()
 var beat := 0
+# Remote parts of a local match need only the collision shapes, no scenery.
+var driver_bodies: Dictionary[Vector2i,StaticBody3D] = {}
 # Seen from above, where distance to the camera means nothing.
 var aerial := false
 # The tests can have all of the city, complete, to compare.
@@ -336,6 +338,27 @@ func solid(at: Vector2) -> bool:
 
 func loaded() -> int:
 	return cells.values().reduce(func(sum,c): return sum+int(c.ready),0)
+
+func keep_collisions(cars: Array) -> void:
+	var spots := PackedVector3Array()
+	for car: Node3D in cars:
+		spots.append(car.position)
+	var wanted := Plan.nearby(spots,24.0)
+	for id: Vector2i in driver_bodies.keys():
+		if not wanted.has(id) or cells[id].firm:
+			driver_bodies[id].queue_free()
+			driver_bodies.erase(id)
+	for id: Vector2i in wanted:
+		if cells[id].firm or driver_bodies.has(id):
+			continue
+		var sector: Sector = load(Sector.file(id))
+		var body := StaticBody3D.new()
+		var owner_id := body.create_shape_owner(body)
+		for shape in [sector.ground,sector.walls]:
+			if shape:
+				body.shape_owner_add_shape(owner_id,shape)
+		driver_bodies[id] = body
+		add_child(body)
 
 # A thread may still be reading for a match that is over.
 func _exit_tree() -> void:

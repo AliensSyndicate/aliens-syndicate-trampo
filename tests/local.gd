@@ -24,6 +24,9 @@ func run() -> void:
 	tour.set_physics_process(false)
 	var table = tour.table
 	check(table!=null and tour.net==null,"a match of this phone")
+	table.random.seed = 24
+	tour.work.market.random.seed = 24
+	table.deal()
 	var dt := 1.0/60
 	var run_for := func(seconds: float):
 		for i in int(seconds*60):
@@ -42,7 +45,7 @@ func run() -> void:
 	check(all.size()==9 and not all.has(""),"nine different names",all.keys())
 	var from: Array = table.bots.map(func(b): return b.car.position)
 	var own: Vector3 = tour.car.position
-	await run_for.call(6.0)
+	await run_for.call(table.Match.COUNT)
 	check(table.phase==table.Phase.RUNNING,"the match runs")
 	await run_for.call(100.0)
 	var gone := 0

@@ -17,6 +17,33 @@ class Route:
 	var line := PackedVector2Array()
 	# Metres from the start to each point of the line.
 	var marks := PackedFloat32Array()
+	# Driving only. NAN is the ordinary ground, otherwise the level of a bridge or tunnel.
+	var levels := PackedFloat32Array()
+	var caps := PackedFloat32Array()
+
+	func append_lane(at: Vector2,high: float) -> void:
+		if not line.is_empty():
+			var gap := at.distance_to(line[-1])
+			if gap<0.05:
+				return
+			length += gap
+		line.append(at)
+		marks.append(length)
+		levels.append(high)
+
+	# Braking distance to the next bend, calculated once, not at every step.
+	func speed_limits() -> void:
+		caps.resize(line.size())
+		caps.fill(26.0)
+		for i in range(line.size()-2,0,-1):
+			var low := maxi(0,i-2)
+			var high := mini(line.size()-1,i+2)
+			var angle := absf((line[i]-line[low]).angle_to(line[high]-line[i]))
+			var radius := 0.5*(marks[high]-marks[low])/maxf(0.001,angle)
+			var curve := maxf(4.5,sqrt(9.0*radius))
+			caps[i] = minf(curve,sqrt(caps[i+1]*caps[i+1]+18.0*(marks[i+1]-marks[i])))
+		if caps.size()>1:
+			caps[0] = caps[1]
 
 var streets: Streets
 # The start, the middle and the end of each street.
@@ -76,13 +103,15 @@ static func opposite(place: Array) -> Array:
 	return [w.twin,w.twin.length*(1-place[1]/w.length)] if w.twin and w.twin.busy else []
 
 # The shortest drive between two places given as in locate(), or null.
-func find(from: Array,nose: Vector2,to: Array) -> Route:
+# `forward_only`: never start by turning around, nor end on the other side of the street
+# (what a made-up player needs, so that it never makes a U-turn in the middle of a road).
+func find(from: Array,nose: Vector2,to: Array,forward_only := false,driver := Vector2.INF) -> Route:
 	if from.is_empty() or to.is_empty():
 		return null
 	var best := []
 	var least := INF
-	for start: Array in [from,opposite(from)]:
-		for stop: Array in [to,opposite(to)]:
+	for start: Array in ([from] if forward_only else [from,opposite(from)]):
+		for stop: Array in ([to] if forward_only else [to,opposite(to)]):
 			if start.is_empty() or stop.is_empty():
 				continue
 			var first: Streets.Way = start[0]
@@ -111,7 +140,45 @@ func find(from: Array,nose: Vector2,to: Array) -> Route:
 			if extra<least:
 				least = extra
 				best = legs
-	return null if best.is_empty() else lay(best)
+	if best.is_empty():
+		return null
+	return drive(best,driver) if driver.is_finite() else lay(best)
+
+# The GPS draws the centre line. A driver needs the actual lane on each side
+# of every junction, including the turn between them, on the correct deck.
+func drive(legs: Array,driver: Vector2) -> Route:
+	var route := Route.new()
+	var lane := 0
+	for i in legs.size():
+		var w: Streets.Way = legs[i][0]
+		var a: float = legs[i][1]
+		var b: float = legs[i][2]
+		if i==0:
+			var side := w.heading(a).cross(driver-w.at(a))
+			for k in w.lanes.size():
+				if absf(side-w.lanes[k])<absf(side-w.lanes[lane]):
+					lane = k
+		var leave: Streets.Turn
+		if i+1<legs.size():
+			for k in w.lanes.size():
+				for turn: Streets.Turn in streets.ways_out(w,k):
+					if turn.to==legs[i+1][0] and (not leave or absi(k-lane)<absi(leave.lane-lane)):
+						leave = turn
+			if not leave:
+				return null
+		var end_lane := leave.lane if leave else w.lanes.size()-1
+		var steps := maxi(1,ceili((b-a)/2.0))
+		for k in steps+1:
+			var d := lerpf(a,b,float(k)/steps)
+			var change := smoothstep(0.0,1.0,1.0-(b-d)/clampf(b-a,1.0,46.0))
+			var offset := lerpf(w.lanes[lane],w.lanes[end_lane],change)
+			var u := w.heading(d)
+			route.append_lane(w.at(d)+Vector2(-u.y,u.x)*offset,w.across(d,offset))
+		if leave:
+			for k in leave.points.size():
+				route.append_lane(leave.points[k],NAN if leave.deck.is_empty() else leave.deck[k])
+			lane = leave.into
+	return route
 
 # Puts stretches one after the other: [way, from, to] in metres along each.
 func lay(legs: Array) -> Route:

@@ -1,8 +1,8 @@
 extends RefCounted
 
 const BUCKET := ""
-# Address of the match server, "name:port". Empty while there is none: only builds of
-# development can then play on the network, with an address that is typed in.
+# Address of the match server, "name:port". When empty, the network button
+# accepts a server address, and Play remains available offline.
 const MATCHES := ""
 const BUILD := 1
 

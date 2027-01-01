@@ -1,13 +1,13 @@
 extends RefCounted
 # What travels between the phones and the server of a match, and how it is written.
 # Anything that changes here needs another VERSION: different ones do not play together.
-const VERSION := 7
+const VERSION := 8
 const PORT := 7777
 const SEATS := 10
 # From a phone.
 enum Ask { HELLO, READY, STATE, HIT, BREAK, BUMP, PING, LEAVE, ACCEPT, COLLECT, DELIVER }
-# From the server.
-enum Tell { WELCOME, REFUSE, ROSTER, PHASE, SNAP, FIX, RUIN, BUMPED, PONG, JOB, MONEY }
+# From the server. SOLO hands a lone human off to local_match.gd to save server cost.
+enum Tell { WELCOME, REFUSE, ROSTER, PHASE, SNAP, FIX, RUIN, BUMPED, PONG, JOB, MONEY, SOLO }
 # Of a car. AWAY: its player lost the connection.
 enum Is { BOOST=1, PEDAL=2, REVERSING=4, FLYING=8, HELD=16, SLIDING=32, AWAY=64 }
 # Metres per second that a crash may add to what the engine gives.

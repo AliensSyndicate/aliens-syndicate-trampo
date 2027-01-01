@@ -41,10 +41,10 @@ const MOST := 3
 # Meals are small. Only what is sold comes in as many boxes as the vehicle takes.
 const MEALS := 4
 # Stretches that the map only knows by their kind.
-# Jobs of a match, and the seconds after which a made-up player may take one that is
-# on the table: before that it is only for the others.
+# Jobs of a match. Bots compete evenly on open offers (0 s forced head start);
+# their own randomized reaction delay (1.5-4.0 s) in pilot.gd keeps timing human-like.
 const TOTAL := 100
-const HEAD_START := 8.0
+const HEAD_START := 0.0
 # The map is cut into this many squares a side, and the jobs of the list go round all of
 # them, both to start and to end.
 const SQUARES := 4
@@ -203,6 +203,12 @@ func step(dt: float) -> void:
 		if job.patience<=0 and not total:
 			withdraw(job,What.LAPSED)
 	for w: Worker in workers.values():
+		if w.holding and w.holding.active():
+			w.holding.left -= dt
+			if w.holding.over() and not (w.grace<GRACE and is_at(w,w.holding.target())):
+				fail_holding(w.seat)
+			elif w.holding.over():
+				w.grace += dt
 		if not w.job:
 			w.idle += dt
 			continue
@@ -370,7 +376,91 @@ func claim(seat: int) -> Job:
 				break
 	if w.holding:
 		w.holding.owner = seat
+		w.holding.state = State.COLLECT
+		w.holding.fetch = maxf(Job.FETCH,Job.START+w.at().distance_to(w.holding.from.place)*1.35/(Job.PACE*FAR_PACE)) if total else Job.FETCH
+		w.holding.left = w.holding.fetch
+		w.grace = 0.0
 	return w.holding
+
+# Compare nearby work with the open offers. The fastest pickup can be
+# quite far by road, especially on the other side of a divided avenue.
+func claim_best(seat: int) -> Job:
+	var w: Worker = workers.get(seat)
+	if not w or w.holding or not w.bot:
+		return null
+	var here := w.at()
+	var nose := Vector2(-w.car.basis.z.x,-w.car.basis.z.z)
+	var start := routes.locate(here,nose,w.car.position.y)
+	var choices := []
+	for job: Job in open+queue:
+		if job.fits(w.seats,w.room) and (job not in open or PATIENCE-job.patience>=HEAD_START):
+			var delta := job.from.road-here
+			choices.append([delta.length()+0.42*job.length,job])
+	choices.sort_custom(func(a,b): return a[0]<b[0])
+	var least := INF
+	for candidate: Array in choices.slice(0,5):
+		var job: Job = candidate[1]
+		if candidate[0]>=least:
+			break
+		var route := routes.find(start,nose,[job.from.way,job.from.along],true)
+		if not route or route.length>=least:
+			continue
+		var delivery := routes.find([job.from.way,job.from.along],Vector2.ZERO,[job.to.way,job.to.along],true)
+		if not delivery:
+			continue
+		# Some routes need a long detour to reach the correct side of the road.
+		var cost := route.length+0.55*delivery.length
+		if cost<least:
+			w.holding = job
+			least = cost
+	if w.holding:
+		if w.holding in open:
+			withdraw(w.holding,What.TAKEN,seat)
+		else:
+			queue.erase(w.holding)
+		w.holding.owner = seat
+		w.holding.state = State.COLLECT
+		w.holding.fetch = maxf(Job.FETCH,Job.START+here.distance_to(w.holding.from.place)*1.35/(Job.PACE*FAR_PACE)) if total else Job.FETCH
+		w.holding.left = w.holding.fetch
+		w.grace = 0.0
+	return w.holding
+
+# A bot stopped physically at the pickup kerb validates and loads its job.
+func collect_holding(seat: int) -> bool:
+	var w: Worker = workers.get(seat)
+	if not w or not w.holding or w.holding.state!=State.COLLECT:
+		return false
+	if not is_at(w,w.holding.from):
+		return false
+	w.holding.state = State.DELIVER
+	w.holding.left = w.holding.limit
+	w.grace = 0.0
+	return true
+
+# A bot stopped physically at the dropoff kerb completes and gets paid (with real tip/late bonus).
+func deliver_holding(seat: int) -> bool:
+	var w: Worker = workers.get(seat)
+	if not w or not w.holding or w.holding.state!=State.DELIVER:
+		return false
+	if not is_at(w,w.holding.to):
+		return false
+	var job := w.holding
+	job.state = State.DONE
+	job.bonus = job.extra()
+	w.earned += maxi(1,job.pay+job.bonus)
+	w.done += 1
+	w.since = tick
+	w.holding = null
+	return true
+
+# A bot ran out of time before picking up or delivering: no pay.
+func fail_holding(seat: int) -> void:
+	var w: Worker = workers.get(seat)
+	if not w or not w.holding:
+		return
+	w.holding.state = State.LAPSED
+	w.holding = null
+	w.grace = 0.0
 
 # Its job is done and paid.
 func settle(seat: int) -> bool:

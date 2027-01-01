@@ -178,6 +178,8 @@ func _ready() -> void:
 	var start_behind := Vector3.BACK.rotated(Vector3.UP,car.rotation.y)
 	$Camera.position = car.position + start_behind*9.0 + Vector3.UP*4.7
 	$Camera.look_at(car.position - start_behind*6.0)
+	if table and table.phase==Match.Phase.GRID:
+		camera_step(0.0)
 	add_child(stage)
 	# After the ground was surveyed: a trunk is not ground.
 	add_child(breakable)
@@ -196,11 +198,15 @@ func settle_in(map: Streets) -> void:
 	streets = map
 	Walks.streets = map
 	traffic.settle_in(map)
-	restart()
+	if table and not net and table.roster.is_empty():
+		table.deal()
+	else:
+		restart()
 
 func restart() -> void:
 	if net or table and table.phase!=table.Phase.WAITING or table and not table.roster.is_empty():
 		car.home = table.place()
+	traffic.grid_hold = holding_grid()
 	car.reset()
 	gather()
 	traffic.visible = manual
@@ -252,7 +258,17 @@ func at(offset: float) -> Vector3:
 	var here := Soil.ground(Vector2(p.x,p.z))
 	return p if absf(p.y-here.y)>1 and streets.on_ramp(p) else here
 
+# The cars of the match are on the grid, or have just left it.
+func holding_grid() -> bool:
+	if not table:
+		return false
+	match table.phase:
+		Match.Phase.RUNNING: return (table.now-table.began)/1000.0<Grid.RELEASE
+		Match.Phase.OVER: return false
+	return true
+
 func _physics_process(delta: float) -> void:
+	traffic.grid_hold = holding_grid()
 	if not landed:
 		landed = true
 		restart()
@@ -278,6 +294,8 @@ func _physics_process(delta: float) -> void:
 			elif table:
 				table.step(delta)
 				crowd.others = table.cars()
+				if stream and table.tick%stream.EVERY==0:
+					stream.keep_collisions(crowd.others)
 				traffic.neighbours = crowd.others
 			if owed==0:
 				was = before

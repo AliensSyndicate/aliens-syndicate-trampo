@@ -6,6 +6,8 @@ extends Node
 signal news
 # The match is over for this phone: why, as a key of the texts.
 signal lost(why: String)
+# Fired when the server waited 90 s with only this player connected; the phone runs locally.
+signal solo(bot_names: Array)
 const Wire = preload("wire.gd")
 const Link = preload("link.gd")
 const Match = preload("match.gd")
@@ -31,17 +33,14 @@ const BEHIND := 110.0
 const BLIND := 250.0
 # Farther than this nobody sees the suspension of the others work.
 const FINE := 70.0
-# After this long inside one another two cars let each other through.
-const STUCK := 1.2
 
 class Rival:
 	var seat: int
 	var car: Car
 	var samples: Array[Wire.Pose] = []
 	var away := false
-	# When the two may push each other again, and for how long they have been touching.
+	# When the two may push each other again.
 	var rest := 0.0
-	var touching := 0.0
 	# What a blow does to it is known here a moment before the news of it arrive. Until
 	# then it goes on by itself: how fast, for how many seconds, where to and how far.
 	var kick := Vector3.ZERO
@@ -55,17 +54,18 @@ class Rival:
 		room = free
 
 	func hear(p: Wire.Pose) -> void:
-		away = bool(p.flags&Is.AWAY)
 		if not samples.is_empty() and p.time<=samples.back().time:
 			return
+		away = bool(p.flags&Is.AWAY)
 		samples.append(p)
 		while samples.size()>12:
 			samples.pop_front()
 
 	func show(time: float,dt: float) -> void:
-		car.visible = not away and not samples.is_empty()
 		if samples.is_empty():
+			car.visible = not away and car.visible
 			return
+		car.visible = not away
 		while samples.size()>2 and samples[1].time<=time:
 			samples.pop_front()
 		var a := samples[0]
@@ -311,7 +311,7 @@ func got(bytes: PackedByteArray) -> void:
 			for i in b.get_u8():
 				var who := b.get_u8()
 				var pose := Wire.Pose.read(b)
-				if rivals.has(who):
+				if rivals.has(who) and pose.time>=lined_up and pose.sound():
 					rivals[who].hear(pose)
 			if is_instance_valid(tour) and Wire.left(b)>0:
 				tour.traffic.hear(b,time)
@@ -346,6 +346,14 @@ func got(bytes: PackedByteArray) -> void:
 				desk.hear(b,tour.streets)
 		Tell.MONEY:
 			desk.hear_money(b)
+		Tell.SOLO:
+			var count := b.get_u8()
+			var bot_names: Array = []
+			for i in count:
+				bot_names.append(b.get_utf8_string())
+			state = State.OUT
+			link.close()
+			solo.emit(bot_names)
 
 func turn_to(next: int) -> void:
 	var fresh := next!=phase
@@ -355,6 +363,14 @@ func turn_to(next: int) -> void:
 		fix = 0
 		for r: Rival in rivals.values():
 			r.samples.clear()
+			r.away = false
+			r.ahead = Vector3.ZERO
+			r.waits = 0.0
+			if r.seat<places.size():
+				r.car.transform = Grid.place(places[r.seat])
+				r.car.velocity = Vector3.ZERO
+				r.car.reset_physics_interpolation()
+				r.car.show()
 		if is_instance_valid(tour):
 			tour.restart()
 	elif phase==Phase.LOADING and is_instance_valid(tour):
@@ -415,16 +431,14 @@ func cars() -> Array:
 	return rivals.values().filter(func(r): return r.car.visible).map(func(r): return r.car)
 
 # Two players: they throw each other by the same rule, and never act as a wall.
-func rub(r: Rival,dt: float) -> void:
+func rub(r: Rival,_dt: float) -> void:
 	var car: Car = tour.car
 	var gap := r.car.position-car.position
 	var out := Vector3.ZERO
 	if gap.length_squared()<64 and absf(gap.y)<1.6:
 		out = overlap(car.transform,car.size,r.car.transform,r.car.size)
 	if out==Vector3.ZERO:
-		r.touching = 0
 		return
-	r.touching += dt
 	var closing_speed := car.velocity-r.car.velocity
 	if now>r.rest:
 		var blow := Body.Blow.between(car.transform,car.size,r.car.transform,r.car.size,closing_speed)
@@ -442,13 +456,13 @@ func rub(r: Rival,dt: float) -> void:
 			tour.clash(-blow.way*Clash.change(closing,car.mass,r.car.mass,share),blow.at,closing,r.car)
 			r.car.jolt(gives)
 			r.fling(gives,(BEHIND+2*latency)/1000+0.05,clear(r.car,gives))
-	if r.touching<STUCK:
-		var way := out.normalized()
-		var wanted := minf(out.length()*6,3)
-		var apart := closing_speed.dot(way)
-		if apart<wanted:
-			# Little by little: it is no blow, that one has already been given.
-			tour.push(way*minf((wanted-apart)*0.3,0.6))
+	# Resolve contact even when both drivers keep accelerating. Slide only as
+	# far as the local hull can actually go and leave the server pose intact.
+	var way := out.normalized()
+	var apart := (car.velocity-r.car.velocity).dot(way)
+	if apart<0.0:
+		tour.push(-way*apart)
+	car.move_and_collide(out)
 
 # How far a car may slide that way before it meets a wall, up to 5 m.
 func clear(car: Car,way: Vector3) -> float:

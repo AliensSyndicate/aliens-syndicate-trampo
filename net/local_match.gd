@@ -52,7 +52,6 @@ var tick := 0
 
 func _ready() -> void:
 	random.randomize()
-	deal.call_deferred()
 
 func online() -> bool:
 	return true
@@ -94,6 +93,12 @@ func deal() -> void:
 	roster[seat] = [Vehicle.NAMES.find(Vehicle.chosen().id),3]
 	enter(Phase.WAITING,0.0 if ready else GATHER)
 	tour.restart()
+	if ready:
+		# The city can be on screen before its first physics tick.
+		# Build the entire grid now, and query the ground for jobs on that tick.
+		while bots.size()<SEATS-1:
+			arrive()
+		enter(Phase.GRID,Match.COUNT)
 
 func enter(next: int,seconds: float) -> void:
 	phase = next
@@ -112,7 +117,9 @@ func arrive() -> void:
 	tour.add_child(b.car)
 	b.car.take(Vehicle.open(Vehicle.NAMES[kind]))
 	b.car.transform = Grid.place(places[b.seat])
+	b.car.reset_physics_interpolation()
 	Pilot.start(b,b.car,tour.streets,random)
+	Pilot.launch(b,b.car,Grid.launch_length(b.car.position))
 	bots.append(b)
 	rivals[b.seat] = b
 	desk.order.append(b.seat)
@@ -130,6 +137,8 @@ func step(dt: float) -> void:
 				prepare()
 				enter(Phase.GRID,Match.COUNT)
 		Phase.GRID:
+			if not tour.work.market.total:
+				prepare()
 			if now>=until:
 				enter(Phase.RUNNING,length)
 		Phase.RUNNING:
@@ -137,6 +146,12 @@ func step(dt: float) -> void:
 				prepare()
 			for b in bots:
 				drive(b,dt)
+			# Solid separation & Clash physics between every pair of bots.
+			for i in bots.size():
+				for j in range(i+1,bots.size()):
+					Pilot.resolve_bot_pair(bots[i].car,bots[i],bots[j].car,bots[j],now)
+			for b in bots:
+				rub(b,dt)
 				earn(b,dt)
 			desk.purses[seat] = tour.work.earned
 			desk.done[seat] = tour.work.market.deeds(seat)
@@ -169,24 +184,26 @@ func prepare() -> void:
 # A job of theirs ends.
 func earn(b: Bot,dt: float) -> void:
 	var market: Market = tour.work.market
-	if Pilot.work(b,dt,random,market,b.seat):
+	if Pilot.work(b,dt,random,market,b.seat,b.car):
 		desk.purses[b.seat] = market.purse(b.seat)
 		desk.done[b.seat] = market.deeds(b.seat)
 
 func drive(b: Bot,dt: float) -> void:
 	var car := b.car
-	if (tick+b.seat)%8==0:
-		Pilot.look_ahead(b,car,tour.traffic.vehicles,8*dt)
+	if (tick+b.seat)%6==0:
+		var others: Array = [tour.car]
+		for o in bots:
+			if o!=b:
+				others.append(o.car)
+		Pilot.look_ahead(b,car,tour.traffic.vehicles,6*dt,others)
 	Pilot.drive(b,car,dt,tour.streets)
-	car.speed = b.speed
+	car.speed = absf(b.speed)
 	car.pedal = b.braking
 	car.lock = b.lock
-	# The traffic gives way to it as to any car, and takes the blow when it does not.
-	if (tick+b.seat)%2==0 and car.position.distance_to(tour.car.position)<120:
-		var before := car.velocity.length()
-		tour.traffic.hit(car)
-		b.speed *= clampf(car.velocity.length()/maxf(1,before),0.3,1)
-	rub(b,dt)
+	car.reversing = b.reverse_time>0.0 or b.speed<-0.2
+	# Solid separation & impact physics against active traffic NPCs near the player.
+	if car.position.distance_squared_to(tour.car.position)<pow(tour.traffic.GONE+12.0,2):
+		Pilot.resolve_traffic(b,car,tour.traffic.vehicles)
 
 # It and the player throw each other by the same rule as two players on the network.
 func rub(b: Bot,_dt: float) -> void:
@@ -211,9 +228,14 @@ func rub(b: Bot,_dt: float) -> void:
 			tour.clash(-blow.way*Clash.change(closing,mine.mass,car.mass,share),blow.at,closing,car)
 			car.jolt(gives)
 			Pilot.shove(b,gives)
-	# Never inside one another: each gives half of the way.
-	tour.push(way*minf(out.length()*3,1.5)*0.3)
-	b.aside -= way*minf(out.length(),0.15)
+	# If the other driver is trapped against a wall the remaining separation
+	# must come from the player, within the free space around its hull.
+	var remainder := out+Pilot._safe_push(car,-out)
+	if remainder.length_squared()>0.000001:
+		mine.move_and_collide(remainder)
+	var closing := (mine.velocity-car.velocity).dot(way)
+	if closing<0.0:
+		tour.push(-way*closing)
 
 func dress(dt: float) -> void:
 	for b in bots:

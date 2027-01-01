@@ -359,6 +359,42 @@ func prune_memory() -> void:
 			if ruins.standing(spot_id) or (m.expires_at<=clock and not watched(Soil.ground(m.at))):
 				_forget_debris(spot_id)
 
+# --- the starting grid --------------------------------------------------------
+
+# While the cars of a match stand on the grid, the traffic keeps out of it: nobody is
+# put there, and whoever comes waits some metres behind it or ahead of it, at a line
+# across the whole avenue, until the start. Set by tour.gd and net/server.gd.
+const GridPlan = preload("../net/grid.gd")
+const GRID_MARGIN := 18.0
+const GRID_HALF_WIDTH := 16.0
+const GRID_GATE_STEP := 20.0
+var grid_hold := false
+var _grid_gates: Array = []
+
+static func in_grid_zone(p: Vector3,extra := 0.0) -> bool:
+	var along := GridPlan.along(p)
+	if along<GridPlan.back_dist()-GRID_MARGIN-extra or along>GridPlan.front_dist()+GridPlan.CLEAR_AHEAD+extra:
+		return false
+	if absf(GridPlan.aside(p))>GRID_HALF_WIDTH+extra:
+		return false
+	# A tunnel or a viaduct crossing there is another road.
+	return is_nan(p.y) or absf(p.y-GridPlan.lane_point(along).y)<4.0
+
+# Stop on either approach, including cars entering from the first side street.
+# The same vehicles resume their journeys after release, without being recycled.
+func grid_gates() -> Array:
+	if _grid_gates.is_empty():
+		var basis := Basis.looking_at(GridPlan.forward(),Vector3.UP)
+		var back := GridPlan.back_dist()-GRID_MARGIN
+		var front := GridPlan.front_dist()+GridPlan.CLEAR_AHEAD
+		var segments := ceili((front-back)/GRID_GATE_STEP)
+		for i in segments+1:
+			var d := lerpf(back,front,float(i)/segments)
+			var p2 := GridPlan.SEG_A+GridPlan.forward_2d()*d
+			var at := Vector3(p2.x,GridPlan.lane_point(d).y,p2.y)
+			_grid_gates.append(Flow.Hazard.new(Transform3D(basis,at),Vector3(GRID_HALF_WIDTH*2,2.5,1.5),Vector3.ZERO,null))
+	return _grid_gates
+
 # Under the city, each one in a place of its own. For the engine a body that is put
 # somewhere is still where it was during the next step: hundreds of them in one place
 # would all touch each other then.
@@ -511,6 +547,8 @@ func summon(npc: Body,close := CLOSE,k := 0) -> bool:
 				return false
 	var distance := random.randf_range(margin,way.length-margin-4)
 	var p := way.at(distance)
+	if grid_hold and in_grid_zone(way.ground(distance,way.lanes[lane]),12.0):
+		return false
 	var away := p.distance_to(places[k])
 	if away<close or away>FAR or places.size()>1 and Tiers.away(p)<close:
 		return false
@@ -541,6 +579,8 @@ func leave_parked(npc: Body,way: Streets.Way,close: float,k: int) -> bool:
 	var distance := random.randf_range(CORNER,way.length-ahead)
 	var at := way.ground(distance,way.bay)
 	var p := Vector2(at.x,at.z)
+	if grid_hold and in_grid_zone(at,6.0):
+		return false
 	var away := p.distance_to(places[k])
 	if away<close or away>FAR or places.size()>1 and Tiers.away(p)<close:
 		return false
@@ -603,6 +643,8 @@ func recall_cars(k: int) -> bool:
 			continue
 		var away := m.at.distance_to(places[k])
 		if away>FAR or away<12.0:
+			continue
+		if grid_hold and in_grid_zone(Vector3(m.at.x,NAN,m.at.y),12.0):
 			continue
 		if not m.loose and company[k]>=quota[k]:
 			continue
@@ -878,6 +920,8 @@ func live(dt: float) -> void:
 		if npc.lane>=0:
 			flow.leave(npc)
 			hazards.append(Flow.Hazard.new(npc.transform,npc.size,npc.linear_velocity,npc))
+	if grid_hold:
+		hazards.append_array(grid_gates())
 	lights.step(dt)
 	flow.focus = focus
 	flow.advance(dt,lights,hazards)

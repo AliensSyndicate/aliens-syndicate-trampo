@@ -119,6 +119,7 @@ var quiet := false
 
 func _ready() -> void:
 	var port := Wire.PORT
+	course.handoff_solo = true
 	for word in OS.get_cmdline_user_args():
 		var pair := word.split("=")
 		if pair.size()<2:
@@ -127,7 +128,8 @@ func _ready() -> void:
 			"port": port = int(pair[1])
 			"players": course.needed = clampi(int(pair[1]),1,Wire.SEATS)
 			"minutes": course.length = maxf(0.1,float(pair[1]))*60
-			"fill": course.fill = maxf(0,float(pair[1]))
+			"fill": course.fill = clampf(float(pair[1]),0.0,Match.WAIT)
+			"solo": course.handoff_solo = int(pair[1])!=0
 	Engine.max_fps = 60
 	random.randomize()
 	seats.resize(Wire.SEATS)
@@ -150,6 +152,8 @@ func _ready() -> void:
 	market.settle_in(streets,get_world_3d(),Walks.new())
 	market.told.connect(tell_job)
 	course.began.connect(enter)
+	course.roster_changed.connect(func(): tell_all(roster(),true))
+	course.solo_handoff.connect(handoff_solo)
 	link.gone.connect(gone)
 	link.got.connect(got)
 	var error := link.serve(port,Wire.SEATS+6)
@@ -224,6 +228,7 @@ func line_up() -> void:
 		if p.bot:
 			s.pilot = Pilot.Driver.new()
 			Pilot.start(s.pilot,s,streets,random)
+			Pilot.launch(s.pilot,s,Grid.launch_length(s.position))
 	playing = false
 	market.reset()
 	for s: Seat in here():
@@ -235,6 +240,7 @@ func line_up() -> void:
 	gather()
 	town.stream.arrive(where())
 	traffic.gust = Vector3.ZERO
+	traffic.grid_hold = true
 	traffic.reset()
 	playing = true
 
@@ -247,24 +253,35 @@ func gather() -> void:
 	traffic.look_from_all(PackedVector2Array(all.map(func(s): return Vector2(s.position.x,s.position.z))))
 
 func play(dt: float) -> void:
-	for s: Seat in here():
+	var all := here()
+	for s: Seat in all:
 		if s.pilot:
 			if course.phase==Phase.RUNNING:
-				ride(s,dt)
+				s.held = false
+				ride(s,dt,all)
 			continue
 		# Until the next news it goes on as it was going, for a moment.
 		if s.player.peer==0 or now-s.heard>400:
 			s.velocity = Vector3.ZERO
 		else:
 			s.position += s.velocity*dt
-	if here().is_empty():
+	if all.is_empty():
 		playing = false
 		return
-	town.stream.step(where(),PackedVector3Array(here().map(func(s): return s.velocity)))
+	if course.phase==Phase.RUNNING:
+		resolve_car_collisions(all)
+	# The traffic keeps off the grid until the cars have left it.
+	traffic.grid_hold = course.phase==Phase.GRID or course.phase==Phase.RUNNING and course.clock<Grid.RELEASE
+	town.stream.step(where(),PackedVector3Array(all.map(func(s): return s.velocity)))
 	gather()
-	traffic.eyes.assign(here().map(func(s): return s.eye))
+	traffic.eyes.assign(all.map(func(s): return s.eye))
 	traffic.live(dt)
-	for s: Seat in here():
+	for s: Seat in all:
+		if s.pilot and course.phase==Phase.RUNNING:
+			Pilot.resolve_traffic(s.pilot,s,traffic.vehicles)
+			_sync_pose(s)
+			if Pilot.work(s.pilot,dt,random,market,s.player.seat,s):
+				tell_money()
 		if s.velocity.length_squared()>0.2:
 			traffic.lean(s)
 	if course.phase==Phase.RUNNING:
@@ -272,21 +289,72 @@ func play(dt: float) -> void:
 		if market.finished():
 			course.finish()
 
-# A made-up player: where it goes this step, and what it earns.
-func ride(s: Seat,dt: float) -> void:
-	var d := s.pilot
-	if beat%8==s.player.seat%8:
-		Pilot.look_ahead(d,s,traffic.vehicles,8*dt)
-	Pilot.drive(d,s,dt,streets)
-	s.pose = Wire.Pose.new()
+# Hard anti-overlap & Clash physics between bots and every other car on the server.
+func resolve_car_collisions(all: Array) -> void:
+	for i in all.size():
+		var a: Seat = all[i]
+		for j in range(i+1,all.size()):
+			var b: Seat = all[j]
+			if not a.pilot and not b.pilot:
+				continue
+			if a.pilot and b.pilot:
+				Pilot.resolve_bot_pair(a,a.pilot,b,b.pilot,now)
+				continue
+			# One bot, one human: push bot out cleanly and notify human on real contact.
+			var bot: Seat = a if a.pilot else b
+			var hum: Seat = b if a.pilot else a
+			var gap := bot.position-hum.position
+			if gap.length_squared()>=64.0 or absf(gap.y)>=1.8:
+				continue
+			var out := Pilot.overlap(bot.transform,bot.size,hum.transform,hum.size)
+			if out==Vector3.ZERO:
+				continue
+			Pilot._safe_push(bot,out)
+			var way := out.normalized()
+			if now-bot.rest.get(hum.player.seat,-100000)>=Clash.APART*1000:
+				var rel := hum.velocity-bot.velocity
+				var closing := maxf(0.0,rel.dot(way))
+				if closing>Clash.TOUCH:
+					bot.rest[hum.player.seat] = now
+					hum.rest[bot.player.seat] = now
+					var share := Clash.brought(way,hum.velocity,bot.velocity)
+					var given_bot := Clash.change(closing,bot.mass,hum.mass,1-share)
+					var given_hum := Clash.change(closing,hum.mass,bot.mass,share)
+					Pilot.shove(bot.pilot,way*given_bot)
+					hum.fling(given_hum,int(now))
+					if hum.player.peer!=0:
+						var msg := Wire.start(Tell.BUMPED)
+						msg.put_u8(bot.player.seat)
+						Wire.put(msg,-way*given_hum)
+						Wire.put(msg,Vector3.ZERO)
+						msg.put_float(closing)
+						link.send(hum.player.peer,msg,true)
+
+func _sync_pose(s: Seat) -> void:
 	s.pose.time = int(now)
 	s.pose.at = s.position
 	s.pose.yaw = s.rotation.y
 	s.pose.speed = s.velocity
-	s.pose.lock = d.lock
-	s.pose.flags = Is.PEDAL if d.braking else 0
-	if course.phase==Phase.RUNNING and Pilot.work(d,dt,random,market,s.player.seat):
-		tell_money()
+	if s.pilot:
+		s.pose.lock = s.pilot.lock
+		s.pose.flags = (Is.PEDAL if s.pilot.braking else 0)|(Is.REVERSING if s.pilot.reverse_time>0.0 or s.pilot.speed<-0.2 else 0)
+
+# A made-up player: where it goes this step, and what it earns.
+func ride(s: Seat,dt: float,all: Array = []) -> void:
+	var d := s.pilot
+	if beat%6==s.player.seat%6:
+		var others := all.filter(func(o): return o!=s)
+		Pilot.look_ahead(d,s,traffic.vehicles,6*dt,others)
+	Pilot.drive(d,s,dt,streets)
+
+# Hands a lone human waiting at timeout off to local phone simulation (saves server cost).
+func handoff_solo(peer: int,bot_names: Array) -> void:
+	var b := Wire.start(Tell.SOLO)
+	b.put_u8(bot_names.size())
+	for n: String in bot_names:
+		b.put_utf8_string(n)
+	link.send(peer,b,true)
+	print("SERVER SOLO handoff to peer ",peer," with ",bot_names.size()," local bots")
 
 # --- who comes and goes -----------------------------------------------------
 
@@ -331,6 +399,7 @@ func hello(peer: int,b: StreamPeerBuffer) -> void:
 # Its city is there. Whoever comes back finds the match as it is now.
 func ready(peer: int,p: Match.Player) -> void:
 	p.ready = true
+	p.in_city = true
 	var s := seats[p.seat]
 	if playing and s:
 		link.send(peer,ruin(traffic.ruins.down(),Vector3.ZERO),true)

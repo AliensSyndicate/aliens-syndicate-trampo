@@ -74,6 +74,7 @@ func dial() -> void:
 	get_tree().root.add_child(net)
 	net.news.connect(update)
 	net.lost.connect(refused)
+	net.solo.connect(go_solo)
 	enter.disabled = true
 	status.text = lang.msg("net_joining")
 	net.join(where)
@@ -89,11 +90,27 @@ func update() -> void:
 		status.text = lang.msg("net_loading")
 		net.news.disconnect(update)
 		net.lost.disconnect(refused)
+		net.solo.disconnect(go_solo)
 		Router.session = net
 		net = null
 		await get_tree().process_frame
 		await get_tree().process_frame
 		Router.go(get_tree(),"game")
+
+# Waiting room timed out with only 1 real human: run locally on the phone with the
+# exact same 9 bot usernames (zero dedicated server cost).
+func go_solo(bot_names: Array) -> void:
+	status.text = lang.msg("net_loading")
+	net.news.disconnect(update)
+	net.lost.disconnect(refused)
+	net.solo.disconnect(go_solo)
+	net.queue_free()
+	net = null
+	Router.simulate = true
+	Router.room = bot_names
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Router.go(get_tree(),"game")
 
 func refused(why: String) -> void:
 	status.text = lang.msg(why)
