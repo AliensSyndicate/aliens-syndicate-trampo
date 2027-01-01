@@ -16,7 +16,10 @@ const Relief = preload("../roads/relief.gd")
 const Cast = preload("../crowd/cast.gd")
 const Profile = preload("../view/profile.gd")
 
-const CENTER := Vector2(-250.0, 105.0)
+const OLD_CENTER := Vector2(-250.0, 105.0)
+const CENTER := Vector2(37.6, 567.0)
+const SX := 56.0 / 48.0
+const SZ := 42.0 / 38.0
 const BUS_ACTIVE_RANGE := 280.0
 const CROWD_ACTIVE_RANGE := 130.0
 const BUS_HALF_LEN := 6.3
@@ -29,16 +32,19 @@ const YELLOW := Color("f8c828")
 const BLACK := Color("262a32")
 const CURB_CONC := Color("c9c2b6")
 
-# Pontos da passarela curva no mundo (mesmo eixo de art/marcos/src/bandeira.py)
-const PASSARELA_CTRL := [
-	Vector3(-272.0, 5.65, 90.2),
-	Vector3(-271.8, 6.05, 98.5),
-	Vector3(-270.4, 6.45, 108.2),
-	Vector3(-266.8, 6.60, 117.2),
-	Vector3(-258.2, 6.55, 121.4),
-	Vector3(-247.4, 6.12, 121.4),
-	Vector3(-237.0, 5.90, 121.6),
-	Vector3(-229.4, 5.65, 121.8),
+static func _tw(ox: float, oz: float) -> Vector2:
+	return Vector2(CENTER.x + (ox - OLD_CENTER.x) * SX, CENTER.y + (oz - OLD_CENTER.y) * SZ)
+
+# Pontos da passarela curva no mundo (re-ancorados ao lote real 56×42 m em 37.6, 567.0)
+var PASSARELA_CTRL := [
+	Vector3(_tw(-272.0, 90.2).x, 5.65, _tw(-272.0, 90.2).y),
+	Vector3(_tw(-271.8, 98.5).x, 6.05, _tw(-271.8, 98.5).y),
+	Vector3(_tw(-270.4, 108.2).x, 6.45, _tw(-270.4, 108.2).y),
+	Vector3(_tw(-266.8, 117.2).x, 6.60, _tw(-266.8, 117.2).y),
+	Vector3(_tw(-258.2, 121.4).x, 6.55, _tw(-258.2, 121.4).y),
+	Vector3(_tw(-247.4, 121.4).x, 6.12, _tw(-247.4, 121.4).y),
+	Vector3(_tw(-237.0, 121.6).x, 5.90, _tw(-237.0, 121.6).y),
+	Vector3(_tw(-229.4, 121.8).x, 5.65, _tw(-229.4, 121.8).y),
 ]
 
 var tour: Node3D
@@ -56,116 +62,29 @@ func _init(of: Node3D = null) -> void:
 	_spawn_buses()
 	_spawn_crowd()
 
-# --- 1. Acessos das ruas para o terminal (entradas e saídas) ------------------
-static func _kerb_x_east(z: float) -> float:
-	# Borda oeste da Rua São Francisco em função de Z (alinhada ao mapa)
-	return lerpf(-220.8, -217.5, clampf(inverse_lerp(90.0, 118.0, z), 0.0, 1.0))
-
-static func _kerb_z_south(x: float) -> float:
-	# Borda norte da Av. Vinte e Três de Maio em função de X
-	return lerpf(130.5, 134.5, clampf(inverse_lerp(-270.0, -230.0, x), 0.0, 1.0))
-
-static func _drive_lift_east(x: float, z: float) -> float:
-	var xk := _kerb_x_east(z)
-	if x <= -225.8:
-		return 0.178
-	if x <= xk:
-		return lerpf(0.178, 0.165, inverse_lerp(-225.8, xk, x))
-	if x <= xk + 1.8:
-		return lerpf(0.165, 0.03, inverse_lerp(xk, xk + 1.8, x))
-	return 0.03
-
-static func _drive_lift_south(x: float, z: float) -> float:
-	var zk := _kerb_z_south(x)
-	if z <= 124.2:
-		return 0.178
-	if z <= zk:
-		return lerpf(0.178, 0.165, inverse_lerp(124.2, zk, z))
-	if z <= zk + 1.8:
-		return lerpf(0.165, 0.03, inverse_lerp(zk, zk + 1.8, z))
-	return 0.03
-
+# --- 1. Pátio de manobra local no bloco real blk[55] --------------------------
 func _bus_surface_y(x: float, z: float) -> float:
-	var lift := 0.02
-	if x >= -274.2 and x <= -225.8 and z >= 85.8 and z <= 124.2:
-		lift = 0.18
-	elif x > -225.8 and x <= _kerb_x_east(z) + 1.8 and z >= 89.5 and z <= 117.5:
-		lift = _drive_lift_east(x, z)
-	elif z > 124.2 and z <= _kerb_z_south(x) + 1.8 and x >= -274.0 and x <= -228.0:
-		lift = _drive_lift_south(x, z)
+	var lift := 0.04
+	if x >= CENTER.x - 28.5 and x <= CENTER.x + 28.5 and z >= CENTER.y - 21.5 and z <= CENTER.y + 21.5:
+		lift = 0.14
 	return _ground_y(x, z) + lift
 
 func _build_street_accesses() -> void:
+	# Pátio interno asfaltado de manobra dos ônibus dentro da área livre do Terminal (blk[55]),
+	# evitando sobrepor ruas distantes do mapa real.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	# 3 acessos leste ligando as Vias 1, 2 e 3 diretamente à Rua São Francisco
-	var east_specs := [
-		[90.1, 97.3, -220.4, -214.8, 1],    # Via 1 (saída leste -> Rua São Francisco)
-		[99.9, 107.1, -219.1, -213.6, -1],  # Via 2 (entrada oeste <- Rua São Francisco)
-		[109.7, 116.9, -217.9, -212.4, 1],  # Via 3 (saída leste -> Rua São Francisco)
-	]
-	for spec: Array in east_specs:
-		var z0: float = spec[0]
-		var z1: float = spec[1]
-		var x_kerb: float = spec[2]
-		var x_mid: float = spec[3]
-		var dir_x: float = spec[4]
-		var x0 := -226.3
-		var x1 := x_mid
-		var zm := (z0 + z1) * 0.5
-		_ground_strip_fn(st, x0, x1, z0, z1, 8, 3, _drive_lift_east, 0.0, ASPHALT)
-		# Guias amarelas/pretas nos cantos do acesso (acima da calçada)
-		for sgn: float in [-1.0, 1.0]:
-			var ze := z0 if sgn < 0.0 else z1
-			for k in 5:
-				var xa := lerpf(x0, x_kerb + 0.3, float(k) / 5.0)
-				var xb := lerpf(x0, x_kerb + 0.3, float(k + 1) / 5.0)
-				_ground_quad_fn(st, xa, xb, ze - 0.16, ze + 0.16, _drive_lift_east, 0.035, YELLOW if k % 2 == 0 else BLACK)
-		# Linha tracejada branca dividindo as duas faixas até a rua
-		for k in 2:
-			var xa := x0 + 0.6 + k * 3.8
-			_ground_quad_fn(st, xa, minf(xa + 2.1, x_kerb + 0.8), zm - 0.08, zm + 0.08, _drive_lift_east, 0.018, WHITE)
-		# Setas direcionais nas duas faixas
-		_arrow_x_fn(st, (x0 + x_kerb) * 0.5 + 0.2, (z0 + zm) * 0.5, dir_x, _drive_lift_east, 0.022)
-		_arrow_x_fn(st, (x0 + x_kerb) * 0.5 + 0.2, (zm + z1) * 0.5, dir_x, _drive_lift_east, 0.022)
-		# Faixa de pedestres atravessando a boca do acesso na calçada
-		var xz := -224.8
-		var nz := 6
-		for k in nz:
-			var zza := lerpf(z0 + 0.35, z1 - 0.35, float(k) / nz)
-			_ground_quad_fn(st, xz, xz + 1.8, zza, zza + 0.44, _drive_lift_east, 0.02, WHITE)
-
-	# 2 acessos sul ligando o terminal diretamente à Av. Vinte e Três de Maio
-	var south_specs := [
-		[-273.6, -264.6, 123.7, 134.0, -1], # Acesso SW (entrada/saída oeste <-> Av. 23 de Maio)
-		[-237.6, -228.6, 123.7, 137.0,  1], # Acesso SE (saída/entrada leste <-> Av. 23 de Maio)
-	]
-	for spec: Array in south_specs:
-		var x0: float = spec[0]
-		var x1: float = spec[1]
-		var z0: float = spec[2]
-		var z1: float = spec[3]
-		var dir_z: float = spec[4]
-		var xm := (x0 + x1) * 0.5
-		_ground_strip_fn(st, x0, x1, z0, z1, 4, 8, _drive_lift_south, 0.0, ASPHALT)
-		for sgn: float in [-1.0, 1.0]:
-			var xe := x0 if sgn < 0.0 else x1
-			for k in 5:
-				var za := lerpf(z0, z1 - 2.6, float(k) / 5.0)
-				var zb := lerpf(z0, z1 - 2.6, float(k + 1) / 5.0)
-				_ground_quad_fn(st, xe - 0.16, xe + 0.16, za, zb, _drive_lift_south, 0.035, YELLOW if k % 2 == 0 else BLACK)
-		for k in 3:
-			var za := z0 + 0.5 + k * 3.1
-			_ground_quad_fn(st, xm - 0.08, xm + 0.08, za, minf(za + 1.9, z1 - 1.5), _drive_lift_south, 0.018, WHITE)
-		_arrow_z_fn(st, (x0 + xm) * 0.5, z0 + 4.4, dir_z, _drive_lift_south, 0.022)
-		_arrow_z_fn(st, (xm + x1) * 0.5, z0 + 4.4, -dir_z, _drive_lift_south, 0.022)
-		for k in 6:
-			var xxa := lerpf(x0 + 0.45, x1 - 0.45, float(k) / 6.0)
-			_ground_quad_fn(st, xxa, xxa + 0.50, z0 + 0.9, z0 + 2.6, _drive_lift_south, 0.02, WHITE)
-
-	# Calçada de ligação contínua ao norte até a Praça da Bandeira (z = 81..86)
-	_ground_strip(st, -269.0, -231.0, 81.2, 86.2, 6, 2, 0.168, CURB_CONC)
+	var x0 := CENTER.x - 35.0
+	var x1 := CENTER.x + 35.0
+	var z0 := CENTER.y - 28.0
+	var z1 := CENTER.y + 27.0
+	# Faixas de retorno oeste e leste
+	_ground_strip(st, x0, CENTER.x - 27.5, z0 + 3.0, z1 - 3.0, 2, 10, 0.04, ASPHALT)
+	_ground_strip(st, CENTER.x + 27.5, x1, z0 + 3.0, z1 - 3.0, 2, 10, 0.04, ASPHALT)
+	# Retorno norte (atrás da plataforma A)
+	_ground_strip(st, x0, x1, z0, CENTER.y - 20.5, 10, 2, 0.04, ASPHALT)
+	# Calçada de contorno sul
+	_ground_strip(st, CENTER.x - 26.0, CENTER.x + 26.0, CENTER.y + 21.0, z1, 8, 2, 0.06, CURB_CONC)
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -350,48 +269,49 @@ static func _sample_route(route: Dictionary, s: float) -> Dictionary:
 	return {pos = pos, dir = dir}
 
 func _spawn_buses() -> void:
-	# Rotas reais entrando e saindo da Av. 23 de Maio e da Rua São Francisco
-	# (curva oeste centrada em x=-267 para folga total dos pilares em Y da passarela!):
-	# Via 1 (Leste): parada em z=91.9 (Plataforma A), passagem em z=95.5
+	# Rotas internas contínuas dentro da área livre do Terminal Bandeira (blk[55]),
+	# alinhadas às 3 vias do modelo real 56×42 m em (37.6, 567.0).
+	var loop_n := _tw(-250.0, 82.0).y
+	var west_x := CENTER.x - 31.0
+	var east_x := CENTER.x + 31.0
+	var z1s := _tw(-250.0, 91.9).y
+	var z1p := _tw(-250.0, 95.5).y
+	var z2s := _tw(-250.0, 101.7).y
+	var z2p := _tw(-250.0, 105.3).y
+	var z3s := _tw(-250.0, 111.5).y
+	var z3p := _tw(-250.0, 115.1).y
+
 	var r1_stop := _bake_route([
-		Vector2(-296.0, 140.5), Vector2(-278.0, 139.0), Vector2(-268.0, 127.0),
-		Vector2(-267.5, 108.0), Vector2(-267.0, 94.0), Vector2(-259.5, 91.9),
-		Vector2(-249.5, 91.9), Vector2(-236.0, 91.9), Vector2(-224.0, 91.9),
-		Vector2(-215.6, 90.5), Vector2(-216.8, 72.0), Vector2(-218.5, 50.0),
-	], Vector2(-249.5, 91.9), 6.5)
+		Vector2(west_x, loop_n), Vector2(west_x, z1s),
+		Vector2(CENTER.x - 12.0, z1s), Vector2(CENTER.x, z1s), Vector2(CENTER.x + 16.0, z1s),
+		Vector2(east_x, z1s), Vector2(east_x, loop_n), Vector2(CENTER.x, loop_n), Vector2(west_x, loop_n),
+	], Vector2(CENTER.x, z1s), 6.5)
 	var r1_pass := _bake_route([
-		Vector2(-296.0, 140.5), Vector2(-278.0, 139.0), Vector2(-267.8, 127.0),
-		Vector2(-267.2, 109.0), Vector2(-266.2, 97.5), Vector2(-258.5, 95.5),
-		Vector2(-247.5, 95.5), Vector2(-235.5, 95.5), Vector2(-223.0, 95.5),
-		Vector2(-215.0, 95.0), Vector2(-213.0, 114.0), Vector2(-210.5, 138.0),
+		Vector2(west_x, loop_n), Vector2(west_x, z1p),
+		Vector2(CENTER.x - 10.0, z1p), Vector2(CENTER.x + 12.0, z1p),
+		Vector2(east_x, z1p), Vector2(east_x, loop_n), Vector2(CENTER.x, loop_n), Vector2(west_x, loop_n),
 	], Vector2.ZERO, 0.0)
 
-	# Via 2 (Oeste): parada em z=101.7 (Plataforma B), passagem em z=105.3
 	var r2_stop := _bake_route([
-		Vector2(-218.5, 52.0), Vector2(-216.6, 74.0), Vector2(-214.8, 96.0),
-		Vector2(-218.5, 101.7), Vector2(-231.0, 101.7), Vector2(-249.0, 101.7),
-		Vector2(-260.5, 101.7), Vector2(-266.8, 105.5), Vector2(-267.5, 122.0),
-		Vector2(-268.0, 138.5), Vector2(-248.0, 142.8), Vector2(-222.0, 145.6),
-	], Vector2(-249.0, 101.7), 7.0)
+		Vector2(east_x, loop_n), Vector2(east_x, z2s),
+		Vector2(CENTER.x + 14.0, z2s), Vector2(CENTER.x, z2s), Vector2(CENTER.x - 14.0, z2s),
+		Vector2(west_x, z2s), Vector2(west_x, loop_n), Vector2(CENTER.x, loop_n), Vector2(east_x, loop_n),
+	], Vector2(CENTER.x, z2s), 7.0)
 	var r2_pass := _bake_route([
-		Vector2(-210.5, 138.0), Vector2(-212.5, 118.0), Vector2(-214.6, 106.0),
-		Vector2(-224.0, 105.3), Vector2(-242.0, 105.3), Vector2(-258.5, 105.3),
-		Vector2(-266.6, 108.5), Vector2(-267.5, 124.0), Vector2(-268.0, 138.5),
-		Vector2(-248.0, 142.8), Vector2(-222.0, 145.6),
+		Vector2(east_x, loop_n), Vector2(east_x, z2p),
+		Vector2(CENTER.x + 10.0, z2p), Vector2(CENTER.x - 12.0, z2p),
+		Vector2(west_x, z2p), Vector2(west_x, loop_n), Vector2(CENTER.x, loop_n), Vector2(east_x, loop_n),
 	], Vector2.ZERO, 0.0)
 
-	# Via 3 (Leste): parada em z=111.5 (Plataforma C), passagem em z=115.1
 	var r3_stop := _bake_route([
-		Vector2(-296.0, 140.5), Vector2(-278.0, 139.0), Vector2(-268.0, 127.0),
-		Vector2(-267.2, 114.5), Vector2(-259.5, 111.5), Vector2(-249.5, 111.5),
-		Vector2(-236.0, 111.5), Vector2(-222.0, 111.5), Vector2(-213.4, 113.0),
-		Vector2(-211.5, 132.0), Vector2(-209.2, 146.5),
-	], Vector2(-249.5, 111.5), 6.0)
+		Vector2(west_x, loop_n), Vector2(west_x, z3s),
+		Vector2(CENTER.x - 12.0, z3s), Vector2(CENTER.x, z3s), Vector2(CENTER.x + 16.0, z3s),
+		Vector2(east_x, z3s), Vector2(east_x, loop_n), Vector2(CENTER.x, loop_n), Vector2(west_x, loop_n),
+	], Vector2(CENTER.x, z3s), 6.0)
 	var r3_pass := _bake_route([
-		Vector2(-210.5, 141.0), Vector2(-211.8, 126.0), Vector2(-213.4, 115.1),
-		Vector2(-225.0, 115.1), Vector2(-242.0, 115.1), Vector2(-258.0, 115.1),
-		Vector2(-267.0, 117.5), Vector2(-268.2, 129.0), Vector2(-268.0, 140.0),
-		Vector2(-244.0, 143.4), Vector2(-218.0, 146.0),
+		Vector2(east_x, loop_n), Vector2(east_x, z3p),
+		Vector2(CENTER.x + 10.0, z3p), Vector2(CENTER.x - 12.0, z3p),
+		Vector2(west_x, z3p), Vector2(west_x, loop_n), Vector2(CENTER.x, loop_n), Vector2(east_x, loop_n),
 	], Vector2.ZERO, 0.0)
 
 	var specs := [
@@ -534,12 +454,12 @@ func _spawn_crowd() -> void:
 
 	var people := []
 	# 1) Passageiros esperando e conversando nas 4 plataformas (A, B, C, D)
-	var plat_zs := [88.8, 98.6, 108.4, 118.1]
+	var plat_zs := [_tw(-250.0, 88.8).y, _tw(-250.0, 98.6).y, _tw(-250.0, 108.4).y, _tw(-250.0, 118.1).y]
 	for pi in plat_zs.size():
 		var pz: float = plat_zs[pi]
 		for k in 9:
-			var px := -263.5 + k * 3.6 + rng.randf_range(-0.6, 0.6)
-			if absf(px - (-250.0 + (-12.6 + roundf((px + 250.0 + 12.6) / 7.6) * 7.6))) < 0.65:
+			var px := _tw(-263.5 + k * 3.6, 105.0).x + rng.randf_range(-0.6, 0.6)
+			if absf(px - (CENTER.x + (-12.6 + roundf((px - CENTER.x + 12.6) / (7.6 * SX)) * 7.6 * SX))) < 0.65:
 				px += 1.0 # longe dos pilares
 			var tid: int = human_ids[rng.randi() % human_ids.size()]
 			var tinfo: Dictionary = types[tid]
@@ -560,7 +480,7 @@ func _spawn_crowd() -> void:
 			})
 
 	# 2) Passageiros sentados nos bancos das plataformas
-	var bench_xs := [-258.8, -251.2, -243.6]
+	var bench_xs := [_tw(-258.8, 105.0).x, _tw(-251.2, 105.0).x, _tw(-243.6, 105.0).x]
 	for pi in 3:
 		var pz: float = plat_zs[pi]
 		for bx: float in bench_xs:
@@ -630,7 +550,7 @@ func _spawn_crowd() -> void:
 		mm.mesh = types[tid].meshes[1] # LOD médio leve para celular
 		mm.instance_count = list.size()
 		mm.visible_instance_count = list.size()
-		mm.custom_aabb = AABB(Vector3(-280, -10, 80), Vector3(65, 35, 55))
+		mm.custom_aabb = AABB(Vector3(CENTER.x - 38.0, -12.0, CENTER.y - 32.0), Vector3(76.0, 38.0, 64.0))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = Cast.material
