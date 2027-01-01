@@ -58,6 +58,7 @@ const PLACES := [
 	["Theatro Municipal","site",-250.1,155.4,44,38],
 	["Avenida Paulista","axis",154.5,769.1,1400,24],
 	["MASP","site",-151.5,725.5,72,44],
+	["Mirante do MASP","park",-151.5,695.5,68,17],
 	# --- Referências arquitetônicas adicionais dentro do recorte ---
 	["Catedral da Sé","site",522.5,276.5,42,48],
 	["Pátio do Colégio","site",263.8,1.8,65,55],

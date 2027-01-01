@@ -113,7 +113,7 @@ var costs := {drive=0,net=0,view=0}
 # Chase camera presets chosen in Settings: classic high view vs low close arcade view.
 const CAMERA_MODES := {
 	"default":{back=9.0,y=4.7,aim_ahead=6.0,aim_y=0.0,fov=58.0,fov_nitro=65.0},
-	"close":{back=5.5,y=2.35,aim_ahead=10.0,aim_y=1.25,fov=66.0,fov_nitro=74.0},
+	"close":{back=6.2,y=2.75,aim_ahead=10.0,aim_y=0.35,fov=66.0,fov_nitro=74.0},
 }
 var camera_mode: String = "default"
 # Whether the player wants to feel it in the hand, until when nothing else is felt, and

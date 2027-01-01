@@ -52,7 +52,7 @@ func check_city(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 		var lot: Rect2 = marker.get_meta("lot")
 		verify(not titles.has(title) and lot.has_area() and Rect2(-Plan.GRID,-Plan.GRID,Plan.GRID*2,Plan.GRID*2).encloses(lot),title)
 		titles[title] = true
-	verify(districts==12 and titles.size()==51 and stations==7,[districts,titles.size(),stations])
+	verify(districts==12 and titles.size()==52 and stations==7,[districts,titles.size(),stations])
 	# Relevo real (terreno_teste_m.npy): Paulista e Sé altas em relação ao vale do Anhangabaú e Mercadão.
 	var paulista := Plan.point(154.5,769.1).y
 	var historic := Plan.point(490.2,182.0).y

@@ -48,7 +48,7 @@ const STREETS := [
 	["Rua Martins Fontes","secondary",[Vector2(-855.0,676.0),Vector2(855.0,676.0)],{}],
 	["Avenida do Estado","main",[Vector2(150.0,-855.0),Vector2(210.0,-700.0),Vector2(410.0,-520.0),Vector2(590.0,-340.0),Vector2(855.0,-340.0)],{"width":17.5,"lanes":5}],
 	["Avenida Mercúrio","main",[Vector2(210.0,-700.0),Vector2(460.0,-700.0),Vector2(680.0,-640.0),Vector2(855.0,-640.0)],{"width":15.0,"lanes":4}],
-	["Avenida Rangel Pestana","main",[Vector2(855.0,-490.0),Vector2(680.0,-490.0),Vector2(660.0,-200.0),Vector2(620.0,50.0),Vector2(560.0,140.0)],{"width":15.0,"lanes":4}],
+	["Avenida Rangel Pestana","main",[Vector2(855.0,-490.0),Vector2(680.0,-490.0),Vector2(660.0,-200.0),Vector2(620.0,50.0),Vector2(560.0,140.0)],{"width":15.0,"lanes":4,"grade":0.095}],
 	["Rua da Cantareira","cross",[Vector2(-20.0,-855.0),Vector2(-20.0,-690.0),Vector2(65.0,-490.0)],{}],
 	["Rua Barão de Duprat","local",[Vector2(-160.0,-855.0),Vector2(-160.0,-690.0),Vector2(-90.0,-490.0),Vector2(40.0,-310.0)],{}],
 	["Rua Vinte e Cinco de Março","cross",[Vector2(65.0,-490.0),Vector2(145.0,-310.0),Vector2(380.0,-210.0),Vector2(590.0,-340.0)],{}],

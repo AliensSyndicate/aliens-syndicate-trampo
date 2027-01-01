@@ -27,6 +27,8 @@ const TIE := 18.0
 const LEAN := 0.02
 # Steepest slope of the ground where the match begins: see START_AREA in city_plan.gd.
 const SQUARE := 0.008
+# Flat ridge plateau for Avenida Paulista & MASP esplanade (matches build_real_map.py).
+const PAULISTA_Y := 34.0
 const SWEEPS := 320
 
 var net: Network
@@ -53,6 +55,7 @@ func solve() -> void:
 		else:
 			structure(e)
 	square(Plan.START_AREA.grow(28))
+	paulista_plateau()
 	for b: Array in Atlas.BROWS:
 		brow(b)
 	for i in SWEEPS:
@@ -197,6 +200,26 @@ func road(e: Dictionary) -> void:
 				add(row,-0.025,0.025,0.6)
 
 # --- the square and the slopes that break -----------------------------------
+
+func paulista_plateau() -> void:
+	# Keep the entire Avenida Paulista and MASP terrace level (flat ridge, real SP feel).
+	for e in net.edges:
+		if e.name != "Avenida Paulista":
+			continue
+		for p: Vector3 in e.path:
+			var row := {}
+			at(row, Vector2(p.x, p.z), 1.0)
+			add(row, PAULISTA_Y - 0.15, PAULISTA_Y + 0.15, 1.4)
+			for off_z: float in [-12.0, 12.0]:
+				var side_row := {}
+				at(side_row, Vector2(p.x, p.z + off_z), 1.0)
+				add(side_row, PAULISTA_Y - 0.25, PAULISTA_Y + 0.25, 1.1)
+	# Keep the MASP free-span lot flat at Paulista height so the belvedere aligns smoothly.
+	for x_p in range(-186, -116, 14):
+		for z_p in [706.0, 725.5, 746.0]:
+			var mrow := {}
+			at(mrow, Vector2(x_p, z_p), 1.0)
+			add(mrow, PAULISTA_Y - 0.15, PAULISTA_Y + 0.15, 1.3)
 
 func square(a: Rect2) -> void:
 	const N := 6

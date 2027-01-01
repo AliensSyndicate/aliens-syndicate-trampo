@@ -89,20 +89,89 @@ def clamp_box(pts: List[Point], lim: float = RING) -> List[Point]:
     return [(max(-lim, min(lim, x)), max(-lim, min(lim, z))) for x, z in pts]
 
 
+def smoothstep(a: float, b: float, x: float) -> float:
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def box_blur(grid: List[float], cols: int, rows: int, radius: int) -> List[float]:
+    if radius <= 0:
+        return grid
+    tmp = [0.0] * (cols * rows)
+    for j in range(rows):
+        row = j * cols
+        acc = 0.0
+        for i in range(-radius, radius + 1):
+            acc += grid[row + max(0, min(cols - 1, i))]
+        w = 2 * radius + 1
+        tmp[row] = acc / w
+        for i in range(1, cols):
+            add_i = min(cols - 1, i + radius)
+            rem_i = max(0, i - radius - 1)
+            acc += grid[row + add_i] - grid[row + rem_i]
+            tmp[row + i] = acc / w
+    out = [0.0] * (cols * rows)
+    for i in range(cols):
+        acc = 0.0
+        for j in range(-radius, radius + 1):
+            acc += tmp[max(0, min(rows - 1, j)) * cols + i]
+        w = 2 * radius + 1
+        out[i] = acc / w
+        for j in range(1, rows):
+            add_j = min(rows - 1, j + radius)
+            rem_j = max(0, j - radius - 1)
+            acc += tmp[add_j * cols + i] - tmp[rem_j * cols + i]
+            out[j * cols + i] = acc / w
+    return out
+
+
+PAULISTA_Y = 34.0
+
+
 def write_dem(zf: zipfile.ZipFile) -> None:
-    raw_npy = zf.read("dados/terreno_teste_m.npy")
+    # Base: superficie_estudo_m.npy (topografia REAL Skadi, sem a montanha-russa do
+    # terreno_teste_m.npy). Aplicamos blur leve para remover ruído de prédios no Centro,
+    # e nivelamos o espigão da Avenida Paulista em um platô plano real (PAULISTA_Y).
+    raw_npy = zf.read("dados/superficie_estudo_m.npy")
     bio = io.BytesIO(raw_npy)
     bio.read(6)
     major, minor = struct.unpack("BB", bio.read(2))
     hlen = struct.unpack("<H" if major == 1 else "<I", bio.read(2 if major == 1 else 4))[0]
     hdr = ast.literal_eval(bio.read(hlen).decode("latin1").strip())
     rows, cols = hdr["shape"]
-    vals = struct.unpack(f"<{rows * cols}f", bio.read())
-    local_vals = [v - ZERO_ELEV for v in vals]
+    raw = [v - ZERO_ELEV for v in struct.unpack(f"<{rows * cols}f", bio.read())]
+    # Remove apenas ruído fino de telhados/edifícios no Centro (3 passes de radius=6).
+    vals = box_blur(box_blur(box_blur(raw, cols, rows, 6), cols, rows, 6), cols, rows, 6)
+    # Mistura suave do Centro real até o platô plano da Avenida Paulista (z >= 735..866).
+    out: List[float] = [0.0] * len(vals)
+    for j in range(rows):
+        gz = (j / (rows - 1)) * (HALF * 2.0) - HALF
+        t_plat = smoothstep(540.0, 735.0, gz)
+        # Na faixa de transição sul (Martins Fontes -> Paulista), garante que nenhum
+        # pico de prédio/espigão fique acima da Paulista plana.
+        t_cap = smoothstep(480.0, 650.0, gz)
+        for i in range(cols):
+            gx = (i / (cols - 1)) * (HALF * 2.0) - HALF
+            h_c = vals[j * cols + i]
+            if t_cap > 0.0:
+                h_c = h_c * (1.0 - t_cap) + min(h_c, 22.0) * t_cap
+            h = h_c * (1.0 - t_plat) + PAULISTA_Y * t_plat
+            # Mantém o platô da Avenida Paulista e Alameda Santos absolutamente plano.
+            t_flat = smoothstep(730.0, 748.0, gz)
+            h = h * (1.0 - t_flat) + PAULISTA_Y * t_flat
+            # Escarpa do Mirante do MASP (lado norte do vão livre, z=680..704):
+            # desnível real voltado para o vale da Av. Nove de Julho / Martins Fontes.
+            if -205.0 <= gx <= -95.0 and 660.0 <= gz <= 712.0:
+                mx = 1.0 - smoothstep(32.0, 52.0, abs(gx - (-151.5)))
+                mz = 1.0 - smoothstep(690.0, 706.0, gz)
+                mn = smoothstep(662.0, 678.0, gz)
+                drop = mx * mz * mn * 10.5
+                h -= drop
+            out[j * cols + i] = h
     with open(OUT_DEM, "wb") as f:
         f.write(struct.pack("<iif", cols, rows, HALF))
-        f.write(struct.pack(f"<{len(local_vals)}f", *local_vals))
-    print(f"DEM: {OUT_DEM} ({cols}x{rows}, Y=[{min(local_vals):.2f}, {max(local_vals):.2f}])")
+        f.write(struct.pack(f"<{len(out)}f", *out))
+    print(f"DEM: {OUT_DEM} ({cols}x{rows}, Y=[{min(out):.2f}, {max(out):.2f}], Paulista platô={PAULISTA_Y:.1f}m)")
 
 
 def load_data(zf: zipfile.ZipFile):
@@ -254,7 +323,7 @@ def build() -> None:
     # 1. Norte / Mercado Municipal / Parque Dom Pedro II / Brás
     add("Avenida do Estado", "main", [(150.0, -RING), (210.0, -700.0), (410.0, -520.0), (590.0, -340.0), (RING, -340.0)], {"width": 17.5, "lanes": 5})
     add("Avenida Mercúrio", "main", [(210.0, -700.0), (460.0, -700.0), (680.0, -640.0), (RING, -640.0)], {"width": 15.0, "lanes": 4})
-    add("Avenida Rangel Pestana", "main", [(RING, -490.0), (680.0, -490.0), (660.0, -200.0), (620.0, 50.0), (560.0, 140.0)], {"width": 15.0, "lanes": 4})
+    add("Avenida Rangel Pestana", "main", [(RING, -490.0), (680.0, -490.0), (660.0, -200.0), (620.0, 50.0), (560.0, 140.0)], {"width": 15.0, "lanes": 4, "grade": 0.095})
     add("Rua da Cantareira", "cross", [(-20.0, -RING), (-20.0, -690.0), (65.0, -490.0)])
     add("Rua Barão de Duprat", "local", [(-160.0, -855.0), (-160.0, -690.0), (-90.0, -490.0), (40.0, -310.0)])
     add("Rua Vinte e Cinco de Março", "cross", [(65.0, -490.0), (145.0, -310.0), (380.0, -210.0), (590.0, -340.0)])

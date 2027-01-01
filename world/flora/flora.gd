@@ -77,7 +77,7 @@ func _init(drawn := true, breakable: BreakableProps = null) -> void:
 		var entry_groups := {}
 		for i in range(0,list.size(),5):
 			var at2 := Vector2(list[i],list[i+2])
-			if FeiraLayout.clears_any(at2):
+			if FeiraLayout.clears_any(at2) or Rect2(-189.0, 686.0, 76.0, 20.0).has_point(at2):
 				continue
 			var at := Vector3(list[i],list[i+1],list[i+2])
 			var sc: float = list[i+4]
