@@ -46,8 +46,8 @@ const SHOPS := {LOJAS_A:3,LOJAS_B:3,LOJAS_C:1.5,FECHADAS:1.6}
 const BAZAARS := {LOJAS_C:5,LOJAS_A:2.5,LOJAS_B:2.5,FECHADAS:0.4}
 const QUARTERS := {
 	"Centro Histórico":[HISTORIC,SHOPS,OLD],"Sé":[HISTORIC,SHOPS,OLD],"São Bento":[HISTORIC,SHOPS,OLD],"Vale do Anhangabaú":[HISTORIC,SHOPS,OLD],
-	"República":[CENTRAL,SHOPS,OLD],"Praça da Bandeira":[CENTRAL,SHOPS,MODERN],"Luz":[TRADE,SHOPS,OLD],
-	"Rua 25 de Março":[TRADE,BAZAARS,BRIGHT],"Parque Dom Pedro II":[TRADE,BAZAARS,OLD],
+	"República":[CENTRAL,SHOPS,OLD],"Praça da Bandeira":[CENTRAL,SHOPS,MODERN],"Luz":[TRADE,SHOPS,OLD],"Santa Ifigênia":[TRADE,BAZAARS,OLD],
+	"Rua 25 de Março":[TRADE,BAZAARS,BRIGHT],"Mercado Municipal":[TRADE,BAZAARS,OLD],"Parque Dom Pedro II":[TRADE,BAZAARS,OLD],
 	"Consolação":[HOMES,SHOPS,MODERN],"Bela Vista":[HOMES,SHOPS,MODERN],"Bixiga":[VILLAGE,SHOPS,BRIGHT],"Liberdade":[VILLAGE,SHOPS,BRIGHT],
 	"Avenida Paulista":[CORPORATE,SHOPS,MODERN],
 }
@@ -150,7 +150,7 @@ func plan(middle: Vector2,high: float,up: float,least := -INF) -> Dictionary:
 	luck.seed = hash([1429,roundi(middle.x*10),roundi(middle.y*10)])
 	var quarter: Array = QUARTERS[Plan.nearest_district(Vector3(middle.x,0,middle.y))]
 	# The Paulista is what stands along it, whatever is closer.
-	if middle.y>600:
+	if middle.y>700:
 		quarter = QUARTERS["Avenida Paulista"]
 	var storeys := maxi(1,roundi(up/STOREY)-1)
 	var base := high+GROUND

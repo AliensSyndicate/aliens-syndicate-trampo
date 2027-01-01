@@ -4,16 +4,16 @@ extends RefCounted
 
 const Relief = preload("../city_relief.gd")
 
-const MARKET_CENTER := Vector2(-635.0, 45.0)
+const MARKET_CENTER := Vector2(-695.0, 345.0)
 # Inner footprint kept clear of random scenery/flora trees so the park frames the feira.
-const MARKET_CLEAR := Rect2(-663.0, 27.0, 56.0, 36.0)
+const MARKET_CLEAR := Rect2(-723.0, 327.0, 56.0, 36.0)
 # Cobblestone market ground pad centered on the fair.
-const PAD_RECT := Rect2(-661.0, 29.0, 52.0, 32.0)
-# [z, yaw] of each row: two aisles to drive through, at z = 37 and z = 53.
-const ROWS := [[32.5, 0.0], [41.5, PI], [48.5, 0.0], [57.5, PI]]
+const PAD_RECT := Rect2(-721.0, 329.0, 52.0, 32.0)
+# [z, yaw] of each row: two aisles to drive through, at z = 337 and z = 353.
+const ROWS := [[332.5, 0.0], [341.5, PI], [348.5, 0.0], [357.5, PI]]
 # Along a row, fruit stalls and food carts take turns.
 const SLOTS := 11
-const SLOT_X := -657.0
+const SLOT_X := -717.0
 const SLOT_STEP := 4.4
 
 const KIND_BANANA := "banana_stall"
@@ -67,14 +67,10 @@ static func market_carts() -> Array:
 # One isolated stall of each type at iconic, open, drivable São Paulo locations.
 static func isolated_stalls() -> Array[Dictionary]:
 	var specs := [
-		["iso_se", KIND_BANANA, Vector2(-13.5, -24.0), 1.35, "uncle", "Praça da Sé"],
-		["iso_paulista", KIND_ORANGE, Vector2(-372.0, 671.5), 0.0, "clerk", "MASP / Paulista"],
-		["iso_anhangabau", KIND_APPLE, Vector2(-280.0, -32.0), -1.45, "grandma", "Vale do Anhangabaú"],
-		["iso_ibirapuera", KIND_WATERMELON, Vector2(566.0, 244.0), 0.35, "cook", "Parque Ibirapuera"],
-		["iso_luz", KIND_TROPICAL, Vector2(-615.0, -538.0), 0.0, "tourist", "Estação da Luz"],
-		["iso_dom_orione", KIND_BERRIES, Vector2(-150.0, 540.0), 0.0, "student", "Praça Dom Orione"],
-		["iso_roosevelt", KIND_KIOSK, Vector2(-606.0, 366.0), 0.0, "grandpa", "Praça Roosevelt"],
-		["iso_largo_sf", KIND_MIXED, Vector2(-176.0, 108.0), 0.0, "director", "Largo São Francisco"],
+		["iso_se", KIND_BANANA, Vector2(476.0, 162.0), 1.35, "uncle", "Praça da Sé"],
+		["iso_paulista", KIND_ORANGE, Vector2(-151.6, 754.4), 0.0, "clerk", "MASP / Paulista"],
+		["iso_anhangabau", KIND_APPLE, Vector2(-120.0, 32.0), -1.45, "grandma", "Vale do Anhangabaú"],
+		["iso_largo_sf", KIND_MIXED, Vector2(95.0, 325.0), 0.0, "director", "Largo São Francisco"],
 	]
 	var out: Array[Dictionary] = []
 	for s: Array in specs:

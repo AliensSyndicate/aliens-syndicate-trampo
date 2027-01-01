@@ -11,15 +11,12 @@ const Anhangabau = preload("anhangabau/valley.gd")
 const AnhangabauViaducts = preload("anhangabau/viaducts.gd")
 const AnhangabauLayout = preload("anhangabau/layout.gd")
 const PaulistaAvenue = preload("paulista/avenue.gd")
-const Luz = preload("luz/station.gd")
 const Liberdade = preload("liberdade/district.gd")
 const LiberdadeLayout = preload("liberdade/layout.gd")
 const FeiraLayout = preload("feira/layout.gd")
 const Bandeira = preload("bandeira/terminal.gd")
 const BreakableProps = preload("breakable_props.gd")
 const Tunnels = preload("tunnels.gd")
-const Ibirapuera = preload("ibirapuera/park.gd")
-const IbirapueraLayout = preload("ibirapuera/layout.gd")
 const Network = preload("roads/network.gd")
 const Materials = preload("materials/city_surface_materials.gd")
 const HERE := "res://art/vegetacao/scenery.res"
@@ -34,7 +31,7 @@ const Gataki = preload("gataki/roads.gd")
 const BAY := 4.0
 # The street shader reads the height of each deck from a picture of the map, this many
 # metres wide, a metre to a pixel. LIFT keeps every height above zero, which is "no deck".
-const MAP := 1600
+const MAP := 2000
 const LIFT := 100.0
 const GREEN := Color("5c7a48")
 const STONE := Color("e8d9b8")
@@ -56,13 +53,7 @@ func _init(of: Node3D = null,sky_of: Node = null,br: BreakableProps = null) -> v
 	else:
 		trunks()
 	add_child(Square.new(of!=null,breakable))
-	add_child(Anhangabau.new(of!=null,breakable))
-	add_child(PaulistaAvenue.new(of!=null,breakable))
-	add_child(Liberdade.new(of!=null,breakable))
-	add_child(Bandeira.new(of))
 	add_child(Tunnels.new(of!=null))
-	add_child(Luz.new(of!=null,breakable))
-	add_child(Ibirapuera.new(of!=null))
 	add_child(AnhangabauViaducts.barrier())
 
 func _ready() -> void:
@@ -320,15 +311,11 @@ func details() -> void:
 # [x, y, z, yaw, scale, kind] of each tree.
 static func places() -> PackedFloat32Array:
 	var saved: PackedFloat32Array = load(HERE).get_meta("places") if ResourceLoader.exists(HERE) else PackedFloat32Array()
-	# Dentro do Ibirapuera valem só as árvores do parque.
-	var outline := IbirapueraLayout.outline(load(Network.HERE))
 	var out := PackedFloat32Array()
 	for i in range(0,saved.size(),6):
 		var here := Vector2(saved[i],saved[i+2])
-		if not Geometry2D.is_point_in_polygon(here,outline) and not Plan.DRAWN.any(func(r): return r.has_point(here)):
+		if not Plan.DRAWN.any(func(r): return r.has_point(here)):
 			out.append_array(saved.slice(i,i+6))
-	for t: Array in IbirapueraLayout.trees(outline):
-		out.append_array([t[0],Relief.height(t[0],t[1]),t[1],t[2],t[3],t[4]])
 	return out
 
 func trunks() -> void:
@@ -342,7 +329,7 @@ func trunks() -> void:
 	round.height = 4.0
 	for i in range(0,list.size(),6):
 		var at2 := Vector2(list[i],list[i+2])
-		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2) or FeiraLayout.clears_any(at2):
+		if FeiraLayout.clears_any(at2):
 			continue
 		var shape := CollisionShape3D.new()
 		shape.shape = round
@@ -355,7 +342,7 @@ func _register_trees() -> void:
 	var styles := [BreakableProps.Style.GREEN_TREE,BreakableProps.Style.PURPLE_TREE,BreakableProps.Style.PALM]
 	for i in range(0,list.size(),6):
 		var at2 := Vector2(list[i],list[i+2])
-		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2) or FeiraLayout.clears_any(at2):
+		if FeiraLayout.clears_any(at2):
 			continue
 		var kind := int(list[i+5])
 		var sc: float = list[i+4]
@@ -367,7 +354,7 @@ func garden() -> void:
 	var kinds := [[],[],[]]
 	for i in range(0,list.size(),6):
 		var at2 := Vector2(list[i],list[i+2])
-		if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2) or FeiraLayout.clears_any(at2):
+		if FeiraLayout.clears_any(at2):
 			continue
 		kinds[int(list[i+5])].append(Transform3D(Basis(Vector3.UP,list[i+3]).scaled(Vector3.ONE*list[i+4]),
 			Vector3(list[i],list[i+1],list[i+2])))

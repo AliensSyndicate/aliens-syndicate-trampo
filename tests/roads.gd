@@ -214,7 +214,7 @@ func broken() -> void:
 	spoil("raio das curvas","a bend that is too tight",func(n: Network):
 		n.edges[street].bend = 6.0)
 	spoil("rotas entre regiões","a district with one way in",func(n: Network):
-		var home := n.nearest(Plan.DISTRICTS["Luz"])
+		var home := n.nearest(Plan.DISTRICTS["Mercado Municipal"])
 		for id: int in Array(n.nodes[home].edges).slice(1):
 			detach(n,id,Network.other(n.edges[id],home))
 			detach(n,id,home))
@@ -222,11 +222,12 @@ func broken() -> void:
 		for e in n.edges:
 			var a: Vector2 = n.nodes[e.from].at
 			var b: Vector2 = n.nodes[e.to].at
-			if a.length()<110 or b.length()<110:
+			if a.distance_to(Plan.START_CENTER)<110 or b.distance_to(Plan.START_CENTER)<110:
 				detach(n,e.id,e.from)
 				detach(n,e.id,e.to))
-	spoil("ladeiras com salto","a slope that is too gentle",func(n: Network):
-		n.brows[0].down = -0.12)
+	if not net.brows.is_empty():
+		spoil("ladeiras com salto","a slope that is too gentle",func(n: Network):
+			n.brows[0].down = -0.12)
 	spoil("pontos de referência","a junction without places for its lights",func(n: Network):
 		n.nodes[node].arms = [])
 	# And in the physics: the same rays, with the city changed under them.

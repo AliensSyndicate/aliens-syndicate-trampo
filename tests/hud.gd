@@ -289,7 +289,7 @@ func menu(tools: bool) -> void:
 	hud.sheet.take("alternative")
 	hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await frames()
-	check(hud.sheet==null and hud.menu.visible and hud.sides[0]==["brake"],"the back button closes them, and the new layout is there",hud.sides)
+	check(hud.sheet==null and hud.menu.visible and hud.sides[0]==["brake","reverse"],"the back button closes them, and the new layout is there",hud.sides)
 	if tools:
 		await press("areas")
 		check(hud.inspection.layers.areas and hud.buttons.areas.button_pressed,"a tool stays on")

@@ -15,7 +15,7 @@ const LOW := {"Pátio do Colégio":0.6,"Theatro Municipal":0.25}
 # Smaller triangles are left out from afar, in square metres.
 const SPECK := 1.5
 # Drawn by the game itself on the open ground of their lot, see world/luz/station.gd.
-const LIVE := ["Estação da Luz"]
+const LIVE: Array[String] = []
 # No terrace: their lowest step is on the ground at the front of the lot, at the level of
 # the street, and the ground rises behind them.
 const AT_STREET := ["Catedral da Sé"]
@@ -28,7 +28,7 @@ const PIECE := 6.0
 # Pillars end this far below the ground.
 const FOOT := 0.4
 # Where the others get their height from: the ground at this place.
-const LEVEL := {"MASP":Vector2(-420,659)}
+const LEVEL := {"MASP":Vector2(-151.5,725.5)}
 # A part that starts below this and reaches over that stops a car, in metres.
 const HIP := 2.2
 const SHIN := 0.45
@@ -59,7 +59,6 @@ const WHO := {
 	"Méqui 1000":["mequi1000",Vector2.UP,1.0],
 	"Edifício Gazeta":["gazeta",Vector2.DOWN,1.0],
 	"Conjunto Nacional":["nacional",Vector2.UP,1.0],
-	"Pinacoteca":["pinacoteca",Vector2.LEFT,0.95],
 	# A normal house with this on its wall.
 	"Impostômetro":["imposto",Vector2.UP,0.45],
 }

@@ -8,6 +8,7 @@ const Soil = preload("soil.gd")
 const Streets = preload("streets.gd")
 const Walks = preload("crowd/walks.gd")
 const Profile = preload("view/profile.gd")
+const Preferences = preload("../services/preferences.gd")
 const Traffic = preload("traffic.gd")
 const Flora = preload("flora/flora.gd")
 const VehicleMaterials = preload("materials/vehicle_materials.gd")
@@ -40,8 +41,45 @@ var car := preload("car.gd").new()
 var paused := false
 var manual := true
 var controls := {}
+# Hold time sets the turn angle continuously: tiny tap nudges, long hold whips into a powerslide.
+const STEER_START := 0.08
+const STEER_FULL := 0.50
+const STEER_EXP := 1.6
+const WHIP_START := 0.40
+const WHIP_FULL := 0.70
+var steer_dir := 0
+var steer_hold := 0.0
+
+static func steer_curve(held: float) -> float:
+	var t := clampf(held/STEER_FULL,0.0,1.0)
+	return lerpf(STEER_START,1.0,pow(t,STEER_EXP))
+
+static func whip_curve(held: float) -> float:
+	return clampf((held-WHIP_START)/(WHIP_FULL-WHIP_START),0.0,1.0)
+
+func shape_steer(raw: int,brake: bool,dt: float) -> Vector2:
+	if car.held or raw==0:
+		steer_dir = 0
+		steer_hold = 0.0
+		return Vector2.ZERO
+	if raw!=steer_dir:
+		steer_dir = raw
+		steer_hold = 0.0
+	if car.is_on_floor() and brake and not car.reversing and car.speed>8.0:
+		steer_hold = maxf(STEER_FULL,WHIP_FULL)
+		return Vector2(float(raw),1.0)
+	steer_hold = minf(steer_hold+dt,maxf(STEER_FULL,WHIP_FULL))
+	return Vector2(float(raw)*steer_curve(steer_hold),whip_curve(steer_hold))
 # The brake was touched since the last step, even if the finger is gone by now.
 var braked := false
+# A single brake pedal is held without reversing: stop and allow look-around.
+var hold_brake := false
+# Dedicated reverse pedal held in alternative/reversed layouts.
+var force_reverse := false
+# Free look-around while holding a single brake pedal in the default layout.
+var look_active := false
+var look_yaw := 0.0
+var look_pitch := 0.0
 var trigger := false
 # The match on the network, or null when the player drives alone.
 var net: Node = preload("../services/scene_router.gd").session
@@ -72,14 +110,22 @@ var heading := 0.0
 var shake := 0.0
 # Microseconds spent, read and cleared by metrics.gd.
 var costs := {drive=0,net=0,view=0}
+# Chase camera presets chosen in Settings: classic high view vs low close arcade view.
+const CAMERA_MODES := {
+	"default":{back=9.0,y=4.7,aim_ahead=6.0,aim_y=0.0,fov=58.0,fov_nitro=65.0},
+	"close":{back=5.5,y=2.35,aim_ahead=10.0,aim_y=1.25,fov=66.0,fov_nitro=74.0},
+}
+var camera_mode: String = "default"
 # Whether the player wants to feel it in the hand, until when nothing else is felt, and
 # the last one: milliseconds and strength.
-var vibrates: bool = preload("../services/preferences.gd").read("vibration",true)
+var vibrates: bool = true
 var quiet := 0
 var hummed := Vector2.ZERO
 var aerial_sky: Environment
 
 func _ready() -> void:
+	vibrates = Preferences.read("vibration",true)
+	refresh_camera_mode()
 	var labels := preload("city_labels.gd").new()
 	add_child(labels)
 	aerial_sky = $"../World".environment.duplicate()
@@ -161,6 +207,13 @@ func restart() -> void:
 	trigger = false
 	distance = 0
 	controls.clear()
+	hold_brake = false
+	force_reverse = false
+	look_active = false
+	look_yaw = 0.0
+	look_pitch = 0.0
+	steer_dir = 0
+	steer_hold = 0.0
 	shake = 0
 	sparks.clear()
 	skid.clear()
@@ -204,12 +257,13 @@ func _physics_process(delta: float) -> void:
 		if stream:
 			stream.step(PackedVector3Array([car.position]),PackedVector3Array([car.velocity if manual else -car.basis.z*16]))
 		if manual:
-			var steer := float(controls.has("right") or Keyboard.right())-float(controls.has("left") or Keyboard.left())
+			var raw_steer := int(controls.has("right") or Keyboard.right())-int(controls.has("left") or Keyboard.left())
 			var brake := controls.has("brake") or Keyboard.brake()
 			var before: Transform3D = car.transform
 			car.held = work.holding or table!=null and (menu or table.stopped())
+			var steering := shape_steer(raw_steer,brake,delta)
 			var began := Time.get_ticks_usec()
-			car.drive(delta,steer,brake,trigger)
+			car.drive(delta,steering.x,brake,trigger,steering.y,hold_brake,force_reverse)
 			costs.drive += Time.get_ticks_usec()-began
 			if net:
 				began = Time.get_ticks_usec()
@@ -427,6 +481,18 @@ func zoom_map(factor: float,anchor_px := Vector2(-1,-1)) -> void:
 	map_user_pan = true
 	camera_step(0.0)
 
+func refresh_camera_mode() -> void:
+	var picked := str(Preferences.read("camera","default"))
+	camera_mode = picked if CAMERA_MODES.has(picked) else "default"
+
+func orbit_camera(delta_px: Vector2) -> void:
+	look_active = true
+	look_yaw -= delta_px.x*0.0065
+	look_pitch = clampf(look_pitch+delta_px.y*0.0045,-0.22,0.55)
+
+func reset_look() -> void:
+	look_active = false
+
 func camera_step(dt: float) -> void:
 	var cam: Camera3D = $Camera
 	if stream:
@@ -452,14 +518,36 @@ func camera_step(dt: float) -> void:
 		cam.fov = 58
 		return
 	heading = lerp_angle(heading,car.rotation.y,1-exp(-9*dt))
+	if not look_active:
+		var back := 1.0-exp(-8.0*dt)
+		look_yaw = lerp_angle(look_yaw,0.0,back)
+		look_pitch = lerpf(look_pitch,0.0,back)
+		if absf(look_yaw)<0.001:
+			look_yaw = 0.0
+		if absf(look_pitch)<0.001:
+			look_pitch = 0.0
+	var orbiting := look_active or look_yaw!=0.0 or look_pitch!=0.0
+	var orbit := heading+look_yaw
+	var cam_cfg: Dictionary = CAMERA_MODES.get(camera_mode,CAMERA_MODES.default)
+	var base_back: float = cam_cfg.back
+	var base_y_off: float = cam_cfg.y-1.3
 	var behind := Vector3.BACK.rotated(Vector3.UP,heading)
 	var focus := car.position+Vector3.UP*1.3
-	var desired := focus+behind*9+Vector3.UP*3.4
+	var base_aim: Vector3 = car.position-behind*cam_cfg.aim_ahead+Vector3.UP*cam_cfg.aim_y
+	var desired := focus+behind*base_back+Vector3.UP*base_y_off
+	if orbiting:
+		var pitch := clampf(atan2(base_y_off,base_back)+look_pitch,0.05,0.85)
+		var dist := Vector2(base_back,base_y_off).length()
+		desired = focus+Vector3(sin(orbit)*cos(pitch),sin(pitch),cos(orbit)*cos(pitch))*dist
 	var query := PhysicsRayQueryParameters3D.create(focus,desired,1,[car.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	cam.position = desired if hit.is_empty() else hit.position+hit.normal*0.3
-	cam.look_at(car.position-behind*6)
-	cam.fov = lerpf(cam.fov,65 if car.boost>0 else 58,1-exp(-4*dt))
+	if orbiting:
+		var blend := clampf(maxf(absf(look_yaw)/0.15,absf(look_pitch)/0.08),0.0,1.0)
+		cam.look_at((car.position+Vector3.UP*1.2).lerp(base_aim,1.0-blend))
+	else:
+		cam.look_at(base_aim)
+	cam.fov = lerpf(cam.fov,cam_cfg.fov_nitro if car.boost>0 else cam_cfg.fov,1-exp(-4*dt))
 	if shake>0.01:
 		var beat := Engine.get_physics_frames()/60.0
 		cam.position += (cam.basis.x*sin(beat*71)+cam.basis.y*sin(beat*97)*0.8)*shake*0.2

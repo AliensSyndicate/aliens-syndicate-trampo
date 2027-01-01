@@ -10,7 +10,7 @@ const SIDE := 196.0
 const REACH := 150.0
 const LOW := 0.22
 # Side of the square with every street, one pixel per metre.
-const SPAN := 1536
+const SPAN := 2048
 # On so small a map narrow streets need a little help to be seen.
 const NARROWEST := 9.0
 const BOLD := 1.3

@@ -194,7 +194,7 @@ func _populate() -> void:
 
 	# 3. A few curious shoppers at isolated landmark stalls
 	var iso_list := Layout.isolated_stalls()
-	for i in [0, 1, 2, 4, 6]:
+	for i in iso_list.size():
 		var s: Dictionary = iso_list[i]
 		var yaw: float = s.yaw
 		var basis := Basis(Vector3.UP, yaw)

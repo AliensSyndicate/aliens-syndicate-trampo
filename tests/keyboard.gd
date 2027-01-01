@@ -140,6 +140,10 @@ func run() -> void:
 	check(not hud.buttons["brake"].active, "HUD brake pedal turns off on release")
 
 	# Direção no carro via Keyboard.steer() (A/D)
+	for i in 30:
+		tour._physics_process(1.0 / 60.0)
+		if tour.car.is_on_floor():
+			break
 	var yaw0: float = tour.car.rotation.y
 	tour.car.speed = 18.0
 	tour.car.velocity = -tour.car.basis.z * 18.0

@@ -10,13 +10,11 @@ const Network = preload("network.gd")
 const Planner = preload("planner.gd")
 const Atlas = preload("atlas.gd")
 const Plan = preload("../city_plan.gd")
-const Ibirapuera = preload("../ibirapuera/layout.gd")
-# Real metres to metres of the game, and the height that becomes zero: the valley
-# of the Anhangabaú.
-const SCALE := 0.6
-const ZERO := 745.0
-# The real data has a point every 146 m and includes the roofs of the Centro.
-const BLUR := 62.0
+const Ibirapuera = null
+# Real heights from docs/TRAMPO_Dados.zip (terreno_teste_m.npy, 513x513 smoothed for
+# driving, already shifted to Y = altura_m - 750.0).
+const DEM_REAL := "res://world/roads/dem_real.bin"
+const ZERO := 750.0
 # Free height for lorries and buses, and thickness of a slab.
 const ROOM := 6.5
 const SLAB := 0.8
@@ -28,7 +26,7 @@ const TIE := 18.0
 # Slope from side to side that a road may keep.
 const LEAN := 0.02
 # Steepest slope of the ground where the match begins: see START_AREA in city_plan.gd.
-const SQUARE := 0.012
+const SQUARE := 0.008
 const SWEEPS := 320
 
 var net: Network
@@ -54,9 +52,7 @@ func solve() -> void:
 			road(e)
 		else:
 			structure(e)
-	square(Plan.START_AREA.grow(12))
-	# O lago do Ibirapuera: água não fica em ladeira.
-	square(Rect2(Ibirapuera.LAKE-Ibirapuera.LAKE_RADII,Ibirapuera.LAKE_RADII*2))
+	square(Plan.START_AREA.grow(28))
 	for b: Array in Atlas.BROWS:
 		brow(b)
 	for i in SWEEPS:
@@ -86,36 +82,29 @@ func solve() -> void:
 func ground() -> void:
 	var side := Relief.SIDE
 	x.resize(side*side)
-	for j in side:
-		for i in side:
-			var from := Dem.origin(Vector2(Relief.FROM+i*Relief.CELL,Relief.FROM+j*Relief.CELL))
-			var u := clampf((from.x-Dem.FROM)/Dem.STEP,0,Dem.SIDE-1.001)
-			var v := clampf((from.y-Dem.FROM)/Dem.STEP,0,Dem.SIDE-1.001)
-			var a := int(u)
-			var b := int(v)
-			var k := b*Dem.SIDE+a
-			var h := lerpf(lerpf(Dem.HEIGHTS[k],Dem.HEIGHTS[k+1],u-a),lerpf(Dem.HEIGHTS[k+Dem.SIDE],Dem.HEIGHTS[k+Dem.SIDE+1],u-a),v-b)
-			x[j*side+i] = (h-ZERO)*SCALE
-	var reach := int(BLUR*2.5/Relief.CELL)
-	var bell := PackedFloat32Array()
-	for i in range(-reach,reach+1):
-		bell.append(exp(-0.5*pow(i*Relief.CELL/BLUR,2)))
-	for step in [1,side]:
-		var soft := x.duplicate()
+	var f := FileAccess.open(DEM_REAL, FileAccess.READ)
+	if f:
+		var cols := f.get_32()
+		var rows := f.get_32()
+		var half := f.get_float()
+		var raw := f.get_buffer(cols * rows * 4).to_float32_array()
+		f.close()
 		for j in side:
+			var gz := Relief.FROM + j * Relief.CELL
+			var v := clampf((gz + half) / (half * 2.0) * (rows - 1), 0.0, rows - 1.001)
+			var b := int(v)
+			var fz := v - b
 			for i in side:
-				var here := i if step==1 else j
-				var sum := 0.0
-				var all := 0.0
-				for d in range(maxi(-reach,-here),mini(reach,side-1-here)+1):
-					var w := bell[d+reach]
-					sum += w*x[j*side+i+d*step]
-					all += w
-				soft[j*side+i] = sum/all
-		x = soft
-	for j in side:
-		for i in side:
-			x[j*side+i] -= Dem.valley(Vector2(Relief.FROM+i*Relief.CELL,Relief.FROM+j*Relief.CELL))
+				var gx := Relief.FROM + i * Relief.CELL
+				var u := clampf((gx + half) / (half * 2.0) * (cols - 1), 0.0, cols - 1.001)
+				var a := int(u)
+				var fx := u - a
+				var k := b * cols + a
+				var h0 := lerpf(raw[k], raw[k + 1], fx)
+				var h1 := lerpf(raw[k + cols], raw[k + cols + 1], fx)
+				x[j * side + i] = lerpf(h0, h1, fz)
+	else:
+		push_warning("dem_real.bin missing, falling back to zero terrain")
 	goal = x.duplicate()
 
 # --- conditions -------------------------------------------------------------

@@ -1,120 +1,111 @@
 extends RefCounted
-# Plano do Centro de São Paulo: 2 km2 num quadrado de 1.414,21 m de lado, 1 unidade
-# = 1 m, X para a direita, Z para baixo, Y para cima. A origem é o meio da Praça da
-# Sé, que é também o centro exato do quadrado. Um só referencial para tudo; está
-# descrito em roads/atlas.gd, com a origem dos dados. A Avenida Paulista é a margem sul.
-const HALF := 707.10678
-# Os setores formam uma grade de 8 x 8, maior que o quadrado: a fila de prédios que
-# fecha a cidade fica do lado de fora do limite.
+# Plano real do Centro de São Paulo e Avenida Paulista: 3 km² num quadrado de
+# 1.732,05 m de lado, 1 unidade = 1 m, X para a direita, Z para baixo, Y para cima.
+# Origem no centro exato do quadrado; deslocamento (-866.0254, -866.0254) em relação
+# às coordenadas locais de docs/TRAMPO_Dados.zip. O norte aponta para cima e à esquerda
+# (giro de 47° no Centro em escala 1:1; giro de 42° na Paulista em escala 61%).
+# Limite sul: Alameda Santos.
+const HALF := 866.0254
+# Os setores formam uma grade de 10 x 10 (200 m cada), cobrindo ±1000 m com folga
+# para a fila de prédios que fecha a cidade além do limite.
 const SECTOR := 200.0
-const COUNT := 8
-const GRID := 800.0
+const COUNT := 10
+const GRID := 1000.0
 const Relief = preload("city_relief.gd")
 
-# Tudo o que se pode alcançar com o carro. O circuito periférico passa por dentro, a
-# calçada de fora termina no limite e uma fila contínua de prédios fecha o resto.
+# Tudo o que se pode alcançar com o carro.
 const PLAYABLE_BOUNDS := Rect2(-HALF,-HALF,HALF*2,HALF*2)
 # Daqui para dentro, até o limite acima, é só paisagem: ninguém chega lá.
-const SCENIC_OUTER := 1300.0
-# A área livre da Praça da Sé, para a largada circular dos dez carros.
-const START_AREA := Rect2(-40,-38,80,76)
+const SCENIC_OUTER := 1500.0
+# Área livre da Praça da Sé real (doc 1356.3, 1048.0 -> game 490.2, 182.0).
+const START_CENTER := Vector2(490.5, 194.5)
+const START_AREA := Rect2(450.5, 156.5, 80.0, 76.0)
 
-# 14 bairros, nas posições que têm entre si.
+# Bairros reais dentro dos 3 km² (sem Luz e sem Bixiga/Ibirapuera, que ficam fora).
 const DISTRICTS := {
-	"Centro Histórico":Vector2(-155,-77),
-	"Sé":Vector2(0,0),
-	"São Bento":Vector2(-277,-253),
-	"República":Vector2(-605,13),
-	"Rua 25 de Março":Vector2(-249,-359),
-	"Parque Dom Pedro II":Vector2(-18,-247),
-	"Vale do Anhangabaú":Vector2(-302,-71),
-	"Praça da Bandeira":Vector2(-291,64),
-	"Consolação":Vector2(-600,440),
-	"Bela Vista":Vector2(-255,540),
-	"Bixiga":Vector2(-20,520),
-	"Liberdade":Vector2(155,186),
-	"Avenida Paulista":Vector2(0,680),
-	"Luz":Vector2(-638,-543),
+	"Mercado Municipal":Vector2(97.4,-791.7),
+	"Rua 25 de Março":Vector2(105.4,-352.7),
+	"Parque Dom Pedro II":Vector2(566.6,-273.4),
+	"São Bento":Vector2(-31.5,-257.2),
+	"Santa Ifigênia":Vector2(-234.0,-265.8),
+	"Centro Histórico":Vector2(140.0,-40.0),
+	"Vale do Anhangabaú":Vector2(-139.2,32.0),
+	"Sé":Vector2(490.2,182.0),
+	"República":Vector2(-678.7,324.8),
+	"Praça da Bandeira":Vector2(37.6,567.0),
+	"Liberdade":Vector2(750.3,666.9),
+	"Avenida Paulista":Vector2(154.5,769.1),
 }
 
-# 58 marcos, eixos e estações de metrô, no quarteirão certo:
+# Marcos reais, eixos e estações de metrô dentro dos 3 km²:
 # [nome, tipo, x, z, largura, comprimento].
+# Coordenadas obtidas de docs/TRAMPO_Dados.zip (marcos.csv e projeção azimutal
+# equidistante oficial do LEIA-ME.txt), centradas em (-866.0254, -866.0254).
 const PLACES := [
-	["Impostômetro","site",-189,-163,18,16],
-	["Rua 25 de Março","axis",-258,-355,12,180],
-	["Ladeira Porto Geral","axis",-205,-281,90,12],
-	["Praça da Sé","park",0,0,80,76],
-	["Catedral da Sé","site",0,62,36,40],
-	["Viaduto do Chá","axis",-317,-6,110,14],
-	["Shopping Light","site",-359,27,23,32],
-	["Vale do Anhangabaú","park",-302,-71,42,84],
-	["Theatro Municipal","site",-369,-35,35,30],
-	["Mosteiro de São Bento","site",-253,-261,51,51],
-	["Terminal Parque Dom Pedro II","site",-18,-243,85,60],
-	["Mercado Municipal","site",-185,-484,68,60],
-	["Pátio do Colégio","site",-41,-124,65,55],
-	["Edifício Martinelli","site",-236,-119,37,37],
-	["Edifício Altino Arantes","site",-241,-166,44,48],
-	["Viaduto Santa Ifigênia","axis",-360,-221,110,14],
-	["Largo São Francisco","park",-177,108,39,35],
-	["Praça do Patriarca","park",-216,-48,39,35],
-	["Galeria do Rock","site",-455,-83,34,34],
-	["Praça Ramos de Azevedo","park",-371,-61,35,17],
-	["Praça da República","park",-635,45,64,60],
-	["Edifício Copan","site",-547,217,48,34],
-	["Edifício Itália","site",-545,177,48,38],
-	["Avenida São João","axis",-487,-110,400,16],
-	["Avenida Ipiranga","axis",-568,-29,320,16],
-	["Ipiranga × São João","axis",-554,-103,20,20],
-	["Avenida São Luís","axis",-484,163,180,14],
-	["Praça Roosevelt","park",-606,366,60,47],
-	["Praça da Bandeira","park",-257,59,36,44],
-	["Terminal Bandeira","site",-250,105,48,38],
-	["Avenida Prestes Maia","axis",-408,-387,18,220],
-	["Túnel São João Paulo II","axis",-314,-91,18,160],
-	["Rua da Consolação","axis",-589,291,18,300],
-	["Rua Augusta","axis",-560,464,14,300],
-	["Avenida Brigadeiro Luís Antônio","axis",-32,410,16,420],
-	["Avenida Nove de Julho","axis",-372,290,20,300],
-	["Praça da Liberdade","park",135,206,65,55],
-	["Rua Galvão Bueno","axis",265,349,12,240],
-	["Rua Treze de Maio","axis",178,558,12,260],
-	["Praça Dom Orione","park",-152,539,58,55],
-	["Escadaria do Bixiga","site",-48,539,22,52],
-	["Ligação Leste-Oeste","axis",-170,340,680,18],
-	["Avenida Paulista","axis",0,690,1000,24],
-	["MASP","site",-395,646,72,44],
-	["Mirante 9 de Julho","park",-430,612,51,22],
-	["Túnel Nove de Julho","axis",-388,555,18,140],
-	["Parque Trianon","park",-394,722,60,28],
-	["Parque Ibirapuera","park",608,300,110,300],
-	["Edifício da FIESP","site",-250,722,44,28],
-	["Méqui 1000","site",-500,722,48,28],
-	["Edifício Gazeta","site",50,648,56,36],
-	["Conjunto Nacional","site",-615,722,60,28],
-	["Estação da Luz","site",-634,-568,100,72],
-	["Pinacoteca","site",-645,-638,55,48],
-	["Metrô Consolação","metro",-640,664,8,5],
-	["Metrô Brigadeiro","metro",130,664,8,5],
-	["Metrô Sé","metro",-28,-41.5,8,6],
-	["Metrô São Bento","metro",-263,-223,8,6],
-	["Metrô República","metro",-560,63,8,6],
-	["Metrô Anhangabaú","metro",-327,100,8,6],
-	["Metrô Trianon-MASP","metro",-244,700,8,5],
+	# --- 15 marcos oficiais de marcos.csv ---
+	["Mercado Municipal","site",97.4,-791.7,68,60],
+	["Rua 25 de Março","axis",105.4,-352.7,12,240],
+	["Ladeira Porto Geral","axis",74.3,-291.1,14,130],
+	["Praça da Sé","park",490.5,194.5,80,76],
+	["Praça da Liberdade","park",745.0,636.4,65,55],
+	["Vale do Anhangabaú","park",-142.9,-5.5,46,110],
+	["Prefeitura • Matarazzo","site",28.6,243.7,48,42],
+	["Viaduto do Chá","axis",-77.5,201.3,180,14],
+	["Viaduto Santa Ifigênia","axis",-234.0,-265.8,220,12],
+	["Praça da República","park",-679.0,348.5,90,90],
+	["Terminal Bandeira","site",37.6,567.0,56,42],
+	["Galeria do Rock","site",-397.0,74.5,38,38],
+	["Theatro Municipal","site",-250.1,155.4,44,38],
+	["Avenida Paulista","axis",154.5,769.1,1400,24],
+	["MASP","site",-151.5,725.5,72,44],
+	# --- Referências arquitetônicas adicionais dentro do recorte ---
+	["Catedral da Sé","site",522.5,276.5,42,48],
+	["Pátio do Colégio","site",263.8,1.8,65,55],
+	["Mosteiro de São Bento","site",-8.0,-270.3,52,52],
+	["Edifício Martinelli","site",-32.6,-80.5,40,40],
+	["Edifício Altino Arantes","site",53.8,-109.4,44,48],
+	["Impostômetro","site",120.3,-83.7,18,16],
+	["Praça do Patriarca","park",105.2,181.4,42,36],
+	["Shopping Light","site",-71.0,261.3,36,42],
+	["Largo São Francisco","park",197.8,361.3,42,36],
+	["Praça Ramos de Azevedo","park",-184.2,155.0,44,28],
+	["Terminal Parque Dom Pedro II","site",572.7,-261.5,85,60],
+	["Edifício Copan","site",-557.0,644.1,54,36],
+	["Edifício Itália","site",-578.0,555.1,48,38],
+	# --- Paulista (escala 61%, até Alameda Santos) ---
+	["Edifício da FIESP","site",-15.5,735.5,44,28],
+	["Méqui 1000","site",-344.3,733.5,40,24],
+	["Edifício Gazeta","site",357.7,740.5,48,28],
+	["Conjunto Nacional","site",-536.6,795.6,52,26],
+	["Parque Trianon","park",-185.7,818.0,60,30],
+	# --- Eixos principais ---
+	["Avenida do Estado","axis",450.0,-550.0,22,500],
+	["Avenida Prestes Maia","axis",-300.0,-450.0,20,400],
+	["Avenida São João","axis",-410.0,15.0,400,16],
+	["Avenida Ipiranga","axis",-610.0,120.0,18,600],
+	["Avenida São Luís","axis",-470.0,560.0,220,14],
+	["Avenida Nove de Julho","axis",-105.0,500.0,18,400],
+	["Avenida Brigadeiro Luís Antônio","axis",380.0,640.0,16,300],
+	["Avenida Vinte e Três de Maio","axis",320.0,580.0,21,400],
+	["Avenida da Liberdade","axis",660.0,520.0,16,350],
+	["Avenida Rangel Pestana","axis",720.0,-320.0,16,400],
+	["Alameda Santos","axis",0.0,850.0,1400,10],
+	# --- Estações de metrô dentro dos 3 km² ---
+	["Metrô Sé","metro",462.8,156.3,8,6],
+	["Metrô São Bento","metro",-11.8,-215.0,8,6],
+	["Metrô República","metro",-613.4,344.1,8,6],
+	["Metrô Anhangabaú","metro",-71.3,363.6,8,6],
+	["Metrô Consolação","metro",-537.7,775.9,8,5],
+	["Metrô Trianon-MASP","metro",2.7,789.4,8,5],
+	["Metrô Brigadeiro","metro",534.6,737.7,8,5],
 ]
 
-# Landmarks that a car drives into: where they look, and how many metres of the lot from
-# there on are open ground. Pillars, kiosks and monuments stand on it.
-# Where people walk on a lot whose station or building is drawn and made solid by the game.
-const FORECOURTS := {"Estação da Luz":Rect2(-682,-542,96,9.5)}
-# What the game draws itself on those lots: nothing is planted on it.
-const DRAWN := [Rect2(-684,-605,101,63)]
+const FORECOURTS := {}
+const DRAWN := []
 const OPEN_SITES := {
-	"Estação da Luz":[Vector2.DOWN,INF],
 	"MASP":[Vector2.DOWN,INF],
 	"Terminal Parque Dom Pedro II":[Vector2.DOWN,INF],
 	"Terminal Bandeira":[Vector2.DOWN,INF],
-	"Escadaria do Bixiga":[Vector2.DOWN,INF],
 	"Pátio do Colégio":[Vector2.LEFT,16.0],
 }
 
@@ -134,7 +125,8 @@ static func halves(place: Array) -> Array[Rect2]:
 
 # As people say them, instead of how the city writes them.
 const SAID := {"Rua Vinte e Cinco de Março":"Rua 25 de Março","Avenida Vinte e Três de Maio":"Avenida 23 de Maio",
-	"Rua Vinte e Quatro de Maio":"Rua 24 de Maio","Avenida Radial Leste-Oeste":"Radial Leste-Oeste"}
+	"Rua Vinte e Quatro de Maio":"Rua 24 de Maio","Avenida Radial Leste-Oeste":"Radial Leste-Oeste",
+	"Rua 13 de Maio":"Rua Treze de Maio"}
 
 static func said(street: String) -> String:
 	return SAID.get(street,street)

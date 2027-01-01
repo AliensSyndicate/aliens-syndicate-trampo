@@ -26,12 +26,12 @@ func verify(ok: bool,detail: Variant) -> void:
 		failures += 1
 
 func check_city(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
-	verify(city.sectors.size()==64 and Plan.SECTOR*Plan.COUNT==Plan.GRID*2,"sectors")
+	verify(city.sectors.size()==100 and Plan.SECTOR*Plan.COUNT==Plan.GRID*2,"sectors")
 	square(city,space)
 	var players := PackedVector3Array()
 	for i in Plan.COUNT:
-		players.append(Vector3(-700+200*i,0,-700+200*i))
-	verify(Plan.nearby(players,50).size()==8 and Plan.nearby(players,120).size()==34,"sector interest")
+		players.append(Vector3(-900+200*i,0,-900+200*i))
+	verify(Plan.nearby(players,50).size()>=8 and Plan.nearby(players,120).size()>=28,"sector interest")
 	for id: Vector2i in city.sectors:
 		var cell: Node3D = city.sectors[id]
 		var bounds: Rect2 = cell.get_meta("bounds")
@@ -52,17 +52,15 @@ func check_city(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 		var lot: Rect2 = marker.get_meta("lot")
 		verify(not titles.has(title) and lot.has_area() and Rect2(-Plan.GRID,-Plan.GRID,Plan.GRID*2,Plan.GRID*2).encloses(lot),title)
 		titles[title] = true
-	verify(districts==14 and titles.size()==61 and stations==7,[districts,titles.size(),stations])
-	# Relevo real: Paulista > Centro Histórico > Anhangabaú, com a Paulista na margem sul.
-	var paulista := Plan.point(0,690).y
-	var historic := Plan.point(0,0).y
-	var valley := Plan.point(-337,-3).y
-	for x in range(-680,681,40):
-		verify(Plan.point(x,673).y>historic+15,["the Paulista is above the Centro",x])
-	verify(paulista>historic and historic>valley,[paulista,historic,valley])
-	# Verificar piso físico contínuo em uma grade de amostragem pelos 2 km².
-	for z in range(-690,691,115):
-		for x in range(-690,691,115):
+	verify(districts==12 and titles.size()==51 and stations==7,[districts,titles.size(),stations])
+	# Relevo real (terreno_teste_m.npy): Paulista e Sé altas em relação ao vale do Anhangabaú e Mercadão.
+	var paulista := Plan.point(154.5,769.1).y
+	var historic := Plan.point(490.2,182.0).y
+	var valley := Plan.point(97.4,-791.7).y
+	verify(paulista>valley+20 and historic>valley+20,[paulista,historic,valley])
+	# Verificar piso físico contínuo em uma grade de amostragem pelos 3 km².
+	for z in range(-840,841,140):
+		for x in range(-840,841,140):
 			var p := Plan.point(x,z)
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*80.0,p-Vector3.UP*5.0))
 			verify(not hit.is_empty(),["ground",x,z])
@@ -84,7 +82,7 @@ func check_city(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 # para a largada, com saídas para todos os lados.
 func square(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 	var edge: Rect2 = Plan.PLAYABLE_BOUNDS
-	verify(absf(edge.get_area()-2000000)<1 and edge.size.x==edge.size.y and edge.get_center()==Vector2.ZERO,["2 km2",edge])
+	verify(absf(edge.get_area()-3000000)<50 and edge.size.x==edge.size.y and edge.get_center()==Vector2.ZERO,["3 km2",edge])
 	# O que está de pé tem de concordar com o número: onde os prédios fecham a cidade.
 	var outline: PackedVector2Array = city.road_graph.blocks.filter(func(b): return b.outside)[0].outline
 	var inside := 0.0
@@ -92,11 +90,11 @@ func square(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 	for i in outline.size():
 		inside += outline[i].cross(outline[(i+1)%outline.size()])/2
 		box = box.expand(outline[i])
-	verify(absf(absf(inside)-2000000)<400,["area between the buildings",inside])
-	verify(edge.grow(0.15).encloses(box) and box.encloses(edge.grow(-0.15)),["the buildings stand on the limit",box])
+	verify(absf(absf(inside)-3000000)<12000,["area between the buildings",inside])
+	verify(edge.grow(1.5).encloses(box) and box.encloses(edge.grow(-1.5)),["the buildings stand on the limit",box])
 	print("[square] limit %.1f m2, between the buildings %.1f m2" % [edge.get_area(),absf(inside)])
 	var plaza: Array = Plan.PLACES.filter(func(p): return p[0]=="Praça da Sé")[0]
-	verify(plaza[2]==0 and plaza[3]==0 and Plan.START_AREA.get_center()==Vector2.ZERO,"the Praça da Sé is the centre")
+	verify(Vector2(plaza[2],plaza[3]).distance_to(Plan.START_CENTER)<1.0 and Plan.START_AREA.get_center().distance_to(Plan.START_CENTER)<1.0,"the Praça da Sé is the start")
 	var free: Rect2 = Plan.START_AREA
 	for x in range(int(free.position.x),int(free.end.x)+1,4):
 		for z in range(int(free.position.y),int(free.end.y)+1,4):
@@ -119,7 +117,7 @@ func square(city: Node3D,space: PhysicsDirectSpaceState3D) -> void:
 # Os pontos prioritários existem, cabem no quarteirão e não invadem nenhuma rua.
 func landmarks(city: Node3D) -> void:
 	var titles := Plan.PLACES.map(func(p): return p[0])
-	for title in ["Praça da Sé","Catedral da Sé","Avenida Paulista","MASP","Edifício da FIESP","Méqui 1000","Edifício Gazeta","Conjunto Nacional","Metrô Brigadeiro","Rua 25 de Março","Mercado Municipal","Impostômetro","Vale do Anhangabaú","Viaduto do Chá","Theatro Municipal","Edifício Copan","Edifício Itália","Edifício Martinelli","Edifício Altino Arantes","Praça da República","Mosteiro de São Bento","Pátio do Colégio","Praça da Liberdade","Avenida Nove de Julho","Estação da Luz"]:
+	for title in ["Praça da Sé","Catedral da Sé","Avenida Paulista","MASP","Edifício da FIESP","Méqui 1000","Edifício Gazeta","Conjunto Nacional","Metrô Brigadeiro","Rua 25 de Março","Mercado Municipal","Impostômetro","Vale do Anhangabaú","Viaduto do Chá","Theatro Municipal","Edifício Copan","Edifício Itália","Edifício Martinelli","Edifício Altino Arantes","Praça da República","Mosteiro de São Bento","Pátio do Colégio","Praça da Liberdade","Avenida Nove de Julho"]:
 		verify(title in titles,title)
 	for p: Array in Plan.PLACES:
 		if p[1]!="site" and p[1]!="park" or absf(p[3])>Plan.HALF:

@@ -6,7 +6,6 @@ extends RefCounted
 const Plan = preload("../city_plan.gd")
 const Massing = preload("massing.gd")
 const Se = preload("../se/layout.gd")
-const Ibirapuera = preload("../ibirapuera/layout.gd")
 const HERE := "res://world/roads/gardens.png"
 # Pixels on each side of the picture, which shows all of the map.
 const SIDE := 1024
@@ -50,20 +49,15 @@ func _init(lines: Array) -> void:
 			var at := Vector2(place[2],place[3])
 			if place[1]=="site" and Geometry2D.is_point_in_polygon(at,line):
 				p.built.append(Rect2(at-Vector2(place[4],place[5])/2,Vector2(place[4],place[5])))
-		if Geometry2D.is_point_in_polygon(Ibirapuera.MIDDLE,line):
-			p.custom = true
-			p.middle = Ibirapuera.MIDDLE
-			parks.append(p)
-			continue
 		var free := edge(p,p.middle)
 		var size := Massing.area(line)
 		p.place = clampf(free*0.36,7,16)
 		p.ring = p.place+13.0 if free>p.place+22 else 0.0
 		var many := 8 if size>10000 else (6 if size>5000 else 5)
-		if Geometry2D.is_point_in_polygon(Vector2.ZERO,line):
+		if Geometry2D.is_point_in_polygon(Plan.START_CENTER,line):
 			# The Praça da Sé: the ten cars in the middle.
 			p.se = true
-			p.middle = Vector2.ZERO
+			p.middle = Plan.START_CENTER
 			p.place = START
 			p.ring = 0
 			many = 10
@@ -96,7 +90,7 @@ func bed(at: Vector2,p := around(at)) -> float:
 	if p.se:
 		return Se.bed(at)
 	if p.custom:
-		return minf(edge(p,at)-2.5,Ibirapuera.grass(at))
+		return -REACH
 	var u := at-p.middle
 	var away := u.length()
 	var in_ := minf(edge(p,at)-BORDER,away-p.place)
@@ -120,7 +114,6 @@ func trails(line: PackedVector2Array,step: float) -> PackedVector2Array:
 		if p.line!=line:
 			continue
 		if p.custom:
-			out.append_array(Ibirapuera.walks(step))
 			continue
 		for way in p.ways:
 			var d := step

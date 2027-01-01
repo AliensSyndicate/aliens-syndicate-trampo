@@ -140,8 +140,8 @@ func lot(line: PackedVector2Array,levels: int) -> Dictionary:
 
 func floors(p: Vector2) -> int:
 	# Tall in the Centro and on the Paulista, low in between.
-	var near := clampf(1-p.distance_to(Vector2(-271,-71))/650,0,1)
-	if p.y>599:
+	var near := clampf(1-p.distance_to(Vector2(140,-40))/650,0,1)
+	if p.y>700:
 		near = 0.8
 	return int(lerpf(3,15,near)*rng.randf_range(0.7,1.35))+1
 
@@ -386,7 +386,7 @@ func perimeter(outline: PackedVector2Array) -> void:
 			j += 1
 		var levels := rng.randi_range(6,11)
 		var middle := outline[i].lerp(outline[j%size],0.5)
-		if middle.y>660:
+		if middle.y>740:
 			levels = rng.randi_range(9,16)
 		var low := INF
 		var high := -INF

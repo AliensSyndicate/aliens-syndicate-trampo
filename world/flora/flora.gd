@@ -30,11 +30,6 @@ static func sow(streets: Streets) -> void:
 	var d := open()
 	if streets.has_meta("sown"):
 		return
-	for s: Streets.Spot in streets.spots:
-		if s.kind == Kind.TREE and LiberdadeLayout.clears_any(s.at):
-			s.gone = true
-			var bucket: Array = streets.spot_cells.get(Streets.cell(s.at,Streets.CELL),[])
-			bucket.erase(s)
 	# Na feira livre não nasce árvore, banco nem roda de conversa no meio das bancas.
 	for s: Streets.Spot in streets.spots:
 		if FeiraLayout.PAD_RECT.grow(1.0).has_point(s.at):
@@ -58,7 +53,7 @@ static func sow(streets: Streets) -> void:
 		s.loop = int(d.grove[i+3])
 		s.index = int(d.grove[i+4])
 		s.light = -1
-		if LiberdadeLayout.clears_any(s.at) or FeiraLayout.clears_any(s.at):
+		if FeiraLayout.clears_any(s.at):
 			s.gone = true
 			streets.spots.append(s)
 			continue
@@ -82,7 +77,7 @@ func _init(drawn := true, breakable: BreakableProps = null) -> void:
 		var entry_groups := {}
 		for i in range(0,list.size(),5):
 			var at2 := Vector2(list[i],list[i+2])
-			if AnhangabauLayout.contains(at2) or LiberdadeLayout.clears_any(at2) or FeiraLayout.clears_any(at2):
+			if FeiraLayout.clears_any(at2):
 				continue
 			var at := Vector3(list[i],list[i+1],list[i+2])
 			var sc: float = list[i+4]

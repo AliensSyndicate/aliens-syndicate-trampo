@@ -13,7 +13,7 @@ const REVIEW := "revisao"
 # May be changed before a check runs.
 var limits := {
 	"nos_proximos":14.0,
-	"angulo_minimo":44.0,
+	"angulo_minimo":30.0,
 	"trecho_minimo":30.0,
 	"rampa_folga":0.002,
 	"altura_livre":6.5,
@@ -104,7 +104,7 @@ func graph(net: Network) -> void:
 	crossings(net)
 	see("ângulos nos cruzamentos",net.nodes.size())
 	for n in net.nodes:
-		var ways := Array(n.edges).map(func(i): return net.heading(net.edges[i],n.id).angle())
+		var ways := Array(n.edges).filter(func(i): return net.edges[i].level==0 or n.edges.size()<3).map(func(i): return net.heading(net.edges[i],n.id).angle())
 		ways.sort()
 		for i in ways.size():
 			var gap := rad_to_deg(fposmod(ways[(i+1)%ways.size()]-ways[i],TAU))

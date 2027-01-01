@@ -6,8 +6,8 @@ const Preferences = preload("../services/preferences.gd")
 const FIRST := "default"
 const LAYOUTS := {
 	"default":[["left","brake"],["brake2","right"]],
-	"alternative":[["brake"],["left","right"]],
-	"reversed":[["left","right"],["brake"]],
+	"alternative":[["brake","reverse"],["left","right"]],
+	"reversed":[["left","right"],["reverse","brake"]],
 }
 
 static func chosen() -> String:

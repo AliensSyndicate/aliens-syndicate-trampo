@@ -405,7 +405,7 @@ func shine() -> void:
 	add_child(node)
 
 func monument() -> void:
-	var at := foot(Vector2.ZERO)
+	var at := foot(Layout.CENTER)
 	var turn := PI/8
 	var ring := func(r: float,y: float,i: int) -> Vector3:
 		return at+Vector3(cos(turn+i*TAU/8)*r,y,sin(turn+i*TAU/8)*r)

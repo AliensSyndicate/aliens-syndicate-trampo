@@ -6,7 +6,7 @@ const Pedal = preload("pedal.gd")
 const Dash = preload("dash.gd")
 const Preferences = preload("../services/preferences.gd")
 const Keyboard = preload("../services/keyboard.gd")
-const PEDALS := ["left","right","brake","brake2"]
+const PEDALS := ["left","right","brake","brake2","reverse"]
 # Between two buttons of the same thumb, and how far past the middle of that gap
 # both the brake and an arrow still answer: one thumb there starts a drift.
 const APART := 4
@@ -23,6 +23,7 @@ const LEAN := 0.05
 var buttons := {}
 # What each finger holds down: finger -> names of the buttons.
 var fingers := {}
+var look_fingers := {}
 var map_touches := {}
 var mouse_map_drag := false
 # In a match on the network: how it is going, in few words.
@@ -193,7 +194,11 @@ func arrange() -> void:
 			groups[i].move_child(b,-1)
 			b.set_pose(angle,0.0 if sides[i].size()<2 else (18.0 if k==0 else -18.0))
 	fingers.clear()
+	look_fingers.clear()
 	tour.controls.clear()
+	tour.hold_brake = false
+	tour.force_reverse = false
+	tour.reset_look()
 
 # From the rim of the whole screen: see edges.gd.
 func layout() -> void:
@@ -261,6 +266,7 @@ func close() -> void:
 	super.close()
 	# What may have changed there.
 	tour.vibrates = Preferences.read("vibration",true)
+	tour.refresh_camera_mode()
 	tour.quality.apply()
 	arrange()
 
@@ -310,9 +316,13 @@ func action(key: String) -> void:
 	tour.camera_step(0.0)
 	get_tree().paused = tour.paused
 	fingers.clear()
+	look_fingers.clear()
 	map_touches.clear()
 	mouse_map_drag = false
 	tour.controls.clear()
+	tour.hold_brake = false
+	tour.force_reverse = false
+	tour.reset_look()
 	tour.trigger = false
 	buttons.pause.queue_redraw()
 
@@ -380,6 +390,20 @@ func _input(event: InputEvent) -> void:
 			return
 	if not pad.is_visible_in_tree() or tour.paused:
 		return
+	if not tour.aerial and tour.hold_brake:
+		if event is InputEventScreenTouch:
+			if event.pressed and not event.canceled:
+				if not over_button(event.position) and not _on_pedals(event.position):
+					look_fingers[event.index] = event.position
+					return
+			elif look_fingers.has(event.index):
+				look_fingers.erase(event.index)
+				return
+		elif event is InputEventScreenDrag and look_fingers.has(event.index):
+			var prev_pos: Vector2 = look_fingers[event.index]
+			look_fingers[event.index] = event.position
+			tour.orbit_camera(event.position - prev_pos)
+			return
 	if event is InputEventScreenTouch:
 		touch(event.index,event.position,event.pressed and not event.canceled)
 	elif event is InputEventScreenDrag:
@@ -441,10 +465,24 @@ func touch(id: int,pos: Vector2,down: bool) -> void:
 		fingers[id] = held
 		if "nitro" in held and not "nitro" in previous:
 			tour.trigger = true
+	var has_brake := false
+	var has_brake2 := false
+	var has_reverse := false
 	tour.controls.clear()
 	for keys: Array in fingers.values():
 		for key: String in keys:
+			if key=="brake":
+				has_brake = true
+			elif key=="brake2":
+				has_brake2 = true
+			elif key=="reverse":
+				has_reverse = true
 			tour.controls[key.trim_suffix("2")] = true
+	tour.force_reverse = has_reverse
+	tour.hold_brake = (has_brake != has_brake2) if Controls.chosen()=="default" else (has_brake and not has_reverse)
+	if not tour.hold_brake:
+		look_fingers.clear()
+		tour.reset_look()
 	if "brake" in held or "brake2" in held:
 		tour.braked = true
 

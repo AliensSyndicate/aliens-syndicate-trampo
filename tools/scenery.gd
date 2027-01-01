@@ -47,7 +47,7 @@ func run() -> void:
 	random.seed = 1938
 	var out := PackedFloat32Array()
 	var space := root.world_3d.direct_space_state
-	var half := 1414.21356/2.0
+	var half := Plan.HALF
 	var x := -half+STEP/2
 	while x<half:
 		var z := -half+STEP/2
@@ -88,7 +88,7 @@ func run() -> void:
 
 # Metres from the nearest kerb of each metre of the map: positive inside of the block,
 # negative on the asphalt. Places far from all of them read FAR.
-const MAP := 1600
+const MAP := 2000
 const FAR := 10.0
 func kerbs(net) -> Image:
 	var best := PackedFloat32Array()

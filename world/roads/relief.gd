@@ -3,8 +3,8 @@ extends RefCounted
 # over a grid) for the streets, the sidewalks and the blocks alike. Nothing on the
 # ground has a height of its own, so nothing can be a step above its neighbour.
 const CELL := 10.0
-const SIDE := 157
-const FROM := -781.0
+const SIDE := 201
+const FROM := -1000.0
 # Heights that rule the surface, from network.res.
 static var field := PackedFloat32Array()
 # Breaks of slopes, sharper than the grid can hold: what the smooth surface lacks to be

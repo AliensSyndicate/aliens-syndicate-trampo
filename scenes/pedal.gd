@@ -108,7 +108,7 @@ func _draw() -> void:
 		elif charge < 0.999:
 			face = Color(0.86, 0.90, 0.94, 0.62)
 	elif active:
-		face = Color(CORAL.r, CORAL.g, CORAL.b, 0.86) if kind == "brake" else Color(TEAL.r, TEAL.g, TEAL.b, 0.86)
+		face = Color(CORAL.r, CORAL.g, CORAL.b, 0.86) if kind == "brake" else (Color(1.0, 0.83, 0.15, 0.88) if kind == "reverse" else Color(TEAL.r, TEAL.g, TEAL.b, 0.86))
 	draw_colored_polygon(_hex_points(Vector2.ZERO, outer_r), face)
 	_draw_hex_outline(Vector2.ZERO, outer_r, Color(INK, 0.88), 2.6)
 
@@ -130,6 +130,8 @@ func _draw() -> void:
 			_draw_arrow(Vector2.ZERO, 1.0)
 		"brake":
 			_draw_brake(Vector2.ZERO)
+		"reverse":
+			_draw_reverse(Vector2.ZERO)
 		"nitro":
 			draw_nitro_bottle(self, mid, tilt - 0.36, 0.98, firing, charge >= 0.999)
 
@@ -153,6 +155,14 @@ func _draw_arrow(mid: Vector2, dir_x: float) -> void:
 	_round_seg(tail, tip, col, 8.0)
 	_round_seg(top, tip, col, 8.0)
 	_round_seg(bot, tip, col, 8.0)
+
+func _draw_reverse(mid: Vector2) -> void:
+	var col := INK
+	var asc := _font.get_ascent(34)
+	draw_string(_font, mid + Vector2(-24.0, asc * 0.36 - 5.0), "R", HORIZONTAL_ALIGNMENT_CENTER, 48.0, 34, col)
+	_round_seg(mid + Vector2(-10.0, 17.0), mid + Vector2(10.0, 17.0), col, 5.0)
+	_round_seg(mid + Vector2(-10.0, 17.0), mid + Vector2(-3.0, 12.0), col, 4.5)
+	_round_seg(mid + Vector2(-10.0, 17.0), mid + Vector2(-3.0, 22.0), col, 4.5)
 
 func _draw_brake(mid: Vector2) -> void:
 	var fg := PAPER if active else INK

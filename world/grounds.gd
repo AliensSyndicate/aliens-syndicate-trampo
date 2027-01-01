@@ -3,7 +3,6 @@ extends RefCounted
 # the one street where they share it with the cars, Rua 25 de Março. Also the doors of
 # the shops, and where there are more people than elsewhere. Runs with the map in memory,
 # in tools/streets.gd; the game only reads the result. See streets.gd, class Ground.
-const Ibirapuera = preload("ibirapuera/layout.gd")
 const Grid = preload("../net/grid.gd")
 const Soil = preload("soil.gd")
 const Plan = preload("city_plan.gd")
@@ -115,8 +114,6 @@ func roomy(p: Vector2,radius: float) -> bool:
 
 # Can somebody walk straight from one to the other?
 func clear(from: Vector2,to: Vector2,radius: float,kerb: float) -> bool:
-	if Ibirapuera.blocks_walk(from,to):
-		return false
 	var steps := ceili(from.distance_to(to))
 	var before := Soil.height(from)
 	for i in range(1,steps+1):

@@ -118,7 +118,7 @@ func run() -> void:
 	check(Vector2(car.position.x,car.position.z).distance_to(lowest)<20,"the lowest street is not a fall")
 	car.reset()
 	# From the ring road in the north, straight at the edge of the map.
-	var gate: Vector2 = graph.nodes[graph.edges.filter(func(e): return e.name=="Rua Três Rios")[0].to].at
+	var gate: Vector2 = graph.nodes[graph.edges.filter(func(e): return e.name=="Rua da Cantareira")[0].from].at
 	car.position = Plan.point(gate.x,gate.y)+Vector3.UP*0.3
 	car.rotation = Vector3.ZERO
 	for i in 800:

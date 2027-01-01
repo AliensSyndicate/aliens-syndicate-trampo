@@ -319,11 +319,12 @@ func takes_off(pace: float,dt: float) -> bool:
 		carry = maxf(climb,carry-GRAVITY*dt)
 	return pace>TAKEOFF and carry-climb>LIP
 
-func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
+func drive(dt: float, steer: float, brake: bool, nitro: bool, whip := 0.0, no_reverse := false, force_reverse := false) -> void:
 	if held:
 		steer = 0
 		brake = true
 		nitro = false
+		whip = 0
 		reversing = false
 		brake_hold = 0
 	pedal = brake
@@ -339,7 +340,14 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 	var grounded := (is_on_floor() or stuck) and not over
 	var leaving := false
 	over = false
-	if not brake:
+	if force_reverse:
+		brake = true
+		if grounded and speed < 0.1:
+			reversing = true
+			brake_hold = reverse_delay
+		elif not reversing:
+			brake_hold = 0
+	elif not brake or no_reverse:
 		brake_hold = 0
 		if speed < 0.1:
 			reversing = false
@@ -349,9 +357,12 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 			reversing = true
 	elif not reversing and speed >= 0.1:
 		brake_hold = 0
-	drift = grounded and not reversing and brake and absf(steer)>0.1 and speed>8
+	var whipping := grounded and not reversing and whip>0.0 and absf(steer)>0.1 and speed>8
+	var braking_drift := grounded and not reversing and brake and absf(steer)>0.1 and speed>8
+	drift = braking_drift or (whipping and whip>0.55)
 	lock = move_toward(lock,steer,data.reply*dt)
-	slide = move_toward(slide,1.0 if drift else 0.0,dt/(SLIDE_IN if drift else SLIDE_OUT))
+	var target_slide := maxf(1.0 if braking_drift else 0.0,whip if whipping else 0.0)
+	slide = move_toward(slide,target_slide,dt/(SLIDE_IN if target_slide>slide else SLIDE_OUT))
 	var planar := Vector3(velocity.x,0,velocity.z)
 	var turn := lerpf(data.turn_slow,data.turn_fast,clampf(speed/top_speed,0,1))
 	turn *= -1.0 if reversing else lerpf(1,1.4,slide)
@@ -364,6 +375,8 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 		rotation.y -= lock*turn*dt*response
 		var forward := basis.z if reversing else -basis.z
 		var target := top_speed*(NITRO if boost>0 else 1.0)
+		if whipping and not brake:
+			target *= lerpf(1.0,0.9,slide)
 		var pace := planar.length()
 		# It pulls hardest from a stop, and brakes hardest when it is about to.
 		var share := clampf(pace/target,0,1)
@@ -371,11 +384,11 @@ func drive(dt: float, steer: float, brake: bool, nitro: bool) -> void:
 		if pace>target:
 			rate = COAST
 		if reversing:
-			target = reverse_limit if brake else 0.0
-			rate = 5.0 if brake else braking
+			target = reverse_limit if brake and not no_reverse else 0.0
+			rate = 5.0 if brake and not no_reverse else braking
 		elif brake:
 			target = 0
-			rate = DRIFT_LOSS if drift else braking*lerpf(1.15,0.9,share)
+			rate = DRIFT_LOSS if braking_drift else braking*lerpf(1.15,0.9,share)
 		if reeling>0:
 			planar = slither(planar,forward,target,rate,dt)
 		else:
