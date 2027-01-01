@@ -44,15 +44,15 @@ const WET_RING := Color("8fb4d6")
 
 # Perfil real do tabuleiro do Viaduto do Chá medido na malha (x -> y do deck)
 const VIADUCT_POINTS := [
-	Vector2(-357.9, 8.89),
-	Vector2(-346.2, 9.46),
-	Vector2(-334.5, 9.44),
-	Vector2(-322.8, 8.87),
-	Vector2(-311.2, 8.01),
-	Vector2(-299.5, 7.15),
-	Vector2(-287.8, 6.29),
-	Vector2(-276.1, 5.42),
-	Vector2(-270.2, 5.00),
+	Vector2(-167.4, 16.38),
+	Vector2(-146.9, 16.26),
+	Vector2(-126.4, 16.14),
+	Vector2(-105.9, 16.01),
+	Vector2(-85.4, 15.89),
+	Vector2(-66.4, 15.72),
+	Vector2(-47.4, 15.55),
+	Vector2(-28.3, 15.39),
+	Vector2(-9.3, 15.22),
 ]
 
 var points := PackedVector3Array()
@@ -471,53 +471,46 @@ func seating_cubes() -> void:
 # --- pilares e arco Art Deco ESTRITAMENTE ABAIXO do Viaduto do Chá -----------
 
 func viaduct_arch() -> void:
-	# Alinha ao eixo real do Viaduto do Chá e limita toda altura a deck_y(x) - 0.72 m,
-	# para que NENHUM bloco apareça acima ou na frente do guarda-corpo verde do viaduto.
-	var z_arch := -11.8
+	# Alinha ao eixo REAL do Viaduto do Chá ((-167.4, 212.9) -> (-9.3, 190.8)) e limita
+	# toda altura a deck_y(x) - 0.72 m para ficar exatamente sob o tabuleiro do viaduto.
+	var p_start := Vector2(-128.0, 207.4)
+	var p_end := Vector2(-42.0, 195.3)
+	var along := (p_end - p_start).normalized()
+	var arch_yaw := atan2(along.x, along.y) - PI * 0.5
 	var segs := 18
-	var d_min := -22.0
-	var d_max := 14.0
-	# Dois pilares Art Deco escalonados sob a borda norte do viaduto
-	for d_pier: float in [d_min, d_max]:
-		var wp := Layout.to_world(d_pier, z_arch)
+	for wp: Vector2 in [p_start, p_end]:
 		var g_y := Relief.terrain(wp.x, wp.y)
 		var ceil_y := viaduct_deck_y(wp.x) - 0.72
 		var h := ceil_y - g_y
 		if h < 1.0:
 			continue
-		var yaw := Layout.yaw()
 		var base := Vector3(wp.x, g_y, wp.y)
-		box(base + Vector3.UP * (h * 0.5), Vector3(2.8, h, 2.2), ART_DECO, yaw)
-		box(base + Vector3.UP * (h * 0.44), Vector3(3.4, h * 0.88, 1.5), ART_DECO_D, yaw)
-		box(base + Vector3.UP * minf(0.8, h * 0.35), Vector3(3.8, minf(1.6, h * 0.7), 2.5), ART_DECO_D, yaw)
-	# Arco suave acompanhando a inclinação real do tabuleiro do Viaduto do Chá
+		box(base + Vector3.UP * (h * 0.5), Vector3(2.8, h, 2.2), ART_DECO, arch_yaw)
+		box(base + Vector3.UP * (h * 0.44), Vector3(3.4, h * 0.88, 1.5), ART_DECO_D, arch_yaw)
+		box(base + Vector3.UP * minf(0.8, h * 0.35), Vector3(3.8, minf(1.6, h * 0.7), 2.5), ART_DECO_D, arch_yaw)
 	var thick := 0.52
 	var half_z := 0.65
-	var yaw := Layout.yaw()
-	var b := Basis(Vector3.UP, yaw)
+	var side := Vector2(-along.y, along.x)
+	var n_front := Vector3(-side.x, 0.0, -side.y)
 	for i in segs:
 		var t0 := float(i) / segs
 		var t1 := float(i + 1) / segs
-		var d0 := lerpf(d_min + 1.2, d_max - 1.2, t0)
-		var d1 := lerpf(d_min + 1.2, d_max - 1.2, t1)
-		var wp0 := Layout.to_world(d0, z_arch)
-		var wp1 := Layout.to_world(d1, z_arch)
+		var wp0 := p_start.lerp(p_end, t0)
+		var wp1 := p_start.lerp(p_end, t1)
 		var top0 := viaduct_deck_y(wp0.x) - 0.75
 		var top1 := viaduct_deck_y(wp1.x) - 0.75
-		var arch0 := lerpf(Relief.terrain(wp0.x, wp0.y) + 1.4, top0 - thick, 0.35 + 0.65 * sin(t0 * PI))
-		var arch1 := lerpf(Relief.terrain(wp1.x, wp1.y) + 1.4, top1 - thick, 0.35 + 0.65 * sin(t1 * PI))
-		arch0 = minf(arch0, top0 - thick)
-		arch1 = minf(arch1, top1 - thick)
-		var f0 := Vector3(wp0.x, arch0, wp0.y) + b * Vector3(0, 0, -half_z)
-		var f1 := Vector3(wp1.x, arch1, wp1.y) + b * Vector3(0, 0, -half_z)
-		var f2 := Vector3(wp1.x, top1, wp1.y) + b * Vector3(0, 0, -half_z)
-		var f3 := Vector3(wp0.x, top0, wp0.y) + b * Vector3(0, 0, -half_z)
-		var b0 := Vector3(wp0.x, arch0, wp0.y) + b * Vector3(0, 0, half_z)
-		var b1 := Vector3(wp1.x, arch1, wp1.y) + b * Vector3(0, 0, half_z)
-		var b2 := Vector3(wp1.x, top1, wp1.y) + b * Vector3(0, 0, half_z)
-		var b3 := Vector3(wp0.x, top0, wp0.y) + b * Vector3(0, 0, half_z)
-		quad(f0, f1, f2, f3, ART_DECO, b * Vector3(0, 0, -1))
-		quad(b1, b0, b3, b2, ART_DECO, b * Vector3(0, 0, 1))
+		var arch0 := minf(lerpf(Relief.terrain(wp0.x, wp0.y) + 1.4, top0 - thick, 0.35 + 0.65 * sin(t0 * PI)), top0 - thick)
+		var arch1 := minf(lerpf(Relief.terrain(wp1.x, wp1.y) + 1.4, top1 - thick, 0.35 + 0.65 * sin(t1 * PI)), top1 - thick)
+		var f0 := Vector3(wp0.x, arch0, wp0.y) + n_front * half_z
+		var f1 := Vector3(wp1.x, arch1, wp1.y) + n_front * half_z
+		var f2 := Vector3(wp1.x, top1, wp1.y) + n_front * half_z
+		var f3 := Vector3(wp0.x, top0, wp0.y) + n_front * half_z
+		var b0 := Vector3(wp0.x, arch0, wp0.y) - n_front * half_z
+		var b1 := Vector3(wp1.x, arch1, wp1.y) - n_front * half_z
+		var b2 := Vector3(wp1.x, top1, wp1.y) - n_front * half_z
+		var b3 := Vector3(wp0.x, top0, wp0.y) - n_front * half_z
+		quad(f0, f1, f2, f3, ART_DECO, n_front)
+		quad(b1, b0, b3, b2, ART_DECO, -n_front)
 		quad(f3, f2, b2, b3, ART_DECO_D, Vector3.UP)
 		quad(b0, b1, f1, f0, ART_DECO_D, Vector3.DOWN)
 

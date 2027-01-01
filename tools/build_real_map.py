@@ -332,56 +332,60 @@ def build() -> None:
     add("Rua General Carneiro", "local", [(145.0, -310.0), (260.0, -100.0), (380.0, -210.0)])
 
     # 2. Eixo Central Norte-Sul (Prestes Maia / Senador Queirós / Cásper Líbero / Florêncio de Abreu)
-    add("Avenida Prestes Maia", "main", [(-330.0, -RING), (-330.0, -670.0), (-320.0, -510.0), (-260.0, -320.0), (-200.0, -170.0)], {"width": 17.5, "lanes": 5})
+    # Coordenadas reais de planta_local.json / trechos.csv (Vale do Anhangabaú fiel ao OSM & Street View).
+    add("Avenida Prestes Maia", "main", [(-330.0, -RING), (-330.0, -670.0), (-320.0, -510.0), (-260.0, -320.0), (-202.0, -222.0)], {"width": 17.5, "lanes": 5})
     add("Avenida Senador Queirós", "main", [(-620.0, -510.0), (-470.0, -510.0), (-320.0, -510.0), (-90.0, -490.0), (65.0, -490.0), (210.0, -700.0)], {"width": 16.0, "lanes": 4})
-    add("Avenida Cásper Líbero", "secondary", [(-620.0, -RING), (-620.0, -680.0), (-620.0, -510.0), (-490.0, -320.0), (-440.0, -220.0)], {"width": 13.0, "lanes": 4})
+    add("Avenida Cásper Líbero", "secondary", [(-620.0, -RING), (-620.0, -680.0), (-620.0, -510.0), (-490.0, -320.0), (-419.3, -261.8)], {"width": 13.0, "lanes": 4})
     add("Rua Paula Sousa", "local", [(-RING, -680.0), (-620.0, -680.0), (-330.0, -670.0), (-160.0, -690.0), (-20.0, -690.0), (210.0, -700.0)])
-    # 3) Remove duplicate Vinte e Cinco x Prestes Maia/Senador Queirós and keep clean real connections
-    add("Rua Florêncio de Abreu", "secondary", [(-330.0, -670.0), (-200.0, -580.0), (-110.0, -390.0), (-35.0, -220.0)], {})
+    add("Rua Florêncio de Abreu", "secondary", [(-330.0, -670.0), (-200.0, -580.0), (-110.0, -390.0), (-102.7, -271.0)], {})
     add("Rua Washington Luís", "cross", [(-470.0, -510.0), (-470.0, -390.0), (-110.0, -390.0)])
     add("Rua Aurora", "cross", [(-RING, -330.0), (-620.0, -330.0), (-490.0, -320.0), (-260.0, -320.0)])
-    add("Rua dos Timbiras", "cross", [(-RING, -220.0), (-620.0, -220.0), (-440.0, -220.0)])
+    add("Rua dos Timbiras", "cross", [(-RING, -220.0), (-620.0, -220.0), (-419.3, -261.8)])
     add("Rua Santa Ifigênia", "local", [(-620.0, -510.0), (-620.0, -330.0), (-620.0, -220.0), (-620.0, -70.0)])
-    add("Rua Brigadeiro Tobias", "local", [(-440.0, -220.0), (-420.0, -70.0)])
-    add("Rua do Seminário", "cross", [(-420.0, -70.0), (-340.0, -170.0), (-200.0, -170.0)])
+    add("Rua Brigadeiro Tobias", "local", [(-419.3, -261.8), (-420.0, -70.0)])
+    add("Rua do Seminário", "cross", [(-419.3, -261.8), (-299.4, -184.0), (-202.0, -222.0)])
 
-    # 3. Oeste / República / Anhangabaú / Consolação
+    # 3. Oeste / República / Anhangabaú / Praça Ramos / Consolação (traçados reais planta_local.json)
     add("Avenida Rio Branco", "main", [(-RING, -70.0), (-620.0, -70.0), (-420.0, -70.0)], {"width": 15.0, "lanes": 4})
-    add("Avenida Ipiranga", "main", [(-620.0, -70.0), (-620.0, 125.0), (-620.0, 290.0), (-620.0, 440.0), (-620.0, 560.0), (-620.0, SEAM_Z)], {"width": 16.0, "lanes": 4})
-    add("Avenida São João", "main", [(-RING, 125.0), (-620.0, 125.0), (-420.0, 125.0), (-260.0, 125.0), (-145.0, 80.0), (25.0, 20.0)], {"width": 14.0, "lanes": 4})
+    add("Avenida Ipiranga", "main", [(-620.0, -70.0), (-611.9, 59.7), (-616.0, 175.0), (-620.0, 290.0), (-620.0, 440.0), (-620.0, 560.0), (-620.0, SEAM_Z)], {"width": 16.0, "lanes": 4})
+    add("Avenida São João", "main", [(-RING, 125.0), (-611.9, 59.7), (-438.1, 10.2), (-365.7, -10.5), (-179.3, -59.0), (-59.1, -100.2), (22.9, -105.9)], {"width": 14.0, "lanes": 4})
     add("Avenida Vieira de Carvalho", "cross", [(-RING, 290.0), (-620.0, 290.0)])
     add("Avenida São Luís", "main", [(-620.0, 440.0), (-450.0, 510.0), (-315.0, 575.0)], {"width": 14.0, "lanes": 4})
     add("Rua do Arouche", "cross", [(-RING, 440.0), (-620.0, 440.0)])
     add("Rua Bento Freitas", "local", [(-RING, 560.0), (-740.0, 560.0), (-620.0, 560.0)])
     add("Rua Araújo", "cross", [(-740.0, 560.0), (-740.0, SEAM_Z)])
     add("Rua Major Sertório", "local", [(-740.0, 440.0), (-740.0, 560.0)])
-    add("Rua Vinte e Quatro de Maio", "shopping", [(-620.0, 125.0), (-420.0, 125.0)])  # already covered? avoid overlap -> shift slightly
-    # Remove duplicate segment by replacing with parallel real offset
-    streets.pop()
-    add("Rua Vinte e Quatro de Maio", "shopping", [(-620.0, 210.0), (-435.0, 210.0), (-265.0, 210.0)])
-    add("Rua Barão de Itapetininga", "shopping", [(-620.0, 290.0), (-435.0, 290.0), (-265.0, 290.0)])
-    add("Rua Sete de Abril", "shopping", [(-620.0, 380.0), (-435.0, 380.0), (-265.0, 380.0)])
-    add("Rua Dom José de Barros", "shopping", [(-435.0, 125.0), (-435.0, 210.0), (-435.0, 290.0), (-435.0, 380.0)])
-    add("Rua Conselheiro Crispiniano", "secondary", [(-420.0, -70.0), (-330.0, 125.0), (-265.0, 210.0)])
-    add("Rua Coronel Xavier de Toledo", "secondary", [(-265.0, 210.0), (-265.0, 290.0), (-265.0, 380.0), (-315.0, 575.0)])
+    add("Rua Vinte e Quatro de Maio", "shopping", [(-616.0, 175.0), (-435.0, 210.0), (-311.5, 117.7)])
+    add("Rua Barão de Itapetininga", "shopping", [(-620.0, 290.0), (-435.0, 290.0), (-290.5, 230.9)])
+    add("Rua Sete de Abril", "shopping", [(-620.0, 380.0), (-435.0, 380.0), (-168.6, 406.8)])
+    add("Rua Dom José de Barros", "shopping", [(-438.1, 10.2), (-435.0, 210.0), (-435.0, 290.0), (-435.0, 380.0)])
+    add("Rua Conselheiro Crispiniano", "secondary", [(-420.0, -70.0), (-365.7, -10.5), (-311.5, 117.7)])
+    # Praça Ramos de Azevedo em volta do Theatro Municipal (-263.3, 171.5)
+    add("Praça Ramos de Azevedo", "secondary", [(-148.4, 85.6), (-231.1, 102.2), (-311.5, 117.7), (-290.5, 230.9), (-220.3, 219.2)])
+    # Rua Dr. Falcão Filho (real, logo ao sul do Viaduto do Chá / Shopping Light, entre Xavier de Toledo e Formosa)
+    add("Rua Doutor Falcão Filho", "local", [(-215.9, 254.0), (-120.1, 237.8)])
+    add("Rua Coronel Xavier de Toledo", "secondary", [(-220.3, 219.2), (-215.9, 254.0), (-168.6, 406.8), (-259.1, 555.7)])
     add("Rua da Consolação", "main", [(-315.0, 575.0), (-315.0, SEAM_Z)], {"width": 16.0, "lanes": 4})
-    add("Rua Quirino de Andrade", "cross", [(-265.0, 380.0), (-145.0, 415.0), (15.0, 455.0)])
-    add("Rua Formosa", "local", [(-115.0, -97.5), (-100.0, 64.1), (-100.0, 230.0), (-100.0, 426.25)])
-    add("Avenida Nove de Julho", "main", [(-145.0, 415.0), (-145.0, 550.0)], {"width": 17.5, "lanes": 5})
-    add("Rua Álvaro de Carvalho", "local", [(-315.0, 575.0), (-145.0, 550.0)])
-    add("Rua Santo Antônio", "local", [(-45.0, 455.0), (-45.0, SEAM_Z)])
+    add("Rua Doutor Bráulio Gomes", "local", [(-315.0, 575.0), (-259.1, 555.7)])
+    add("Rua Quirino de Andrade", "cross", [(-168.6, 406.8), (-145.0, 450.0), (-37.3, 436.1)])
+    # Rua Formosa na borda oeste real do Vale do Anhangabaú (sob o Viaduto do Chá, lvl=1)
+    add("Rua Formosa", "local", [(-179.3, -59.0), (-148.4, 85.6), (-127.9, 194.5), (-120.1, 237.8), (-94.6, 363.3), (-37.3, 436.1)])
+    add("Avenida Nove de Julho", "main", [(-145.0, 450.0), (-145.0, 550.0)], {"width": 17.5, "lanes": 5})
+    add("Rua Álvaro de Carvalho", "local", [(-259.1, 555.7), (-145.0, 550.0)])
+    add("Rua Santo Antônio", "local", [(-37.3, 436.1), (-45.0, SEAM_Z)])
 
     # 4. Centro Histórico / São Bento / Patriarca / Sé / Liberdade / Bandeira / 23 de Maio
     add("Ladeira Porto Geral", "shopping", [(40.0, -310.0), (145.0, -310.0)], {"grade": 0.14})
-    # Impostômetro (116.7, -89.7) fica entre Boa Vista e Quinze de Novembro — ligar Rua Álvares Penteado!
     add("Rua Álvares Penteado", "shopping", [(25.0, 20.0), (120.0, -120.0)])
-    add("Rua São Bento", "shopping", [(-35.0, -220.0), (25.0, 20.0), (55.0, 150.0), (110.0, 310.0)])
-    add("Rua Boa Vista", "secondary", [(-35.0, -220.0), (120.0, -120.0), (260.0, -100.0), (420.0, 50.0)])
-    add("Rua Líbero Badaró", "secondary", [(-200.0, -170.0), (-30.0, -25.0), (-35.0, 200.0), (15.0, 320.0), (15.0, 455.0)])
+    add("Rua São Bento", "shopping", [(-102.7, -271.0), (-72.6, -225.6), (22.9, -105.9), (25.0, 20.0), (108.4, 138.7), (123.1, 180.3), (110.0, 310.0)])
+    add("Rua Boa Vista", "secondary", [(22.9, -105.9), (120.0, -120.0), (260.0, -100.0), (420.0, 50.0)])
+    # Rua Líbero Badaró na encosta leste real do Vale do Anhangabaú
+    add("Rua Líbero Badaró", "secondary", [(-59.1, -100.2), (-19.3, 24.7), (33.4, 171.6), (48.0, 215.0), (110.0, 310.0)])
     add("Rua Quinze de Novembro", "shopping", [(25.0, 20.0), (240.0, 40.0), (420.0, 50.0)])
-    add("Rua Direita", "shopping", [(55.0, 150.0), (240.0, 155.0), (420.0, 150.0)])
-    add("Rua José Bonifácio", "shopping", [(-35.0, 200.0), (110.0, 225.0), (240.0, 240.0), (420.0, 245.0)])
-    add("Rua Riachuelo", "cross", [(15.0, 320.0), (110.0, 310.0), (265.0, 345.0), (420.0, 345.0)])
+    add("Rua Direita", "shopping", [(123.1, 180.3), (240.0, 155.0), (420.0, 150.0)])
+    add("Praça do Patriarca", "shopping", [(33.4, 171.6), (108.4, 138.7)])
+    add("Rua José Bonifácio", "shopping", [(48.0, 215.0), (110.0, 225.0), (240.0, 240.0), (420.0, 245.0)])
+    add("Rua Riachuelo", "cross", [(110.0, 310.0), (265.0, 345.0), (420.0, 345.0)])
     add("Rua São Francisco", "cross", [(110.0, 310.0), (15.0, 455.0)])
     add("Rua Benjamim Constant", "cross", [(265.0, 345.0), (420.0, 150.0)])
     add("Rua Roberto Simonsen", "cross", [(420.0, 50.0), (620.0, 50.0), (RING, 50.0)])
@@ -399,19 +403,22 @@ def build() -> None:
     add("Rua Galvão Bueno", "cross", [(685.0, 520.0), (775.0, 540.0), (795.0, SEAM_Z)])
     add("Rua dos Estudantes", "local", [(775.0, 460.0), (805.0, 540.0), (RING, 540.0)])
     add("Avenida da Liberdade", "main", [(560.0, 345.0), (585.0, 520.0), (685.0, 520.0)], {"width": 15.0, "lanes": 4})
-    add("Avenida Vinte e Três de Maio", "main", [(15.0, 455.0), (240.0, 520.0), (415.0, 560.0), (535.0, SEAM_Z)], {"width": 21.0, "lanes": 6})
+    add("Avenida Vinte e Três de Maio", "main", [(-37.3, 436.1), (15.0, 455.0), (240.0, 520.0), (415.0, 560.0), (535.0, SEAM_Z)], {"width": 21.0, "lanes": 6})
     add("Avenida Brigadeiro Luís Antônio", "main", [(415.0, 560.0), (415.0, SEAM_Z)], {"width": 14.0, "lanes": 4})
     add("Rua Maria Paula", "secondary", [(240.0, 520.0), (350.0, 450.0), (420.0, 345.0)])
     add("Rua Santo Amaro", "local", [(115.0, 485.0), (115.0, SEAM_Z)])
 
-    # --- F) ESTRUTURAS EM DESNÍVEL (Túneis e Viadutos reais!) ---
+    # --- F) ESTRUTURAS EM DESNÍVEL (Túneis e Viadutos REAIS de planta_local.json!) ---
     structures: List[Tuple[str, str, List[Point], dict]] = [
-        ("Túnel São João Paulo II", "tunnel", [(-200.0, -170.0), (-210.0, 15.0), (-190.0, 220.0), (-145.0, 415.0)],
+        # Túnel São João Paulo II: corre sob o Vale do Anhangabaú, Av. São João e Viaduto do Chá!
+        ("Túnel São João Paulo II", "tunnel", [(-202.0, -222.0), (-155.0, -35.0), (-105.0, 145.0), (-74.0, 230.0), (-37.3, 436.1)],
          {"open": [95.0, 85.0], "grade": 0.125}),
         ("Túnel Nove de Julho", "tunnel", [(-145.0, 550.0), (-145.0, 710.0), (-95.0, y_on_line(santos_line, -95.0))],
          {"open": [85.0, 38.0], "grade": 0.15}),
-        ("Viaduto do Chá", "viaduct", [(-265.0, 210.0), (-35.0, 200.0)], {"width": 10.5, "lanes": 3}),
-        ("Viaduto Santa Ifigênia", "viaduct", [(-440.0, -220.0), (-35.0, -220.0)], {"width": 8.0, "lanes": 2}),
+        # Viaduto do Chá (real OSM: conecta Praça Ramos / Xavier de Toledo à Praça do Patriarca / Líbero Badaró)
+        ("Viaduto do Chá", "viaduct", [(-220.3, 219.2), (-158.7, 211.8), (4.6, 188.9), (33.4, 171.6)], {"width": 11.5, "lanes": 3}),
+        # Viaduto Santa Ifigênia (real OSM: conecta Cásper Líbero / Brigadeiro Tobias ao Largo São Bento)
+        ("Viaduto Santa Ifigênia", "viaduct", [(-419.3, -261.8), (-351.4, -266.1), (-115.5, -267.2), (-102.7, -271.0)], {"width": 8.0, "lanes": 2}),
     ]
 
     # Save SVG preview

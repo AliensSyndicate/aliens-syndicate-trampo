@@ -69,7 +69,7 @@ static func isolated_stalls() -> Array[Dictionary]:
 	var specs := [
 		["iso_se", KIND_BANANA, Vector2(476.0, 162.0), 1.35, "uncle", "Praça da Sé"],
 		["iso_paulista", KIND_ORANGE, Vector2(-151.6, 754.4), 0.0, "clerk", "MASP / Paulista"],
-		["iso_anhangabau", KIND_APPLE, Vector2(-120.0, 32.0), -1.45, "grandma", "Vale do Anhangabaú"],
+		["iso_anhangabau", KIND_APPLE, Vector2(-92.0, 50.0), -1.45, "grandma", "Vale do Anhangabaú"],
 		["iso_largo_sf", KIND_MIXED, Vector2(95.0, 325.0), 0.0, "director", "Largo São Francisco"],
 	]
 	var out: Array[Dictionary] = []

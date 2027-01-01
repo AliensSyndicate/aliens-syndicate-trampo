@@ -8,26 +8,67 @@ extends Node3D
 const Relief = preload("../city_relief.gd")
 const BreakableProps = preload("../breakable_props.gd")
 
-const CENTER_Z := 688.10678
 const HALF_ROAD := 12.0
-const WALK_N_Z := 672.2
-const WALK_S_Z := 703.6
 const SEEN := 280.0
 const SEEN_FAR := 650.0
 
-# Cruzamentos no lado norte da Paulista: [x_centro, meia_largura_livre]
-const JUNCTIONS := [
-	[-696.1, 14.0],
-	[-600.0, 14.5],
-	[-515.0, 12.5],
-	[-302.0, 12.5],
-	[-205.0, 12.5],
-	[10.0, 12.5],
-	[100.0, 16.0],
-	[335.0, 14.5],
-	[512.0, 18.0],
-	[696.1, 14.0],
+# Traçado real da Avenida Paulista (espelha paulista_z() em city_roads.gdshader)
+const AXIS := [
+	Vector2(-855.0, 744.10),
+	Vector2(-737.4, 747.50),
+	Vector2(-657.0, 754.39),
+	Vector2(-576.1, 758.20),
+	Vector2(-500.4, 760.80),
+	Vector2(-395.3, 764.42),
+	Vector2(-311.6, 767.30),
+	Vector2(-230.5, 770.09),
+	Vector2(-57.9, 772.73),
+	Vector2(50.8, 772.97),
+	Vector2(175.1, 773.24),
+	Vector2(296.7, 773.51),
+	Vector2(449.8, 773.85),
+	Vector2(584.1, 768.80),
+	Vector2(636.5, 766.39),
+	Vector2(726.1, 762.27),
+	Vector2(855.0, 759.90),
 ]
+
+# Cruzamentos reais da Avenida Paulista: [x_centro, meia_largura_livre]
+const JUNCTIONS := [
+	[-737.4, 12.0], # Rua da Consolação
+	[-657.0, 8.5],  # Rua Bela Cintra
+	[-576.1, 9.0],  # Rua Haddock Lobo
+	[-500.4, 10.5], # Rua Augusta
+	[-395.3, 8.5],  # Rua Frei Caneca
+	[-311.6, 8.5],  # Al. Ministro Rocha Azevedo
+	[-230.5, 8.5],  # Rua Peixoto Gomide
+	[-57.9, 8.5],   # Rua Itapeva
+	[50.8, 8.5],    # Rua Pamplona
+	[175.1, 8.5],   # Alameda Campinas
+	[296.7, 8.5],   # Al. Joaquim Eugênio de Lima
+	[449.8, 11.5],  # Av. Brigadeiro Luís Antônio
+	[584.1, 8.5],   # Rua Maria Figueiredo
+	[636.5, 8.5],   # Rua Teixeira da Silva
+	[726.1, 8.5],   # Rua Leôncio de Carvalho
+]
+
+static func center_z(x: float) -> float:
+	if x <= AXIS[0].x:
+		return AXIS[0].y
+	for i in AXIS.size() - 1:
+		var a: Vector2 = AXIS[i]
+		var b: Vector2 = AXIS[i + 1]
+		if x <= b.x:
+			return lerpf(a.y, b.y, (x - a.x) / (b.x - a.x))
+	return AXIS[-1].y
+
+static func slope_z(x: float) -> float:
+	for i in AXIS.size() - 1:
+		var a: Vector2 = AXIS[i]
+		var b: Vector2 = AXIS[i + 1]
+		if x <= b.x:
+			return (b.y - a.y) / (b.x - a.x)
+	return 0.0
 
 # Paleta vibrante inspirada nas referências da Avenida Paulista
 const STEEL := Color("2b3038")
@@ -96,15 +137,16 @@ func _process(delta: float) -> void:
 		var dir: float = c.dir
 		var speed: float = c.speed
 		var x: float = c.x + dir * speed * delta
-		if x > 665.0:
-			x = -665.0
-		elif x < -665.0:
-			x = 665.0
+		if x > 835.0:
+			x = -835.0
+		elif x < -835.0:
+			x = 835.0
 		c.x = x
-		var z := CENTER_Z + (0.68 if dir > 0.0 else -0.68)
+		var z := center_z(x) + (0.68 if dir > 0.0 else -0.68)
 		var y := Relief.terrain(x, z) + 0.04
+		var sz := slope_z(x)
 		node.position = Vector3(x, y, z)
-		node.rotation.y = (PI * 0.5) if dir > 0.0 else (-PI * 0.5)
+		node.rotation.y = atan2(dir, dir * sz)
 		# Leve balanço de pedalada
 		node.rotation.z = sin(Time.get_ticks_msec() * 0.008 + c.phase) * 0.04
 
@@ -261,46 +303,49 @@ func build_median_planters() -> void:
 		if span < 8.0:
 			continue
 		for side: float in [-1.0, 1.0]:
-			var z := CENTER_Z + side * 1.62
-			# Guia baixa de concreto nos cantos dos trechos (visual, não trava o carro)
-			var mid_x := (x0 + x1) * 0.5
-			var y := Relief.terrain(mid_x, z)
 			var segs := maxi(1, ceili(span / 12.0))
 			for s in segs:
 				var sx0 := lerpf(x0, x1, float(s) / segs)
 				var sx1 := lerpf(x0, x1, float(s + 1) / segs)
-				var y0 := Relief.terrain(sx0, z)
-				var y1 := Relief.terrain(sx1, z)
-				var p0 := Vector3(sx0, (y0 + y1) * 0.5 + 0.04, z)
+				var sz0 := center_z(sx0) + side * 1.62
+				var sz1 := center_z(sx1) + side * 1.62
+				var y0 := Relief.terrain(sx0, sz0)
+				var y1 := Relief.terrain(sx1, sz1)
+				var p0 := Vector3((sx0 + sx1) * 0.5, (y0 + y1) * 0.5 + 0.04, (sz0 + sz1) * 0.5)
 				var dx := sx1 - sx0
 				var dy := y1 - y0
-				var seg_len := sqrt(dx * dx + dy * dy) + 0.08
-				var tilt := atan2(dy, dx)
-				add_box(p0, Vector3(seg_len, 0.24, 0.44), CONC, Basis(Vector3.BACK, tilt))
+				var dz := sz1 - sz0
+				var seg_len := sqrt(dx * dx + dy * dy + dz * dz) + 0.08
+				var yaw := -atan2(dz, dx)
+				var tilt := atan2(dy, sqrt(dx * dx + dz * dz))
+				add_box(p0, Vector3(seg_len, 0.24, 0.44), CONC, Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, tilt))
 			# Arbustos baixos estilizados ancorados no terreno real (nunca flutuam em ladeiras)
 			var bx := x0 + 1.8
 			while bx < x1 - 1.6:
+				var z := center_z(bx) + side * 1.62
 				var by := Relief.terrain(bx, z)
 				var h := luck.randf_range(0.42, 0.62)
 				var w := luck.randf_range(1.9, 2.9)
 				var col: Color = SHRUB[luck.randi() % SHRUB.size()]
 				var col_top: Color = SHRUB[2]
+				var turn := Basis(Vector3.UP, -atan2(slope_z(bx), 1.0))
 				var from := points.size()
-				add_box(Vector3(bx, by + 0.08 + h * 0.36, z), Vector3(w, h, 0.46), col)
-				add_box(Vector3(bx, by + 0.10 + h * 0.72, z), Vector3(w * 0.72, h * 0.32, 0.38), col_top)
+				add_box(Vector3(bx, by + 0.08 + h * 0.36, z), Vector3(w, h, 0.46), col, turn)
+				add_box(Vector3(bx, by + 0.10 + h * 0.72, z), Vector3(w * 0.72, h * 0.32, 0.38), col_top, turn)
 				own(from, Vector3(bx, by, z), w * 0.4, h, 20.0, SEEN, false)
 				bx += luck.randf_range(2.2, 3.3)
 
 # --- postes modernos duplos e pórticos de semáforo ----------------------------
 
 func build_lamps_and_signals() -> void:
-	var x := -668.0
-	while x < 668.0:
+	var x := -838.0
+	while x < 838.0:
 		if not in_junction(x, 4.0):
+			var cz := center_z(x)
 			# Postes na calçada norte e sul
-			for z: float in [675.2, 701.0]:
+			for side: float in [-1.0, 1.0]:
+				var z := cz + side * 12.9
 				var p := foot(x, z)
-				var side := -1.0 if z < CENTER_Z else 1.0
 				var from := points.size()
 				add_cyl(p, 0.14, 0.10, 7.6, 6, STEEL)
 				add_box(p + Vector3(0, 7.6, -side * 1.15), Vector3(0.18, 0.16, 2.4), STEEL)
@@ -309,7 +354,7 @@ func build_lamps_and_signals() -> void:
 				own(from, p, 0.3, 7.6, 180.0, SEEN, false)
 			# Poste baixo duplo no canteiro central (como imagens 2 e 3)
 			if int(roundi(x)) % 56 == 0:
-				var mp := foot(x, CENTER_Z - 1.62)
+				var mp := foot(x, cz - 1.62)
 				var from := points.size()
 				add_cyl(mp, 0.11, 0.08, 6.2, 6, STEEL_L)
 				add_box(mp + Vector3(0, 6.2, 0), Vector3(0.18, 0.14, 2.0), STEEL_L)
@@ -318,10 +363,10 @@ func build_lamps_and_signals() -> void:
 				own(from, mp, 0.3, 6.2, 150.0, SEEN, false)
 		x += 28.0
 
-	# Pórticos de semáforo nos principais cruzamentos (como imagem 1)
-	for jx: float in [-600.0, -515.0, -302.0, -205.0, 100.0, 335.0]:
-		var sx := jx - 13.0
-		var sz := 675.4
+	# Pórticos de semáforo nos principais cruzamentos reais
+	for info in [[-737.4, 15.0], [-500.4, 13.5], [-230.5, 11.5], [50.8, 11.5], [449.8, 14.5], [636.5, 11.5]]:
+		var sx: float = info[0] - info[1]
+		var sz := center_z(sx) - 12.7
 		var p := foot(sx, sz)
 		var from := points.size()
 		add_cyl(p, 0.18, 0.14, 6.1, 6, STEEL)
@@ -336,17 +381,18 @@ func build_lamps_and_signals() -> void:
 # --- balizadores do MASP, abrigos de ônibus e bancas listradas -----------------
 
 func build_masp_bollards() -> void:
-	var x := -430.0
-	while x <= -360.0:
-		var p := foot(x, 675.1)
+	# MASP real: (-151.5, 725.5, 72×44) -> vão livre x = -186..-117
+	var x := -186.0
+	while x <= -117.0:
+		var p := foot(x, center_z(x) - 13.0)
 		add_box(p + Vector3(0, 0.45, 0), Vector3(0.68, 0.9, 0.68), CONC)
 		add_box(p + Vector3(0, 0.92, 0), Vector3(0.74, 0.08, 0.74), Color("e0dacd"))
 		x += 5.0
 
 func build_bus_shelters() -> void:
-	for info in [[-555.0, 674.3, 1.0], [-145.0, 674.3, 1.0], [-455.0, 701.8, -1.0], [210.0, 701.8, -1.0]]:
+	for info in [[-615.0, -13.8, 1.0], [-270.0, -13.8, 1.0], [115.0, -13.8, 1.0], [-448.0, 13.7, -1.0], [235.0, 13.7, -1.0], [678.0, 13.7, -1.0]]:
 		var sx: float = info[0]
-		var sz: float = info[1]
+		var sz := center_z(sx) + float(info[1])
 		var side: float = info[2]
 		var p := foot(sx, sz)
 		var from := points.size()
@@ -358,11 +404,12 @@ func build_bus_shelters() -> void:
 		own(from, p, 2.2, 2.8, 250.0)
 
 func build_kiosks() -> void:
-	for info in [[-575.0, 704.2], [-330.0, 670.5], [275.0, 670.5]]:
-		var p := foot(info[0], info[1])
+	for info in [[-610.0, 16.2], [-460.0, -16.8], [235.0, -16.8], [492.0, 16.2]]:
+		var kx: float = info[0]
+		var p := foot(kx, center_z(kx) + float(info[1]))
 		var from := points.size()
 		add_box(p + Vector3(0, 1.15, 0), Vector3(3.4, 2.3, 2.4), WHITE)
-		# Toldo listrado vermelho e branco (como imagem 1)
+		# Toldo listrado vermelho e branco
 		for i in 7:
 			var col := RED_ANT if i % 2 == 0 else WHITE
 			add_box(p + Vector3(-1.5 + i * 0.5, 2.48, 0), Vector3(0.5, 0.42, 2.8), col)
@@ -372,17 +419,18 @@ func build_kiosks() -> void:
 # --- árvores e jacarandás nas calçadas amplas ---------------------------------
 
 func build_sidewalk_trees() -> void:
-	var x := -675.0
-	while x < 675.0:
+	var x := -835.0
+	while x < 835.0:
 		if not in_junction(x, 6.0):
-			# Calçada norte: evita vão livre do MASP (-434..-356), Gazeta (22..78) e Estação Brigadeiro (118..150)
-			var skip_n := (x > -436.0 and x < -354.0) or (x > 20.0 and x < 80.0) or (x > 116.0 and x < 152.0)
+			var cz := center_z(x)
+			# Calçada norte: evita Méqui 1000 (-367..-321), MASP (-190..-113), FIESP (-40..9), Gazeta (330..385), Metrô Brigadeiro (518..552)
+			var skip_n := (x > -367.0 and x < -321.0) or (x > -190.0 and x < -113.0) or (x > -40.0 and x < 9.0) or (x > 330.0 and x < 385.0) or (x > 518.0 and x < 552.0)
 			if not skip_n and luck.randf() > 0.25:
-				_street_tree(x, 674.1, luck.randf() < 0.24)
-			# Calçada sul: evita acessos frontais de Conjunto Nacional, Méqui 1000, FIESP
-			var skip_s := (x > -646.0 and x < -584.0) or (x > -526.0 and x < -474.0) or (x > -274.0 and x < -226.0)
+				_street_tree(x, cz - 14.2, luck.randf() < 0.24)
+			# Calçada sul: evita Conjunto Nacional / Metrô Consolação (-565..-508) e Metrô Trianon-MASP (-6..12)
+			var skip_s := (x > -565.0 and x < -508.0) or (x > -6.0 and x < 12.0)
 			if not skip_s and luck.randf() > 0.20:
-				_street_tree(x, 702.6, luck.randf() < 0.22)
+				_street_tree(x, cz + 14.6, luck.randf() < 0.22)
 		x += 22.0
 
 func _street_tree(x: float, z: float, jacaranda: bool) -> void:
@@ -401,29 +449,31 @@ func _street_tree(x: float, z: float, jacaranda: bool) -> void:
 # --- Parque Trianon (lado sul, exatamente em frente ao MASP) ------------------
 
 func build_trianon_park() -> void:
-	# Gradil de ferro e pilares de pedra em frente ao Trianon (-424..-364, z=707.1)
-	var y0 := Relief.terrain(-394.0, 707.2)
+	# Parque Trianon real: (-185.7, 818.0, 60×30) -> x: -215.7..-155.7, z: 803..833 (sul da Paulista, em frente ao MASP)
+	var cx := -185.7
+	var z_front := 803.2
+	var y0 := Relief.terrain(cx, z_front)
 	# Gramado contínuo e passeio do Parque Trianon (ancorado sem fresta)
-	add_box(Vector3(-394.0, y0 - 0.35, 722.0), Vector3(64.0, 0.9, 30.0), Color("3c7834"))
-	add_box(Vector3(-394.0, y0 + 0.12, 718.0), Vector3(6.5, 0.24, 22.0), Color("c7bba6"))
-	for seg in [[-424.0, -398.5], [-389.5, -364.0]]:
+	add_box(Vector3(cx, y0 - 0.35, 818.0), Vector3(60.0, 0.9, 30.0), Color("3c7834"))
+	add_box(Vector3(cx, y0 + 0.12, 814.0), Vector3(6.5, 0.24, 22.0), Color("c7bba6"))
+	for seg in [[cx - 30.0, cx - 4.5], [cx + 4.5, cx + 30.0]]:
 		var mx: float = (seg[0] + seg[1]) * 0.5
 		var w: float = seg[1] - seg[0]
-		add_box(Vector3(mx, y0 + 0.35, 707.2), Vector3(w, 0.7, 0.45), CONC)
-		add_box(Vector3(mx, y0 + 1.9, 707.2), Vector3(w, 0.1, 0.1), FENCE)
-		add_box(Vector3(mx, y0 + 0.85, 707.2), Vector3(w, 0.1, 0.1), FENCE)
+		add_box(Vector3(mx, y0 + 0.35, z_front), Vector3(w, 0.7, 0.45), CONC)
+		add_box(Vector3(mx, y0 + 1.9, z_front), Vector3(w, 0.1, 0.1), FENCE)
+		add_box(Vector3(mx, y0 + 0.85, z_front), Vector3(w, 0.1, 0.1), FENCE)
 		var bx: float = seg[0]
 		while bx <= seg[1]:
-			add_box(Vector3(bx, y0 + 1.38, 707.2), Vector3(0.08, 1.25, 0.08), FENCE)
+			add_box(Vector3(bx, y0 + 1.38, z_front), Vector3(0.08, 1.25, 0.08), FENCE)
 			bx += 0.9
 	# Pilares do portão central
-	for px: float in [-398.5, -389.5]:
-		add_box(Vector3(px, y0 + 1.8, 707.2), Vector3(0.95, 3.6, 0.95), CONC)
-		add_box(Vector3(px, y0 + 3.7, 707.2), Vector3(1.2, 0.28, 1.2), Color("e6ded0"))
+	for px: float in [cx - 4.5, cx + 4.5]:
+		add_box(Vector3(px, y0 + 1.8, z_front), Vector3(0.95, 3.6, 0.95), CONC)
+		add_box(Vector3(px, y0 + 3.7, z_front), Vector3(1.2, 0.28, 1.2), Color("e6ded0"))
 	# Mata tropical densa do Parque Trianon (árvores altas + palmeiras)
-	var tx := -422.0
-	while tx <= -366.0:
-		for tz: float in [712.5, 720.0, 728.0]:
+	var tx := cx - 26.0
+	while tx <= cx + 26.0:
+		for tz: float in [808.5, 816.0, 824.5]:
 			var ox := tx + luck.randf_range(-2.2, 2.2)
 			var oz := tz + luck.randf_range(-2.0, 2.0)
 			var p := foot(ox, oz)
@@ -454,9 +504,9 @@ func _palm(x: float, z: float, h: float) -> void:
 # --- Estação Brigadeiro (pavilhão de vidro + placa + escadas rolantes) --------
 
 func build_brigadeiro_station() -> void:
-	# Posicionada na borda interna da calçada norte ampla, logo após a Av. Brigadeiro Luís Antônio (x=100)
-	var cx := 134.0
-	var cz := 670.4
+	# Estação Brigadeiro real: marco em (534.6, 737.7) -> pavilhão na calçada norte da Paulista
+	var cx := 534.6
+	var cz := center_z(cx) - 16.8
 	var base := foot(cx, cz)
 	var w := 18.0
 	var d := 3.8
@@ -498,8 +548,8 @@ func build_brigadeiro_station() -> void:
 	add_box(base + Vector3(0, 0.62, d * 0.5 + 1.05), Vector3(w, 0.07, 0.07), Color("1f242b"))
 
 	# Jacarandás roxos vibrantes ao lado da Estação Brigadeiro (sem invadir a boca oeste)
-	_street_tree(148.5, 670.4, true)
-	_street_tree(115.5, 670.2, true)
+	_street_tree(cx + 13.5, cz, true)
+	_street_tree(cx - 14.5, cz - 0.2, true)
 
 	# Vidro azulado translúcido separado
 	var glass_mat := StandardMaterial3D.new()
@@ -598,9 +648,11 @@ func _stamp_text(img: Image, txt: String, x0: int, y0: int, scale: int, col: Col
 # --- torres de TV vermelhas e brancas no horizonte da Paulista ----------------
 
 func build_skyline_antennas() -> void:
-	# Silhuetas icônicas além da Gazeta (como em todas as imagens 1–7)
-	for info in [[-545.0, 728.0, 44.0, 28.0], [-330.0, 735.0, 48.0, 26.0], [-140.0, 732.0, 42.0, 25.0], [280.0, 732.0, 46.0, 28.0]]:
-		var p := foot(info[0], info[1]) + Vector3(0, info[2], 0)
+	# Silhuetas icônicas de antenas de TV além da Gazeta (atrás dos edifícios do lado sul da Paulista)
+	for info in [[-545.0, 42.0, 44.0, 28.0], [-330.0, 46.0, 48.0, 26.0], [-140.0, 44.0, 42.0, 25.0], [357.7, -33.0, 46.0, 28.0]]:
+		var ax: float = info[0]
+		var az := center_z(ax) + float(info[1])
+		var p := foot(ax, az) + Vector3(0, info[2], 0)
 		var h: float = info[3]
 		var segs := 6
 		for s in segs:

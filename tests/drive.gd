@@ -33,7 +33,7 @@ func run() -> void:
 	for i in 40:
 		await physics_frame
 		car.drive(1.0/60,0,false,i==0)
-	check(car.speed>30 and car.boost>4,"nitro")
+	check(car.speed>car.top_speed*1.25 and car.boost>4,"nitro")
 	for i in 20:
 		await physics_frame
 		car.drive(1.0/60,1,true,false)

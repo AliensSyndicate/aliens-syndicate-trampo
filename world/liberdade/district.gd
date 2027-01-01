@@ -540,23 +540,23 @@ func build_plaza_inlay() -> void:
 	for i in segs:
 		var a0 := i * TAU / segs
 		var a1 := (i + 1) * TAU / segs
-		_flat_ring_seg_y(c, 16.5, 19.5, a0, a1, 0.01, STONE_BRICK.darkened(0.08) if i % 2 == 0 else STONE_BRICK)
-		_flat_ring_seg_y(c, 15.0, 16.5, a0, a1, 0.01, STONE_BRICK if i % 2 == 0 else STONE_BRICK.lightened(0.1))
-		_flat_ring_seg_y(c, 12.6, 15.0, a0, a1, 0.005, STONE_WARM if i % 2 == 0 else STONE_SLATE.lightened(0.28))
-		_flat_ring_seg_y(c, 11.8, 12.6, a0, a1, 0.012, TORII_RED_D)
-		_flat_ring_seg_y(c, 6.4, 11.8, a0, a1, 0.0, STONE_WARM.lightened(0.05) if i % 2 == 0 else STONE_WARM.darkened(0.06))
+		_flat_ring_seg_y(c, 12.8, 15.2, a0, a1, 0.01, STONE_BRICK.darkened(0.08) if i % 2 == 0 else STONE_BRICK)
+		_flat_ring_seg_y(c, 11.4, 12.8, a0, a1, 0.01, STONE_BRICK if i % 2 == 0 else STONE_BRICK.lightened(0.1))
+		_flat_ring_seg_y(c, 9.5, 11.4, a0, a1, 0.005, STONE_WARM if i % 2 == 0 else STONE_SLATE.lightened(0.28))
+		_flat_ring_seg_y(c, 8.8, 9.5, a0, a1, 0.012, TORII_RED_D)
+		_flat_ring_seg_y(c, 4.8, 8.8, a0, a1, 0.0, STONE_WARM.lightened(0.05) if i % 2 == 0 else STONE_WARM.darkened(0.06))
 		# Mosaico central de 8 pétalas de sakura com aro dourado
 		var petal_col := Color("d66f94") if i % 4 == 0 else STONE_WARM.lightened(0.08)
-		_flat_ring_seg_y(c, 2.8, 6.4, a0, a1, 0.008, petal_col)
-		_flat_ring_seg_y(c, 2.4, 2.8, a0, a1, 0.014, GOLD)
-		_flat_ring_seg_y(c, 0.0, 2.4, a0, a1, 0.018, STONE_BRICK)
+		_flat_ring_seg_y(c, 2.2, 4.8, a0, a1, 0.008, petal_col)
+		_flat_ring_seg_y(c, 1.8, 2.2, a0, a1, 0.014, GOLD)
+		_flat_ring_seg_y(c, 0.0, 1.8, a0, a1, 0.018, STONE_BRICK)
 
 	# Faixa de tijolinho no corredor de entrada oeste
 	var ed := Vector2.from_angle(Layout.PLAZA_WAY_ANGLES[7])
 	var es := Vector2(-ed.y, ed.x)
-	for k in 14:
-		var d0 := lerpf(16.6, 48.0, float(k) / 14.0)
-		var d1 := lerpf(16.6, 48.0, float(k + 1) / 14.0)
+	for k in 12:
+		var d0 := lerpf(13.0, 40.0, float(k) / 12.0)
+		var d1 := lerpf(13.0, 40.0, float(k + 1) / 12.0)
 		for side: float in [-1.0, 1.0]:
 			var p0 := c + ed * d0 + es * side * 2.85
 			var p1 := c + ed * d1 + es * side * 2.85
@@ -1197,9 +1197,9 @@ func _sakura_spots() -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	for i in 12:
 		var ang := i * TAU / 12.0 + 0.18
-		var r := 41.5 + (4.5 if i % 2 == 0 else -1.5)
+		var r := 35.5 + (3.5 if i % 2 == 0 else -1.5)
 		var p := c + Vector2.from_angle(ang) * r
-		if p.distance_to(Layout.pond_center()) < 14.0 or p.distance_to(Layout.pavilion_center()) < 10.5:
+		if p.distance_to(Layout.pond_center()) < 13.5 or p.distance_to(Layout.pavilion_center()) < 10.0:
 			continue
 		if Geometry2D.is_point_in_polygon(p, PackedVector2Array(Layout.PLAZA_POLY)):
 			out.append(p)
@@ -1207,13 +1207,13 @@ func _sakura_spots() -> Array[Vector2]:
 	out.append_array([
 		pc + Vector2(-12.5, -5.0), pc + Vector2(12.5, 5.0), pc + Vector2(-9.5, 9.5),
 		Layout.pavilion_center() + Vector2(-9.5, -2.5), Layout.pavilion_center() + Vector2(9.5, -1.5),
-		Layout.pavilion_center() + Vector2(0.0, -10.5),
+		Layout.pavilion_center() + Vector2(0.0, -9.5),
 	])
 	return out
 
 func _sidewalk_sakura_spots() -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	for p: Vector2 in [Vector2(42.0, 128.0), Vector2(54.0, 162.0), Vector2(69.0, 224.0), Vector2(86.0, 250.0), Vector2(107.0, 286.0)]:
+	for p: Vector2 in [Vector2(574.0, 385.0), Vector2(582.0, 448.0), Vector2(636.0, 510.0), Vector2(674.0, 510.0), Vector2(789.0, 588.0), Vector2(797.0, 650.0)]:
 		if not Layout.near_torii(p, 1.5):
 			out.append(p)
 	return out
@@ -1224,8 +1224,8 @@ func _maple_spots() -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	for i in 10:
 		var ang := i * TAU / 10.0 - 0.12
-		var p := c + Vector2.from_angle(ang) * (50.0 + (8.0 if i % 3 == 0 else 0.0))
-		if p.distance_to(pc) < 13.5 or p.distance_to(Layout.pavilion_center()) < 9.5:
+		var p := c + Vector2.from_angle(ang) * (40.0 + (6.0 if i % 3 == 0 else 0.0))
+		if p.distance_to(pc) < 13.0 or p.distance_to(Layout.pavilion_center()) < 9.5:
 			continue
 		if Geometry2D.is_point_in_polygon(p, PackedVector2Array(Layout.PLAZA_POLY)):
 			out.append(p)
@@ -1243,7 +1243,7 @@ func build_plaza_flora() -> void:
 	for i in 8:
 		var ang: float = Layout.PLAZA_WAY_ANGLES[i]
 		var dir := Vector2.from_angle(ang)
-		var p := c + dir * 18.2 + Vector2(-dir.y, dir.x) * 3.8
+		var p := c + dir * 15.2 + Vector2(-dir.y, dir.x) * 3.4
 		var b_pos := foot(p)
 		var basis := Basis(Vector3.UP, yaw_of(-dir))
 		add_box(b_pos + Vector3(0, 0.48, 0), Vector3(1.9, 0.10, 0.52), WOOD, basis)

@@ -54,6 +54,7 @@ func _init(of: Node3D = null,sky_of: Node = null,br: BreakableProps = null) -> v
 	else:
 		trunks()
 	add_child(Square.new(of!=null,breakable))
+	add_child(Anhangabau.new(of!=null,breakable))
 	add_child(MiranteMASP.new(of!=null))
 	add_child(Tunnels.new(of!=null))
 	add_child(AnhangabauViaducts.barrier())
@@ -331,7 +332,7 @@ func trunks() -> void:
 	round.height = 4.0
 	for i in range(0,list.size(),6):
 		var at2 := Vector2(list[i],list[i+2])
-		if FeiraLayout.clears_any(at2) or Rect2(-189.0, 686.0, 76.0, 20.0).has_point(at2):
+		if AnhangabauLayout.contains(at2) or FeiraLayout.clears_any(at2) or Rect2(-189.0, 686.0, 76.0, 20.0).has_point(at2):
 			continue
 		var shape := CollisionShape3D.new()
 		shape.shape = round
@@ -344,7 +345,7 @@ func _register_trees() -> void:
 	var styles := [BreakableProps.Style.GREEN_TREE,BreakableProps.Style.PURPLE_TREE,BreakableProps.Style.PALM]
 	for i in range(0,list.size(),6):
 		var at2 := Vector2(list[i],list[i+2])
-		if FeiraLayout.clears_any(at2) or Rect2(-189.0, 686.0, 76.0, 20.0).has_point(at2):
+		if AnhangabauLayout.contains(at2) or FeiraLayout.clears_any(at2) or Rect2(-189.0, 686.0, 76.0, 20.0).has_point(at2):
 			continue
 		var kind := int(list[i+5])
 		var sc: float = list[i+4]
@@ -356,7 +357,7 @@ func garden() -> void:
 	var kinds := [[],[],[]]
 	for i in range(0,list.size(),6):
 		var at2 := Vector2(list[i],list[i+2])
-		if FeiraLayout.clears_any(at2) or Rect2(-189.0, 686.0, 76.0, 20.0).has_point(at2):
+		if AnhangabauLayout.contains(at2) or FeiraLayout.clears_any(at2) or Rect2(-189.0, 686.0, 76.0, 20.0).has_point(at2):
 			continue
 		kinds[int(list[i+5])].append(Transform3D(Basis(Vector3.UP,list[i+3]).scaled(Vector3.ONE*list[i+4]),
 			Vector3(list[i],list[i+1],list[i+2])))

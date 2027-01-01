@@ -1,97 +1,89 @@
 extends RefCounted
-# Layout central da região da Liberdade (São Paulo):
-# - Praça da Liberdade (blk[75], área 17.392 m²), alinhada exatamente ao centro
-#   e ao anel radial gerado por world/roads/gardens.gd (middle=(122.05, 199.78),
-#   place=16 m, ring=29 m, 8 caminhos radiais).
-# - Corredor principal: Avenida da Liberdade (largura 14 m, calçada 4 m cada lado).
+# Layout central da região da Liberdade (São Paulo — mapa real 3 km²):
+# - Praça da Liberdade (blk[59], área 10.495 m²), alinhada exatamente ao centro
+#   e ao anel radial gerado por world/roads/gardens.gd (middle=(739.87, 598.69),
+#   place=12.89 m, ring=25.89 m, 8 caminhos radiais).
+# - Corredor principal: Avenida da Liberdade (largura 15 m, calçada 4 m cada lado).
 # - Rua icônica: Rua Galvão Bueno (largura 9 m, calçada 3 m cada lado).
 # Mantém pista e faixas 100% livres de obstáculos; postes e pilares ficam na calçada.
 
-const PLAZA_CENTER := Vector2(122.05, 199.78)
-const PLAZA_PLACE_R := 16.0
-const PLAZA_RING_R := 29.0
+const PLAZA_CENTER := Vector2(739.8713, 598.6906)
+const PLAZA_PLACE_R := 12.8858
+const PLAZA_RING_R := 25.8858
 # Ângulos (rad) dos 8 caminhos radiais existentes em Praça da Liberdade (gardens.gd)
 const PLAZA_WAY_ANGLES := [
-	-2.3056, # way[0] -132.1° (noroeste)
-	-1.5202, # way[1]  -87.1° (norte)
-	-0.7348, # way[2]  -42.1° (nordeste)
-	 0.0506, # way[3]    2.9° (leste)
-	 0.8360, # way[4]   47.9° (sudeste)
-	 1.6214, # way[5]   92.9° (sul)
-	 2.4068, # way[6]  137.9° (sudoeste)
-	-3.0910, # way[7] -177.1° (oeste -> Av. da Liberdade)
+	-2.1394, # way[0] (-0.5384, -0.8427)
+	-1.3540, # way[1] ( 0.2152, -0.9766)
+	-0.5686, # way[2] ( 0.8427, -0.5384)
+	 0.2168, # way[3] ( 0.9766,  0.2152)
+	 1.0022, # way[4] ( 0.5384,  0.8427)
+	 1.7876, # way[5] (-0.2152,  0.9766)
+	 2.5730, # way[6] (-0.8427,  0.5384)
+	-2.9248, # way[7] (-0.9766, -0.2152) (oeste -> Rua Conselheiro Furtado)
 ]
 
-# Polígono aproximado da Praça da Liberdade para limpar árvores/arbustos genéricos antigos
+# Polígono real da Praça da Liberdade (blk[59]) para limpar árvores/arbustos genéricos antigos
 const PLAZA_POLY := [
-	Vector2(111.0, 299.0),
-	Vector2(211.0, 223.0),
-	Vector2(190.0, 192.0),
-	Vector2(138.0, 141.0),
-	Vector2(70.0, 96.0),
-	Vector2(33.0, 104.0),
-	Vector2(68.0, 215.0),
+	Vector2(694.5, 666.5),
+	Vector2(785.3, 666.5),
+	Vector2(771.3, 566.2),
+	Vector2(769.3, 556.0),
+	Vector2(764.6, 548.7),
+	Vector2(757.2, 543.9),
+	Vector2(746.6, 541.4),
+	Vector2(699.8, 531.0),
+	Vector2(694.5, 535.3),
 ]
 
-# Cruzamentos ao longo da Av. da Liberdade e Galvão Bueno: [pos, raio_livre]
+# Cruzamentos reais ao longo da Av. da Liberdade e Galvão Bueno: [pos, raio_livre]
 const JUNCTIONS := [
-	[Vector2(17.0, 93.0), 15.0],
-	[Vector2(114.0, 321.0), 17.0],
-	[Vector2(165.0, 385.0), 13.0],
-	[Vector2(245.0, 445.0), 13.0],
-	[Vector2(340.0, 500.0), 15.0],
-	[Vector2(174.0, 267.0), 13.5],
-	[Vector2(225.0, 325.0), 12.0],
-	[Vector2(285.0, 372.0), 12.0],
+	[Vector2(560.0, 345.0), 14.0],
+	[Vector2(685.0, 520.0), 15.0],
+	[Vector2(795.0, 676.0), 13.0],
 ]
 
-# Trechos da Avenida da Liberdade: [a, b, half_road, walk]
-# O trecho principal (0) tem pequena curva perto de z=216 -> dividido em 2 retas precisas!
+# Trechos retos da Avenida da Liberdade (network.res): [a, b, half_road, walk]
 const AV_LIBERDADE := [
-	[Vector2(17.0, 93.0), Vector2(58.5, 216.5), 7.0, 4.0],
-	[Vector2(58.5, 216.5), Vector2(114.0, 321.0), 7.0, 4.0],
-	[Vector2(114.0, 321.0), Vector2(165.0, 385.0), 7.0, 4.0],
-	[Vector2(165.0, 385.0), Vector2(245.0, 445.0), 7.0, 4.0],
-	[Vector2(245.0, 445.0), Vector2(340.0, 500.0), 7.0, 4.0],
+	[Vector2(560.0, 345.0), Vector2(578.6, 475.2), 7.5, 4.0],
+	[Vector2(625.2, 520.0), Vector2(685.0, 520.0), 7.5, 4.0],
 ]
 
-# Trechos da Rua Galvão Bueno: [a, b, half_road, walk]
+# Trechos retos da Rua Galvão Bueno (network.res): [a, b, half_road, walk]
 const GALVAO_BUENO := [
-	[Vector2(174.0, 267.0), Vector2(225.0, 325.0), 4.5, 3.0],
-	[Vector2(225.0, 325.0), Vector2(285.0, 372.0), 4.5, 3.0],
-	[Vector2(285.0, 372.0), Vector2(335.0, 430.0), 4.5, 3.0],
+	[Vector2(685.0, 520.0), Vector2(754.3, 535.4), 4.5, 3.0],
+	[Vector2(778.6, 564.8), Vector2(795.0, 676.0), 4.5, 3.0],
 ]
 
 # Posições dos 3 grandes Torii sobre vias e 1 Torii de pedestres na Praça:
 # [pos_xz, forward_dir_xz, half_span, beam_h, is_street]
 static func toriis() -> Array:
-	var av0_dir := (Vector2(58.5, 216.5) - Vector2(17.0, 93.0)).normalized()
-	var av1_dir := (Vector2(114.0, 321.0) - Vector2(58.5, 216.5)).normalized()
-	var gb0_dir := (Vector2(225.0, 325.0) - Vector2(174.0, 267.0)).normalized()
-	var plaza_dir := Vector2.from_angle(PLAZA_WAY_ANGLES[7]) # aponta para oeste (Av. da Liberdade)
+	var av0_dir := (Vector2(578.6, 475.2) - Vector2(560.0, 345.0)).normalized()
+	var av1_dir := Vector2(1.0, 0.0)
+	var gb1_dir := (Vector2(795.0, 676.0) - Vector2(778.6, 564.8)).normalized()
+	var plaza_dir := Vector2.from_angle(PLAZA_WAY_ANGLES[7]) # aponta para oeste (Conselheiro Furtado)
 	return [
-		# Torii Norte (Av. da Liberdade): enquadra a Catedral da Sé ao olhar para o norte!
-		{"pos": Vector2(46.2, 179.9), "dir": av0_dir, "half_span": 8.35, "beam_h": 8.4, "scale": 1.0, "street": true, "plaque": "LIBERDADE"},
-		# Torii Sul (Av. da Liberdade): marco de entrada vindo da Radial / Paulista
-		{"pos": Vector2(91.3, 279.4), "dir": av1_dir, "half_span": 8.35, "beam_h": 8.4, "scale": 1.0, "street": true, "plaque": "LIBERDADE"},
-		# Torii Galvão Bueno: escala de rua fiel às referências 2 e 3
-		{"pos": Vector2(197.5, 293.8), "dir": gb0_dir, "half_span": 5.65, "beam_h": 7.0, "scale": 0.82, "street": true, "plaque": "LIBERDADE"},
+		# Torii Norte (Av. da Liberdade)
+		{"pos": Vector2(570.1, 416.0), "dir": av0_dir, "half_span": 8.6, "beam_h": 8.4, "scale": 1.0, "street": true, "plaque": "LIBERDADE"},
+		# Torii Oeste (Av. da Liberdade, chegando na Praça / Galvão Bueno)
+		{"pos": Vector2(655.0, 520.0), "dir": av1_dir, "half_span": 8.6, "beam_h": 8.4, "scale": 1.0, "street": true, "plaque": "LIBERDADE"},
+		# Torii Galvão Bueno (lateral leste da Praça da Liberdade)
+		{"pos": Vector2(786.8, 620.4), "dir": gb1_dir, "half_span": 5.65, "beam_h": 7.0, "scale": 0.82, "street": true, "plaque": "LIBERDADE"},
 		# Torii da Praça (Entrada Oeste da Feirinha da Liberdade)
-		{"pos": PLAZA_CENTER + plaza_dir * 45.0, "dir": -plaza_dir, "half_span": 3.85, "beam_h": 5.2, "scale": 0.64, "street": false, "plaque": "LIBERDADE"},
+		{"pos": PLAZA_CENTER + plaza_dir * 38.0, "dir": -plaza_dir, "half_span": 3.85, "beam_h": 5.2, "scale": 0.64, "street": false, "plaque": "LIBERDADE"},
 	]
 
-# Lago de carpas + ponte vermelha arqueada (Taiko-bashi) no quadrante sul-sudoeste amplo
+# Lago de carpas + ponte vermelha arqueada (Taiko-bashi) no quadrante sul amplo
 static func pond_center() -> Vector2:
-	var mid_ang := (PLAZA_WAY_ANGLES[5] + PLAZA_WAY_ANGLES[6]) * 0.5 # ~115.4°
-	return PLAZA_CENTER + Vector2.from_angle(mid_ang) * 46.0
+	var mid_ang := (PLAZA_WAY_ANGLES[4] + PLAZA_WAY_ANGLES[5]) * 0.5
+	return PLAZA_CENTER + Vector2.from_angle(mid_ang) * 43.0
 
 static func pond_angle() -> float:
-	return (PLAZA_WAY_ANGLES[5] + PLAZA_WAY_ANGLES[6]) * 0.5 + PI * 0.5
+	return (PLAZA_WAY_ANGLES[4] + PLAZA_WAY_ANGLES[5]) * 0.5 + PI * 0.5
 
-# Pavilhão japonês (Azumaya) no amplo gramado norte da praça
+# Pavilhão japonês (Azumaya) no gramado norte da praça
 static func pavilion_center() -> Vector2:
-	var mid_ang := (PLAZA_WAY_ANGLES[0] + PLAZA_WAY_ANGLES[1]) * 0.5 # ~-109.6°
-	return PLAZA_CENTER + Vector2.from_angle(mid_ang) * 45.0
+	var mid_ang := (PLAZA_WAY_ANGLES[0] + PLAZA_WAY_ANGLES[1]) * 0.5
+	return PLAZA_CENTER + Vector2.from_angle(mid_ang) * 41.0
 
 static func near_junction(p: Vector2, pad := 0.0) -> bool:
 	for j: Array in JUNCTIONS:
@@ -108,7 +100,7 @@ static func near_torii(p: Vector2, pad := 7.0) -> bool:
 # Retorna se um ponto (x, z) cai dentro da área renovada da Praça da Liberdade
 # para ocultar árvores/arbustos genéricos antigos que atravessariam barracas ou lago.
 static func clears_flora(at: Vector2) -> bool:
-	if at.x < 30.0 or at.x > 216.0 or at.y < 93.0 or at.y > 304.0:
+	if at.x < 690.0 or at.x > 790.0 or at.y < 527.0 or at.y > 671.0:
 		return false
 	return Geometry2D.is_point_in_polygon(at, PackedVector2Array(PLAZA_POLY))
 
@@ -143,7 +135,7 @@ static func food_stalls() -> Array:
 			a1 += TAU
 		var mid := (a0 + a1) * 0.5
 		var dir := Vector2.from_angle(mid)
-		var pos := PLAZA_CENTER + dir * 22.3
+		var pos := PLAZA_CENTER + dir * 19.3
 		out.append({
 			"pos": pos,
 			"inward": -dir,
@@ -174,7 +166,7 @@ static func umbrella_stalls() -> Array:
 			a1 += TAU
 		var mid := (a0 + a1) * 0.5
 		var dir := Vector2.from_angle(mid)
-		var r := 34.8
+		var r := 31.0
 		var pos := PLAZA_CENTER + dir * r
 		if pos.distance_to(pond_center()) < 16.0:
 			continue
@@ -217,7 +209,7 @@ static func suzurantos() -> Array:
 					if near_torii(p, -0.5):
 						continue
 					# Se cair bem em cima de calçada da praça, mantém a margem livre
-					if seg_i == 0 and side < 0.0 and p.distance_to(PLAZA_CENTER + Vector2.from_angle(PLAZA_WAY_ANGLES[7]) * 45.0) < 6.0:
+					if seg_i == 1 and side < 0.0 and p.distance_to(PLAZA_CENTER + Vector2.from_angle(PLAZA_WAY_ANGLES[7]) * 38.0) < 6.0:
 						continue
 					var banner := (idx % 3) if seg_i <= 1 else -1 # 0=sakura, 1=bamboo, 2=none
 					out.append({
@@ -263,7 +255,7 @@ static func suzurantos() -> Array:
 	# Suzurantos ornamentais no eixo de entrada oeste da Praça da Liberdade
 	var entry_dir := Vector2.from_angle(PLAZA_WAY_ANGLES[7])
 	var entry_side := Vector2(-entry_dir.y, entry_dir.x)
-	for dist: float in [33.0, 41.0, 52.0]:
+	for dist: float in [28.0, 34.0, 42.0]:
 		for side: float in [-1.0, 1.0]:
 			var p := PLAZA_CENTER + entry_dir * dist + entry_side * side * 4.4
 			if Geometry2D.is_point_in_polygon(p, PackedVector2Array(PLAZA_POLY)):
