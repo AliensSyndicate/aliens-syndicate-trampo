@@ -4,6 +4,8 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D tex_asphalt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nor_asphalt : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_walk : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_paulista_walk : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_se_walk : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_concrete : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 // The pavements are three of the pieces of art/fachadas/src/kit.py, eight metres wide.
@@ -376,45 +378,45 @@ void fragment() {
 	float bump_amt = 0.0;
 
 	if (m_road > 0.05) {
-		// Rich warm-neutral charcoal asphalt calibrated to Crazy Taxi: World Tour frames
-		vec3 road_base = t_asf * vec3(0.76, 0.72, 0.68) * macro * wear;
-		alb = mix(alb, clamp(road_base, vec3(0.06), vec3(0.44)), m_road);
-		rough = mix(rough, mix(0.86, 0.48, clamp((wear - 0.86) * 3.0, 0.0, 1.0)), m_road);
-		spec = mix(spec, 0.52, m_road);
+		// TRAMPO HC2 velvety cool-slate asphalt — clean figure-ground contrast for vibrant vehicles
+		vec3 road_base = t_asf * vec3(0.96, 0.98, 1.04) * macro * wear;
+		alb = mix(alb, clamp(road_base, vec3(0.08), vec3(0.46)), m_road);
+		rough = mix(rough, mix(0.84, 0.62, clamp((wear - 0.86) * 2.4, 0.0, 1.0)), m_road);
+		spec = mix(spec, 0.42, m_road);
 		bump_sample = mix(bump_sample, n_asf, m_road);
-		bump_amt = max(bump_amt, m_road * 1.25);
+		bump_amt = max(bump_amt, m_road * 0.72);
 	}
 	if (m_walk > 0.05) {
-		// Single unified Gataki R063 sidewalk matching world/gataki/paving.gdshader everywhere
-		vec3 walk_alb = mix(t_conc * 0.94, t_walk * SUNNY * macro, 0.92);
-		alb = mix(alb, clamp(walk_alb, vec3(0.04), vec3(0.90)), m_walk);
-		rough = mix(rough, 0.78, m_walk);
+		// TRAMPO HC2 concrete slab sidewalks — warm-neutral and clean in morning sun
+		vec3 walk_alb = t_walk * vec3(0.96, 0.93, 0.88) * macro;
+		alb = mix(alb, clamp(walk_alb, vec3(0.10), vec3(0.86)), m_walk);
+		rough = mix(rough, 0.80, m_walk);
 	}
 	if (m_kerb > 0.05) {
 		// Crisp bright kerbstone for instant driving edge readability
-		alb = mix(alb, t_conc * vec3(1.16, 1.13, 1.06), m_kerb);
-		rough = mix(rough, 0.68, m_kerb);
-		spec = mix(spec, 0.38, m_kerb);
+		alb = mix(alb, t_conc * vec3(1.12, 1.09, 1.02), m_kerb);
+		rough = mix(rough, 0.72, m_kerb);
+		spec = mix(spec, 0.34, m_kerb);
 	}
 	if (m_land > 0.05) {
-		// Rich realistic olive-emerald park grass calibrated to Crazy Taxi: World Tour
-		float turf = 0.88 + 0.24 * sin(v_world_pos.x * 0.09 + 1.3) * cos(v_world_pos.z * 0.08 - 0.7);
-		vec3 grass_alb = t_grass * vec3(0.82, 0.96, 0.52) * macro * turf;
-		vec3 ground = mix(t_floor * STONE * macro, clamp(grass_alb, vec3(0.03), vec3(0.60)), bed);
+		// TRAMPO HC2 lush emerald-chartreuse park grass
+		float turf = 0.92 + 0.16 * sin(v_world_pos.x * 0.09 + 1.3) * cos(v_world_pos.z * 0.08 - 0.7);
+		vec3 grass_alb = t_grass * vec3(0.94, 1.02, 0.90) * macro * turf;
+		vec3 ground = mix(t_floor * STONE * macro, clamp(grass_alb, vec3(0.05), vec3(0.72)), bed);
 		ground = mix(ground, vec3(0.38, 0.34, 0.28), stone_edge);
 		alb = mix(alb, ground, m_land);
-		rough = mix(rough, mix(0.76, 0.90, bed), m_land);
+		rough = mix(rough, mix(0.78, 0.90, bed), m_land);
 	}
 	if (m_yard > 0.05) {
 		alb = mix(alb, t_floor * STONE * macro, m_yard);
 		rough = mix(rough, 0.80, m_yard);
 	}
 	if (m_conc > 0.05) {
-		// Deepen viaduct undersides and concrete shadows so bridges feel grounded and solid
-		float shade = v_color.g < 0.12 ? 0.44 : (v_color.g < 0.25 ? 0.74 : 0.98);
-		float under = v_world_nor.y < -0.35 ? 0.68 : 1.0;
-		alb = mix(alb, t_conc * shade * under * 1.12, m_conc);
-		rough = mix(rough, 0.80, m_conc);
+		// Clean architectural HC2 concrete viaducts with cool-tinted underside shadows
+		float shade = v_color.g < 0.12 ? 0.50 : (v_color.g < 0.25 ? 0.78 : 0.98);
+		float under = v_world_nor.y < -0.35 ? 0.72 : 1.0;
+		alb = mix(alb, t_conc * shade * under * vec3(0.96, 0.96, 1.00), m_conc);
+		rough = mix(rough, 0.82, m_conc);
 	}
 	if (m_mark > 0.05) {
 		// Weathered warm amber/cream arcade lane markings embedded into asphalt grain
@@ -437,17 +439,22 @@ void fragment() {
 	if (is_up && uv_xz.x > 428.0 && uv_xz.x < 552.0 && uv_xz.y > 146.0 && uv_xz.y < 240.0) {
 		float square = clamp(m_land + m_yard + m_walk, 0.0, 1.0) * (1.0 - m_kerb);
 		if (square > 0.01) {
-			alb = mix(alb, se_floor(uv_xz - vec2(490.5, 194.5), clamp(length(gx) + length(gy), 0.01, 1.0) * 0.8), square);
+			vec3 se_art = se_floor(uv_xz - vec2(490.5, 194.5), clamp(length(gx) + length(gy), 0.01, 1.0) * 0.8);
+			vec3 se_tex = textureGrad(tex_se_walk, uv_xz / 5.2, gx / 5.2, gy / 5.2).rgb * vec3(0.92, 0.88, 0.86);
+			alb = mix(alb, mix(se_tex, se_art, 0.42), square);
 		}
 	}
-	// Avenida Paulista: central red ciclofaixa, 3 lanes per direction, yellow box junctions & Portuguese mosaic sidewalks.
+	// Avenida Paulista: central red ciclofaixa, 3 lanes per direction, yellow box junctions & HC2 Portuguese mosaic sidewalks.
 	if (is_up && uv_xz.x > -855.0 && uv_xz.x < 855.0 && uv_xz.y > 728.0 && uv_xz.y < 792.0) {
 		float p_blur = clamp(length(gx) + length(gy), 0.01, 1.2);
 		float pz = paulista_z(uv_xz.x);
 		if (max(m_road, m_mark) > 0.25 && abs(uv_xz.y - pz) <= 12.05) {
 			paulista_road(uv_xz, p_blur, alb, rough, spec);
 		} else if (m_walk > 0.25 && m_kerb < 0.5 && abs(uv_xz.y - pz) <= 20.0) {
-			alb = mix(alb, paulista_walk(uv_xz, p_blur), m_walk);
+			vec3 pw = textureGrad(tex_paulista_walk, uv_xz / 4.2, gx / 4.2, gy / 4.2).rgb * vec3(0.92, 0.90, 0.86);
+			float tactile = 1.0 - smoothstep(0.18, 0.24, abs(abs(uv_xz.y - pz) - 12.95));
+			pw = mix(pw, vec3(0.82, 0.62, 0.12), tactile * 0.82);
+			alb = mix(alb, pw, m_walk);
 		}
 	}
 
@@ -472,7 +479,7 @@ void fragment() {
 	if (bump_amt > 0.02) {
 		// World-space tangent-free bump for asphalt and both sidewalk styles (softened inside puddles)
 		vec3 n_ts = bump_sample * 2.0 - 1.0;
-		float bump_scale = mix(bump_amt * 0.42, bump_amt * 0.12, wet * pool);
+		float bump_scale = mix(bump_amt * 0.24, bump_amt * 0.08, wet * pool);
 		n_ws_final = normalize(v_world_nor + vec3(n_ts.x, 0.0, n_ts.y) * bump_scale);
 	}
 	if (is_up && near > 0.05 && wet > 0.08 && pool > 0.05 && rain_ripples > 0.02) {

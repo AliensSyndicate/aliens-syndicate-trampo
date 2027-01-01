@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/trampo_library/textures/vidros_janelas/vid_corporativo_ciano_albedo.png" id="1_alb"]
+
+[resource]
+resource_name = "vid_corporativo_ciano"
+albedo_texture = ExtResource("1_alb")
+metallic = 0.25
+roughness = 0.10
+clearcoat_enabled = true
+clearcoat = 0.35
+clearcoat_roughness = 0.18
+texture_filter = 5

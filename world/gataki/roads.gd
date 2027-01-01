@@ -4,7 +4,7 @@ extends RefCounted
 const SurfaceMats = preload("../materials/city_surface_materials.gd")
 const Relief = preload("../roads/relief.gd")
 const Streets = preload("../streets.gd")
-const SHARED_TEXTURES := ["tex_asphalt","nor_asphalt","tex_walk","tex_concrete","kerb_map","look_on"]
+const SHARED_TEXTURES := ["tex_asphalt","nor_asphalt","tex_walk","tex_paulista_walk","tex_concrete","kerb_map","look_on"]
 static var enabled := not OS.get_cmdline_user_args().has("--sem-gataki")
 static var bound_paint: ShaderMaterial
 

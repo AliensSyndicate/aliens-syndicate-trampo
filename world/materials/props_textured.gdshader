@@ -47,13 +47,12 @@ void fragment() {
 		rough = mix(rough, 0.90, m_trunk);
 		metal = mix(metal, 0.0, m_trunk);
 	} else if (m_leaf > 0.05) {
-		vec3 leaf = texture(tex_foliage, uv * 1.35).rgb;
-		// Rich olive/forest-emerald foliage + soft underside crown AO (simulates dappled shade)
-		float canopy_ao = mix(0.78, 1.06, clamp(v_local_nor.y * 0.5 + 0.5, 0.0, 1.0));
-		vec3 leaf_c = clamp((leaf - 0.18) * 1.8 + 0.20, vec3(0.02), vec3(1.0));
-		vec3 leaf_tint = mix(vec3(0.24, 0.56, 0.26), vec3(0.62, 0.78, 0.28), m_leaf_hi);
-		alb = mix(alb, leaf_c * leaf_tint * 1.18 * canopy_ao, m_leaf);
-		rough = mix(rough, 0.76, m_leaf);
+		vec3 leaf = texture(tex_foliage, uv * 0.95).rgb;
+		// Rich HC2 illustrated foliage + soft underside crown AO
+		float canopy_ao = mix(0.80, 1.08, clamp(v_local_nor.y * 0.5 + 0.5, 0.0, 1.0));
+		vec3 leaf_tint = mix(vec3(0.88, 1.02, 0.86), vec3(1.12, 1.16, 0.78), m_leaf_hi);
+		alb = mix(alb, clamp(leaf * leaf_tint * canopy_ao, vec3(0.03), vec3(1.0)), m_leaf);
+		rough = mix(rough, 0.80, m_leaf);
 		metal = mix(metal, 0.0, m_leaf);
 	} else {
 		// Subtle micro-grain + soft metallic sheen on urban props/poles/signs

@@ -6,7 +6,7 @@ extends RefCounted
 ## meshes, textures, or shader permutations).
 
 const SHADER_PATH := "res://world/materials/vehicle_master.gdshader"
-const DETAIL_TEX_PATH := "res://world/materials/textures/concreto/con_cinza_medio_albedo.png"
+const DETAIL_TEX_PATH := "res://world/materials/trampo_library/textures/concreto_reboco/reb_creme_neoclassico_albedo.png"
 
 # Semantic role values stored in mesh UV.x (must match vehicle_master.gdshader)
 const ROLE_BODY := 0.00

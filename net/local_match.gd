@@ -73,6 +73,8 @@ var places := PackedInt32Array(range(SEATS))
 
 # Another room: other people, other places.
 func deal() -> void:
+	if not is_inside_tree() or not is_instance_valid(tour) or not tour.is_inside_tree():
+		return
 	for b in bots:
 		b.car.queue_free()
 	bots.clear()

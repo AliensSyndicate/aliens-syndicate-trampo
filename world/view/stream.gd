@@ -214,7 +214,6 @@ func arrive(places: PackedVector3Array) -> void:
 	for c: Cell in cells.values():
 		for p in places:
 			if not c.ready and gap(c.bounds,Vector2(p.x,p.z))<SOLID:
-				ask(c)
 				wanted.append(c)
 				break
 	for c in wanted:
@@ -286,10 +285,13 @@ func note(what: String,since: int) -> void:
 # First the ground, still unseen, and in another step the buildings: both at once
 # would be felt while driving.
 func begin(c: Cell) -> void:
-	ask(c)
 	var now := Time.get_ticks_usec()
-	c.half = ResourceLoader.load_threaded_get(Sector.file(c.id))
-	c.asked = false
+	var path := Sector.file(c.id)
+	if c.asked:
+		c.half = ResourceLoader.load_threaded_get(path)
+		c.asked = false
+	if not c.half:
+		c.half = load(path)
 	note("read",now)
 	c.parts = City.place(city.sectors[c.id],c.half,true,false,false,city.road_graph.stamp)
 	c.parts[0].hide()

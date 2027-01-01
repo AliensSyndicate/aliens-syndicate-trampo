@@ -5,6 +5,7 @@ uniform sampler2D tiles : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D tex_asphalt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nor_asphalt : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_walk : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_paulista_walk : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_concrete : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform float street_wet;
 #include "../materials/street_style.gdshaderinc"
@@ -183,8 +184,8 @@ void fragment() {
 		float grit = dot(t_asf, vec3(0.333));
 		float line_wear = 0.86 + 0.24 * grit;
 
-		// Single clean unified charcoal asphalt (never stacks raw baked lines under analytic lines).
-		vec3 asphalt_col = clamp(t_asf * vec3(0.76, 0.72, 0.68) * macro * wear, vec3(0.06), vec3(0.44));
+		// TRAMPO HC2 velvety cool-slate asphalt
+		vec3 asphalt_col = clamp(t_asf * vec3(0.96, 0.98, 1.04) * macro * wear, vec3(0.08), vec3(0.46));
 		alb = asphalt_col;
 		float is_paint = 0.0;
 
@@ -230,23 +231,23 @@ void fragment() {
 		if (look_on > 0.5) {
 			alb = mix(alb, alb * vec3(1.02, 0.94, 1.14) + vec3(0.008, 0.006, 0.014), 1.0 - is_paint);
 		}
-		rough = mix(mix(0.86, 0.48, clamp((wear - 0.86) * 3.0, 0.0, 1.0)), 0.56, is_paint);
+		rough = mix(mix(0.84, 0.62, clamp((wear - 0.86) * 2.4, 0.0, 1.0)), 0.56, is_paint);
 		bump_sample = n_asf;
-		bump_amt = mix(1.25, 0.28, is_paint);
+		bump_amt = mix(0.72, 0.20, is_paint);
 	} else {
-		// Single unified warm Gataki R063 sidewalk across the entire city.
+		// TRAMPO HC2 concrete slab sidewalk
 		vec3 t_walk = textureGrad(tex_walk, uv_xz / 4.8, gx / 4.8, gy / 4.8).rgb;
-		vec3 t_conc = textureGrad(tex_concrete, uv_xz / 4.2, gx / 4.2, gy / 4.2).rgb;
 		float lum = dot(raw, vec3(0.333));
-		float bevel_shade = clamp(lum * 1.18, 0.78, 1.06);
-		alb = mix(t_conc * 0.94, t_walk * vec3(0.74, 0.67, 0.58) * macro, 0.92) * bevel_shade;
-		rough = 0.78;
+		float bevel_shade = clamp(lum * 1.10, 0.84, 1.04);
+		alb = t_walk * vec3(0.96, 0.93, 0.88) * macro * bevel_shade;
+		rough = 0.80;
 		if (look_on > 0.5) {
-			alb = street_stone(uv_xz, length(gx) + length(gy));
+			alb = mix(street_stone(uv_xz, length(gx) + length(gy)), alb, 0.35);
 		}
 		if (abs(uv_xz.x) < 696.5 && uv_xz.y > 668.0 && uv_xz.y < 707.5) {
-			float p_blur = clamp(length(gx) + length(gy), 0.01, 1.2);
-			alb = paulista_walk(uv_xz, p_blur);
+			vec3 pw = textureGrad(tex_paulista_walk, uv_xz / 4.2, gx / 4.2, gy / 4.2).rgb * vec3(0.92, 0.90, 0.86);
+			float tactile = 1.0 - smoothstep(0.18, 0.24, abs(abs(uv_xz.y - 688.10678) - 12.95));
+			alb = mix(pw, vec3(0.82, 0.62, 0.12), tactile * 0.82);
 		}
 	}
 
@@ -257,7 +258,7 @@ void fragment() {
 	vec3 n_ws = v_world_nor;
 	if (bump_amt > 0.02) {
 		vec3 n_ts = bump_sample * 2.0 - 1.0;
-		n_ws = normalize(v_world_nor + vec3(n_ts.x, 0.0, n_ts.y) * mix(bump_amt * 0.42, bump_amt * 0.12, wet * pool));
+		n_ws = normalize(v_world_nor + vec3(n_ts.x, 0.0, n_ts.y) * mix(bump_amt * 0.24, bump_amt * 0.08, wet * pool));
 	}
 	vec3 n_view = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
 	NORMAL = n_view;

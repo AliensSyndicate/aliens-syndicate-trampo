@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/trampo_library/textures/concreto_reboco/con_viaduto_albedo.png" id="1_alb"]
+[ext_resource type="Texture2D" path="res://world/materials/trampo_library/textures/concreto_reboco/con_viaduto_normal.png" id="2_nor"]
+
+[resource]
+resource_name = "con_viaduto"
+albedo_texture = ExtResource("1_alb")
+metallic = 0.00
+roughness = 0.82
+normal_enabled = true
+normal_texture = ExtResource("2_nor")
+normal_scale = 0.75
+texture_filter = 5

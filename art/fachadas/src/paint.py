@@ -5,26 +5,40 @@ import numpy as np, bpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-LIB = ROOT / 'world/materials/textures'
+LIB = ROOT / 'world/materials/trampo_library/textures'
 SIDE = 512
 FINE = 2
 N = SIDE * FINE
+
+# Remap legacy CC0 library names to the new HC2-inspired TRAMPO Texture Library
+TRAMPO_REMAP = {
+    'fachadas_antigas/ant_reboco_bege': 'concreto_reboco/reb_creme_neoclassico',
+    'fachadas_antigas/ant_granito_se_altino': 'concreto_reboco/con_viaduto',
+    'fachadas_antigas/ant_marmore_claro_moldura': 'concreto_reboco/reb_creme_neoclassico',
+    'tijolos/tij_vermelho_mercadao': 'tijolos_blocos/tij_terracota_historico',
+    'fachadas_comerciais/com_pastilha_ceramica_02': 'fachadas/fac_centro_art_deco',
+    'concreto/con_cinza_claro': 'concreto_reboco/con_viaduto',
+    'concreto/con_aparente_liso': 'concreto_reboco/con_cimento_queimado',
+    'concreto/con_cinza_medio': 'concreto_reboco/con_cimento_queimado',
+    'calcadas/cal_pedra_pequena_cinza': 'calcadas_pedras/cal_pedra_portuguesa_arcos',
+}
 
 def rgb(code):
     return np.array([int(code[i:i + 2], 16) / 255 for i in (0, 2, 4)], np.float32)
 
 _pictures = {}
 def picture(name):
-    """A colour texture of the CC0 library, as display values, first row at the bottom."""
-    if name not in _pictures:
-        im = bpy.data.images.load(str(LIB / (name + '_albedo.png')))
+    """A colour texture of the TRAMPO Texture Library, as display values, first row at the bottom."""
+    key = TRAMPO_REMAP.get(name, name)
+    if key not in _pictures:
+        im = bpy.data.images.load(str(LIB / (key + '_albedo.png')))
         im.colorspace_settings.name = 'Non-Color'
         im.scale(N, N)
         a = np.empty(N * N * 4, np.float32)
         im.pixels.foreach_get(a)
-        _pictures[name] = a.reshape(N, N, 4)[..., :3].copy()
+        _pictures[key] = a.reshape(N, N, 4)[..., :3].copy()
         bpy.data.images.remove(im)
-    return _pictures[name]
+    return _pictures[key]
 
 def blur(a, px):
     """Three box filters, around the edges."""

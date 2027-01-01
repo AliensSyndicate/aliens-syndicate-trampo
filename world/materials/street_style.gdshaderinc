@@ -30,8 +30,8 @@ vec3 street_stone(vec2 p, float fw) {
 	vec2 to = min(fract(s), 1.0 - fract(s)) * vec2(1.2, 1.0);
 	float gap = 1.0 - smoothstep(0.018, 0.018 + soft, min(to.x, to.y));
 	float shade = fract(sin(dot(floor(s), vec2(41.3, 17.9))) * 9631.7);
-	vec3 colour = vec3(0.38, 0.32, 0.29) * (0.88 + 0.24 * shade + (grain - 0.5) * 0.12 * fine);
-	colour *= 1.0 - 0.55 * gap;
+	vec3 colour = vec3(0.56, 0.52, 0.47) * (0.94 + 0.10 * shade + (grain - 0.5) * 0.05 * fine);
+	colour *= 1.0 - 0.28 * gap;
 
 	// The kerb: long stones. Their face is darker than their top, and the edge between
 	// the two catches the sun.
@@ -39,14 +39,14 @@ vec3 street_stone(vec2 p, float fw) {
 		float joint = min(fract(along / 0.95), 1.0 - fract(along / 0.95)) * 0.95;
 		float cut = 1.0 - smoothstep(0.03, 0.03 + soft, joint);
 		float seam = 1.0 - smoothstep(0.035, 0.035 + soft, abs(d - 0.70));
-		vec3 top = vec3(0.56, 0.48, 0.42);
-		vec3 face = vec3(0.17, 0.14, 0.135);
+		vec3 top = vec3(0.68, 0.62, 0.54);
+		vec3 face = vec3(0.30, 0.28, 0.29);
 		colour = mix(face, top, smoothstep(BEVEL - soft, BEVEL + soft, d));
-		colour *= 0.94 + (grain - 0.5) * 0.12 * fine;
-		colour *= 1.0 + 0.35 * (1.0 - smoothstep(0.05, 0.05 + soft, abs(d - BEVEL - 0.05)));
-		colour *= 1.0 - 0.60 * max(cut, seam);
-		// Dirt where the face meets the asphalt.
-		colour *= 1.0 - 0.45 * (1.0 - smoothstep(0.02, 0.10, d));
+		colour *= 0.96 + (grain - 0.5) * 0.06 * fine;
+		colour *= 1.0 + 0.25 * (1.0 - smoothstep(0.05, 0.05 + soft, abs(d - BEVEL - 0.05)));
+		colour *= 1.0 - 0.36 * max(cut, seam);
+		// Subtle contact occlusion where kerb meets asphalt.
+		colour *= 1.0 - 0.28 * (1.0 - smoothstep(0.02, 0.10, d));
 	}
 	return colour;
 }

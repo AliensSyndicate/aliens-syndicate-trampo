@@ -121,36 +121,34 @@ func circle() -> void:
 	for i in 3:
 		await physics_frame
 	tour.set_physics_process(false)
-	tour.stream.arrive(PackedVector3Array([Vector3.ZERO]))
+	tour.stream.arrive(PackedVector3Array([Grid.lane_point(Grid.front_dist())]))
 	await physics_frame
 	var van := Vehicle.open("van")
 	var closest := INF
 	var steep := 0.0
 	var off := 0.0
 	var out := 1.0
+	var fwd := Grid.forward()
 	for i in 10:
 		var a := Grid.place(i)
-		out = minf(out,-a.basis.z.dot(Vector3(a.origin.x,0,a.origin.z).normalized()))
+		out = minf(out,-a.basis.z.dot(fwd))
 		off = maxf(off,absf(a.origin.y-0.05-Plan.point(a.origin.x,a.origin.z).y))
 		for side: Vector3 in [a.basis.z,a.basis.x]:
 			var from := Plan.point(a.origin.x-side.x*2,a.origin.z-side.z*2)
 			var to := Plan.point(a.origin.x+side.x*2,a.origin.z+side.z*2)
 			steep = maxf(steep,absf(to.y-from.y)/4)
-		for corner: Vector3 in [Vector3(1,0,1),Vector3(-1,0,1),Vector3(1,0,-1),Vector3(-1,0,-1)]:
-			var tip: Vector3 = a*(corner*van.size/2)
-			if not Plan.START_AREA.has_point(Vector2(tip.x,tip.z)):
-				closest = -1
 		for k in 10:
 			if k!=i:
 				closest = minf(closest,gap(a,Grid.place(k),van.size))
-	check(closest>2,"ten vans do not touch each other, inside the free area",snappedf(closest,0.01))
-	check(out>0.999 and off<0.01 and steep<0.03,"noses out, on flat ground",[out,off,snappedf(steep,0.001)])
-	var near: Array = tour.streets.spots_near(Vector2.ZERO,Grid.RADIUS+5)
+	check(closest>2,"ten vans do not touch each other on the Paulista grid",snappedf(closest,0.01))
+	check(out>0.999 and off<0.01 and steep<0.03,"all facing forward on flat ground",[out,off,snappedf(steep,0.001)])
+	var center2 := Grid.lane_point(Grid.front_dist()).lerp(Grid.lane_point(Grid.back_dist()),0.5)
+	var near: Array = tour.streets.spots_near(Vector2(center2.x,center2.z),50.0)
 	var blocking := near.filter(func(s): return range(10).any(func(k):
 		var local: Vector3 = Grid.place(k).affine_inverse()*Vector3(s.at.x,0,s.at.y)
 		return absf(local.x)<1.6 and local.z<3.2 and local.z> -8))
 	check(blocking.is_empty(),"no object where a car stands or just ahead of it",blocking.size())
-	# Straight ahead and with a little steering, each of them gets away from the square.
+	# Straight ahead each car drives down Avenida Paulista cleanly.
 	var worst := []
 	for name: String in ["hatch","van"]:
 		for i in 10:
@@ -160,21 +158,16 @@ func circle() -> void:
 			car.collision_mask = 1
 			tour.add_child(car)
 			car.transform = Grid.place(i)
-			var best := 0.0
-			for steer: float in [0.0,0.35,-0.35,0.7,-0.7]:
-				car.transform = Grid.place(i)
-				car.velocity = Vector3.ZERO
-				car.lock = 0
-				for n in 260:
-					# Straight, a bend, and straight again.
-					car.drive(1.0/60,steer if n>50 and n<120 else 0.0,false,false)
-				best = maxf(best,Vector2(car.position.x,car.position.z).length())
-				if best>60:
-					break
-			if best<60:
-				worst.append([name,i,snappedf(best,0.1)])
+			var origin := car.position
+			car.velocity = Vector3.ZERO
+			car.lock = 0
+			for n in 260:
+				car.drive(1.0/60,0.0,false,false)
+			var moved := Vector2(car.position.x-origin.x,car.position.z-origin.z).length()
+			if moved<45:
+				worst.append([name,i,snappedf(moved,0.1)])
 			car.free()
-	check(worst.is_empty(),"every place has a way out of the square in four seconds",worst)
+	check(worst.is_empty(),"every place drives cleanly down Avenida Paulista in four seconds",worst)
 
 # Between two boxes seen from above.
 func gap(a: Transform3D,b: Transform3D,box: Vector3) -> float:

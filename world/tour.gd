@@ -13,6 +13,8 @@ const Traffic = preload("traffic.gd")
 const Flora = preload("flora/flora.gd")
 const VehicleMaterials = preload("materials/vehicle_materials.gd")
 const Keyboard = preload("../services/keyboard.gd")
+const Grid = preload("../net/grid.gd")
+const Match = preload("../net/match.gd")
 # The automatic drives start near these places.
 const SIGHTS := [Vector2(-470,688),Vector2(-556,-141),Vector2(-251,-351),Vector2(205,300)]
 var route_index := 0
@@ -137,6 +139,8 @@ func _ready() -> void:
 		net.tour = self
 		traffic.net = net
 		car.home = net.place()
+	else:
+		car.home = Grid.place(0)
 	table = net
 	if not net and preload("../services/scene_router.gd").simulate:
 		table = preload("../net/local_match.gd").new()
@@ -171,8 +175,9 @@ func _ready() -> void:
 		add_child(metrics)
 	Soil.survey(get_world_3d(),func(x: float,z: float) -> float: return Plan.point(x,z).y)
 	settle_in(Streets.open(network))
-	$Camera.position = car.position + Vector3(0,4.7,9)
-	$Camera.look_at(car.position + Vector3.FORWARD*6)
+	var start_behind := Vector3.BACK.rotated(Vector3.UP,car.rotation.y)
+	$Camera.position = car.position + start_behind*9.0 + Vector3.UP*4.7
+	$Camera.look_at(car.position - start_behind*6.0)
 	add_child(stage)
 	# After the ground was surveyed: a trunk is not ground.
 	add_child(breakable)
@@ -202,7 +207,7 @@ func restart() -> void:
 	crowd.visible = manual
 	work.reset()
 	work.visible = manual
-	heading = 0
+	heading = car.rotation.y
 	paused = false
 	trigger = false
 	distance = 0
@@ -517,6 +522,41 @@ func camera_step(dt: float) -> void:
 		cam.look_at(at(6))
 		cam.fov = 58
 		return
+	var cam_cfg: Dictionary = CAMERA_MODES.get(camera_mode,CAMERA_MODES.default)
+	if table != null and table.phase == Match.Phase.GRID and table.left() > Match.COUNTDOWN:
+		heading = car.rotation.y
+		var elapsed: float = Match.COUNT - float(table.left())
+		var behind_g := Vector3.BACK.rotated(Vector3.UP,car.rotation.y)
+		var focus_g := car.position+Vector3.UP*1.3
+		var chase_pos := focus_g+behind_g*float(cam_cfg.back)+Vector3.UP*(float(cam_cfg.y)-1.3)
+		var chase_aim: Vector3 = car.position-behind_g*float(cam_cfg.aim_ahead)+Vector3.UP*float(cam_cfg.aim_y)
+		var chase_dir := (chase_aim-chase_pos).normalized()
+		var front_mid := Grid.lane_point(Grid.front_dist())
+		var back_mid := Grid.lane_point(Grid.back_dist())
+		var grid_mid := front_mid.lerp(back_mid,0.5)
+		var fwd_g := Grid.forward()
+		var right_g := Grid.right()
+		var sweep_start := front_mid+fwd_g*26.0+right_g*2.5+Vector3.UP*8.5
+		var sweep_end := back_mid-fwd_g*14.0+Vector3.UP*7.2
+		var sweep_end_look := back_mid+Vector3.UP*1.3
+		if elapsed < Match.INTRO_SWEEP:
+			var u := clampf(elapsed/Match.INTRO_SWEEP,0.0,1.0)
+			var e := u*u*(3.0-2.0*u)
+			# Leve arco lateral para o drone passar acima/ao lado sem dar tranco vertical.
+			var lateral := right_g*(sin(u*PI)*6.5)
+			cam.position = sweep_start.lerp(sweep_end,e)+lateral+Vector3.UP*(sin(u*PI)*0.8)
+			cam.look_at((grid_mid+Vector3.UP*1.2).lerp(sweep_end_look,e),Vector3.UP)
+			cam.fov = 56.0
+		else:
+			var u := clampf((elapsed-Match.INTRO_SWEEP)/Match.INTRO_SPIN,0.0,1.0)
+			var e := u*u*(3.0-2.0*u)
+			var pos := sweep_end.lerp(chase_pos,e)+Vector3.UP*(sin(u*PI)*1.2)
+			var start_dir := (sweep_end_look-sweep_end).normalized()
+			var dir := start_dir.lerp(chase_dir,e).normalized()
+			cam.position = pos
+			cam.look_at(pos+dir*16.0,Vector3.UP)
+			cam.fov = lerpf(56.0,float(cam_cfg.fov),e)
+		return
 	heading = lerp_angle(heading,car.rotation.y,1-exp(-9*dt))
 	if not look_active:
 		var back := 1.0-exp(-8.0*dt)
@@ -528,7 +568,6 @@ func camera_step(dt: float) -> void:
 			look_pitch = 0.0
 	var orbiting := look_active or look_yaw!=0.0 or look_pitch!=0.0
 	var orbit := heading+look_yaw
-	var cam_cfg: Dictionary = CAMERA_MODES.get(camera_mode,CAMERA_MODES.default)
 	var base_back: float = cam_cfg.back
 	var base_y_off: float = cam_cfg.y-1.3
 	var behind := Vector3.BACK.rotated(Vector3.UP,heading)

@@ -6,6 +6,7 @@ const Pedal = preload("pedal.gd")
 const Dash = preload("dash.gd")
 const Preferences = preload("../services/preferences.gd")
 const Keyboard = preload("../services/keyboard.gd")
+const Match = preload("../net/match.gd")
 const PEDALS := ["left","right","brake","brake2","reverse"]
 # Between two buttons of the same thumb, and how far past the middle of that gap
 # both the brake and an arrow still answer: one thumb there starts a drift.
@@ -520,7 +521,9 @@ func state_of(net: Node) -> String:
 	match net.phase:
 		net.Phase.WAITING: return lang.msg("net_waiting") % [net.roster.filter(func(r): return r[1]&1).size(),net.needed]
 		net.Phase.LOADING: return lang.msg("net_loading")
-		net.Phase.GRID: return str(ceili(net.left()))
+		net.Phase.GRID:
+			var rem: float = net.left()
+			return str(ceili(rem)) if rem <= Match.COUNTDOWN else ""
 		net.Phase.OVER: return lang.msg("net_over")
 	if net.now-net.began<1200:
 		return lang.msg("net_go")

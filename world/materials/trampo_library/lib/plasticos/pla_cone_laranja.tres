@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/trampo_library/textures/plasticos/pla_cone_laranja_albedo.png" id="1_alb"]
+
+[resource]
+resource_name = "pla_cone_laranja"
+albedo_texture = ExtResource("1_alb")
+metallic = 0.00
+roughness = 0.40
+texture_filter = 5

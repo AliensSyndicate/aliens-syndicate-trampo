@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/trampo_library/textures/pintura_automotiva/aut_coupe_azul_metalico_albedo.png" id="1_alb"]
+
+[resource]
+resource_name = "aut_coupe_azul_metalico"
+albedo_texture = ExtResource("1_alb")
+metallic = 0.42
+roughness = 0.22
+clearcoat_enabled = true
+clearcoat = 0.45
+clearcoat_roughness = 0.18
+texture_filter = 5

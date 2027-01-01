@@ -361,12 +361,18 @@ Vidros de edifícios preferencialmente com reflexos aproximados e interiores esc
 
 ### 6.3 Materiais em uso
 
-**Atividade 14, 29/12/2026.**
+**TRAMPO Texture Library — aplicada em 01/01/2027 (inspirada em Horizon Chase 2).**
 
-- **Um material para todos os prédios**, com 35 peças de 512 px num único conjunto de texturas: cor, relevo, rugosidade e vidro. O relevo aparece até 70 m, e o vidro reflete um céu aproximado, sem custo de reflexo real.
-- **Um material para todo o chão:** asfalto, calçada, calçamento das praças, grama e faixas. As calçadas escureceram para não estourar no sol.
+- **Biblioteca centralizada própria (`world/materials/trampo_library/`):** **58 materiais originais** distribuídos nas **15 categorias** do projeto (asfalto novo/antigo/desgastado/molhado, concreto/cimento/reboco, tijolos e blocos, calçadas e pedras portuguesas, fachadas, vidros/janelas, madeira, metais pintados e oxidados, pintura automotiva, pneus/borrachas, terra/grama/vegetação, plásticos, tecidos/roupas, alimentos/embalagens e sinalização/mobiliário urbano).
+- **Direção artística aplicada:** aparência ilustrada e pintada à mão (*gouache* digital), detalhamento seletivo, **normal maps de baixa frequência** (sem ruído fotográfico), **ORM seletivo** e contraste figura-fundo entre pista cinza-ardósia aveludada, veículos vibrantes e fachadas quentes.
+- **Produção híbrida (IA + Blender 5.3.1):** 11 *seeds* ilustradas geradas por IA (`art/trampo_texture_library/seeds/`) + síntese procedural estilizada e verificação *seamless* (`build_trampo_library.py`), arquivo mestre `art/trampo_texture_library/TRAMPO_Texture_Library.blend` e estudo artístico em `art/trampo_texture_library/ESTUDO_ARTISTICO_HC2.md`.
+- **Otimização mobile (Godot 4.8 Forward Mobile, ETC2/ASTC + mipmaps):** resoluções padronizadas em `512`, `1024` e `2048 px`, **131 PNGs (24,22 MB em disco)** — redução de ~75% frente aos ~96 MB da biblioteca CC0 anterior — mais **2 atlases e 1 trim sheet compartilhados** (`trampo_atlas_props_urban` `2048×1024`, `trampo_trim_architecture` `2048×1024`, `trampo_atlas_ground_sp` `1024×1024`).
+- **Integração em produção (sem alterar geometria, colisões, escala ou gameplay):**
+  - Chão/ruas/calçadas/praças: `city_surface_materials.gd`, `texture_streamer.gd`, `city_roads.gdshader`, `world/gataki/paving.gdshader`, `world/gataki/roads.gd` e `street_style.gdshaderinc` (incluindo pedra portuguesa em ondas na Avenida Paulista e em arcos na Praça da Sé).
+  - Fachadas (3.383 prédios e 18 marcos): `art/fachadas/src/paint.py` remapeado para a nova biblioteca e `world/materials/facades/cor.png` (8,6 MB) / `relevo.png` (1,8 MB) regenerados no Blender 5.3.1.
+  - Veículos e props: `vehicle_materials.gd` e `props_textured.gdshader` conectados à nova biblioteca; `tools/flora.gd` atualizado.
 - **Pessoas:** um material só, com sombreamento anime feito por conta própria no shader.
-- **Origem e licença:** as peças foram pintadas por código, sobre texturas CC0 do Poly Haven e do ambientCG. As texturas estão em art/materiais/CATALOGO_LICENCAS.md e os demais recursos de terceiros, em art/materiais/RECURSOS_DE_TERCEIROS.md. **Pendente antes da distribuição:** a licença do pacote de veículos AWBMECREATIONS não pôde ser confirmada, porque a página do autor saiu do ar e o pacote não traz o texto dela.
+- **Validação no Mac (Godot 4.8, Metal 4.0 Forward Mobile, 1280×720):** **61,9 FPS**, `gpu 1,7 ms`, `render 2,1 ms`, `draws 168–275`, `tris ~190k`. **Pendente antes da distribuição:** a licença do pacote de veículos AWBMECREATIONS continua pendente de confirmação/substituição.
 
 ## 7. Iluminação, atmosfera, clima e efeitos
 

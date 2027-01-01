@@ -315,7 +315,7 @@ func lawns(middle: Vector2,size: Vector2,data: Data,trunks: Array[Vector2],count
 				if q.distance_to(at)>1.3:
 					put("bush" if i<6 else ("bloom" if i<8 else ("flower" if i<20 else "grass")),q,Soil.height(q),random.randf_range(0.7,1.05))
 	var green := StandardMaterial3D.new()
-	green.albedo_texture = load("res://world/materials/textures/grama/gra_parque_densa_albedo.png")
+	green.albedo_texture = load("res://world/materials/trampo_library/textures/terra_grama_vegetacao/veg_grama_parque_albedo.png")
 	green.albedo_color = Color(0.85,1.0,0.75)
 	green.roughness = 0.95
 	green.cull_mode = BaseMaterial3D.CULL_DISABLED

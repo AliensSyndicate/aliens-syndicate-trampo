@@ -11,7 +11,11 @@ const SEATS := 10
 enum Phase { WAITING, LOADING, GRID, RUNNING, OVER }
 # Seconds. Whoever takes longer than LOAD joins with the match running.
 const LOAD := 40.0
-const COUNT := 5.0
+# Intro do grid: 3,0 s de drone pela frente + 1,2 s de transição suave até o carro + 3,0 s de contagem (3, 2, 1).
+const INTRO_SWEEP := 3.0
+const INTRO_SPIN := 1.2
+const COUNTDOWN := 3.0
+const COUNT := INTRO_SWEEP + INTRO_SPIN + COUNTDOWN
 const REST := 12.0
 # A seat is kept for whoever lost the connection, until the end of the match.
 

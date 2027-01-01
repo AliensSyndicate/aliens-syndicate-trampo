@@ -20,14 +20,17 @@ const CHECK_INTERVAL := 0.5
 # Tier 1: Secondary relief/detail/prop/crowd textures (stream down under speed or memory pressure)
 # Tier 2: Distant ground atlas
 const STREAM_ENTRIES := [
-	["res://world/materials/textures/asfalto/asfalto_real_2_urbano_albedo.png", 0, [["roads", "tex_asphalt"]]],
-	["res://world/materials/textures/asfalto/asfalto_real_2_urbano_normal.png", 0, [["roads", "nor_asphalt"]]],
+	["res://world/materials/trampo_library/textures/asfalto/asf_novo_albedo.png", 0, [["roads", "tex_asphalt"]]],
+	["res://world/materials/trampo_library/textures/asfalto/asf_novo_normal.png", 0, [["roads", "nor_asphalt"]]],
+	["res://world/materials/trampo_library/textures/calcadas_pedras/cal_pedra_portuguesa_ondas_albedo.png", 0, [["roads", "tex_paulista_walk"]]],
+	["res://world/materials/trampo_library/textures/calcadas_pedras/cal_pedra_portuguesa_arcos_albedo.png", 1, [["roads", "tex_se_walk"]]],
 	["res://world/materials/facades/cor.png", 0, [["buildings", "cor"], ["roads", "tex_floor"]]],
 	["res://world/materials/facades/relevo.png", 1, [["buildings", "relevo"]]],
-	["res://world/materials/textures/concreto/con_estrutural_viaduto_albedo.png", 1, [["roads", "tex_concrete"]]],
-	["res://world/materials/textures/grama/gra_parque_densa_albedo.png", 1, [["roads", "tex_grass"], ["props", "tex_foliage"]]],
-	["res://world/materials/textures/troncos/tro_tipuana_marrom_albedo.png", 1, [["props", "tex_bark"]]],
-	["res://world/materials/textures/concreto/con_cinza_medio_albedo.png", 1, [["props", "tex_detail"]]],
+	["res://world/materials/trampo_library/textures/concreto_reboco/con_viaduto_albedo.png", 1, [["roads", "tex_concrete"]]],
+	["res://world/materials/trampo_library/textures/terra_grama_vegetacao/veg_grama_parque_albedo.png", 1, [["roads", "tex_grass"]]],
+	["res://world/materials/trampo_library/textures/terra_grama_vegetacao/veg_folhagem_copa_albedo.png", 1, [["props", "tex_foliage"]]],
+	["res://world/materials/trampo_library/textures/madeira/mad_casca_tronco_albedo.png", 1, [["props", "tex_bark"]]],
+	["res://world/materials/trampo_library/textures/concreto_reboco/con_cimento_queimado_albedo.png", 1, [["props", "tex_detail"]]],
 ]
 
 var _tier_caps := [1024, 1024, 1024]

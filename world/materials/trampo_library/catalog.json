@@ -1,0 +1,1147 @@
+{
+  "name": "TRAMPO Texture Library",
+  "version": 1,
+  "status": "pilot_pending_approval",
+  "art_direction": "Horizon Chase 2 inspired — hand-painted illustrated, selective detail, low-freq normals, clean mobile R/O/M",
+  "count": 58,
+  "categories": [
+    "alimentos_embalagens",
+    "asfalto",
+    "calcadas_pedras",
+    "concreto_reboco",
+    "fachadas",
+    "madeira",
+    "metais",
+    "pintura_automotiva",
+    "plasticos",
+    "pneus_borrachas",
+    "sinalizacao_mobiliario",
+    "tecidos_roupas",
+    "terra_grama_vegetacao",
+    "tijolos_blocos",
+    "vidros_janelas"
+  ],
+  "atlases": {
+    "props_urban": "res://world/materials/trampo_library/atlases/trampo_atlas_props_urban_albedo.png",
+    "trim_architecture": "res://world/materials/trampo_library/atlases/trampo_trim_architecture_albedo.png",
+    "ground_sp": "res://world/materials/trampo_library/atlases/trampo_atlas_ground_sp_albedo.png"
+  },
+  "stats": {
+    "total_png_files": 131,
+    "total_png_mb": 24.22,
+    "est_vram_etc2_mips_mb": 49.3,
+    "est_vram_astc_mips_mb": 39.4
+  },
+  "materials": [
+    {
+      "id": "asf_novo",
+      "categoria": "asfalto",
+      "nome_pt": "Asfalto Novo",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 1.1,
+      "origem": "IA+Blender",
+      "uso_sp": "Avenida Paulista e vias recapeadas",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.8,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/asfalto/asf_novo_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/asfalto/asf_novo.tres"
+    },
+    {
+      "id": "asf_antigo",
+      "categoria": "asfalto",
+      "nome_pt": "Asfalto Antigo",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 2.24,
+      "origem": "IA+Blender",
+      "uso_sp": "Centro Histórico e ruas secundárias",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/asfalto/asf_antigo_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/asfalto/asf_antigo.tres"
+    },
+    {
+      "id": "asf_desgastado",
+      "categoria": "asfalto",
+      "nome_pt": "Asfalto Desgastado",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 1.9,
+      "origem": "IA+Blender",
+      "uso_sp": "Ruas do Brás, 25 de Março e ladeiras",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/asfalto/asf_desgastado_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/asfalto/asf_desgastado.tres"
+    },
+    {
+      "id": "asf_molhado",
+      "categoria": "asfalto",
+      "nome_pt": "Asfalto Molhado",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 1.29,
+      "origem": "IA+Blender",
+      "uso_sp": "Clima chuvoso (street_wet)",
+      "clearcoat": 0.25,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/asfalto/asf_molhado_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/asfalto/asf_molhado.tres"
+    },
+    {
+      "id": "con_viaduto",
+      "categoria": "concreto_reboco",
+      "nome_pt": "Concreto Arquitetônico Viaduto",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 1.29,
+      "origem": "IA+Blender",
+      "uso_sp": "Viaduto do Chá, pilares e túneis",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/concreto_reboco/con_viaduto_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/concreto_reboco/con_viaduto.tres"
+    },
+    {
+      "id": "con_cimento_queimado",
+      "categoria": "concreto_reboco",
+      "nome_pt": "Cimento Queimado Urbano",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 0.64,
+      "origem": "IA+Blender",
+      "uso_sp": "Muros, pisos de galpão e praças modernas",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.68,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/concreto_reboco/con_cimento_queimado_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/concreto_reboco/con_cimento_queimado.tres"
+    },
+    {
+      "id": "reb_creme_neoclassico",
+      "categoria": "concreto_reboco",
+      "nome_pt": "Reboco Creme Neoclássico",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 1.01,
+      "origem": "IA+Blender",
+      "uso_sp": "Theatro Municipal, Pátio do Colégio",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.86,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/concreto_reboco/reb_creme_neoclassico_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/concreto_reboco/reb_creme_neoclassico.tres"
+    },
+    {
+      "id": "reb_ocre_salmao_sp",
+      "categoria": "concreto_reboco",
+      "nome_pt": "Reboco Salmão-Ocre Paulista",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 0.88,
+      "origem": "IA+Blender",
+      "uso_sp": "Edifício Martinelli e sobrados históricos",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.85,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/concreto_reboco/reb_ocre_salmao_sp_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/concreto_reboco/reb_ocre_salmao_sp.tres"
+    },
+    {
+      "id": "tij_terracota_historico",
+      "categoria": "tijolos_blocos",
+      "nome_pt": "Tijolo Terracota Histórico",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 2.77,
+      "origem": "IA+Blender",
+      "uso_sp": "Mercado Municipal, Pinacoteca e Bixiga",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/tijolos_blocos/tij_terracota_historico_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/tijolos_blocos/tij_terracota_historico.tres"
+    },
+    {
+      "id": "tij_pintado_branco",
+      "categoria": "tijolos_blocos",
+      "nome_pt": "Tijolo Pintado Branco-Creme",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 3.24,
+      "origem": "IA+Blender",
+      "uso_sp": "Muros e fachadas comerciais reformadas",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/tijolos_blocos/tij_pintado_branco_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/tijolos_blocos/tij_pintado_branco.tres"
+    },
+    {
+      "id": "blo_concreto_aparente",
+      "categoria": "tijolos_blocos",
+      "nome_pt": "Bloco de Concreto Aparente",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 9.1,
+      "origem": "IA+Procedural",
+      "uso_sp": "Muros, estacionamentos e galpões",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/tijolos_blocos/blo_concreto_aparente_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/tijolos_blocos/blo_concreto_aparente.tres"
+    },
+    {
+      "id": "tij_desgastado_bixiga",
+      "categoria": "tijolos_blocos",
+      "nome_pt": "Tijolo Desgastado Bixiga",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 2.22,
+      "origem": "IA+Blender",
+      "uso_sp": "Casarões antigos e muros de viaduto",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/tijolos_blocos/tij_desgastado_bixiga_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/tijolos_blocos/tij_desgastado_bixiga.tres"
+    },
+    {
+      "id": "cal_pedra_portuguesa_ondas",
+      "categoria": "calcadas_pedras",
+      "nome_pt": "Pedra Portuguesa Ondas (Paulista)",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 5.66,
+      "origem": "IA+Procedural",
+      "uso_sp": "Calçadas da Avenida Paulista",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/calcadas_pedras/cal_pedra_portuguesa_ondas_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/calcadas_pedras/cal_pedra_portuguesa_ondas.tres"
+    },
+    {
+      "id": "cal_pedra_portuguesa_arcos",
+      "categoria": "calcadas_pedras",
+      "nome_pt": "Pedra Portuguesa Arcos (Centro)",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 5.88,
+      "origem": "IA+Blender",
+      "uso_sp": "Praça da Sé, Anhangabaú e Centro Histórico",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/calcadas_pedras/cal_pedra_portuguesa_arcos_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/calcadas_pedras/cal_pedra_portuguesa_arcos.tres"
+    },
+    {
+      "id": "cal_placas_concreto_sp",
+      "categoria": "calcadas_pedras",
+      "nome_pt": "Placas de Concreto SP",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 17.43,
+      "origem": "IA+Procedural",
+      "uso_sp": "Calçadas padrão São Paulo",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/calcadas_pedras/cal_placas_concreto_sp_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/calcadas_pedras/cal_placas_concreto_sp.tres"
+    },
+    {
+      "id": "cal_piso_tatil_alerta",
+      "categoria": "calcadas_pedras",
+      "nome_pt": "Piso Tátil Alerta Amarelo",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 4.4,
+      "origem": "IA+Procedural",
+      "uso_sp": "Bordas de calçada e faixas de pedestre",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/calcadas_pedras/cal_piso_tatil_alerta_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/calcadas_pedras/cal_piso_tatil_alerta.tres"
+    },
+    {
+      "id": "fac_paulista_vidro",
+      "categoria": "fachadas",
+      "nome_pt": "Fachada Vidro/Alumínio Paulista",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 0.73,
+      "origem": "IA+Procedural",
+      "uso_sp": "Arranha-céus da Avenida Paulista",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/fachadas/fac_paulista_vidro_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/fachadas/fac_paulista_vidro.tres"
+    },
+    {
+      "id": "fac_centro_art_deco",
+      "categoria": "fachadas",
+      "nome_pt": "Fachada Pastilha Art Déco",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 17.45,
+      "origem": "IA+Procedural",
+      "uso_sp": "República, Centro Histórico e Copan",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/fachadas/fac_centro_art_deco_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/fachadas/fac_centro_art_deco.tres"
+    },
+    {
+      "id": "fac_sobrado_bixiga",
+      "categoria": "fachadas",
+      "nome_pt": "Fachada Sobrado Colorido Bixiga",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 32.94,
+      "origem": "IA+Procedural",
+      "uso_sp": "Bixiga, Liberdade e vilas",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/fachadas/fac_sobrado_bixiga_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/fachadas/fac_sobrado_bixiga.tres"
+    },
+    {
+      "id": "fac_comercio_porta_aco",
+      "categoria": "fachadas",
+      "nome_pt": "Térreo Comercial Porta de Aço",
+      "resolucao": 1024,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 18.19,
+      "origem": "IA+Procedural",
+      "uso_sp": "Lojas, 25 de Março e galerias",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/fachadas/fac_comercio_porta_aco_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/fachadas/fac_comercio_porta_aco.tres"
+    },
+    {
+      "id": "vid_corporativo_ciano",
+      "categoria": "vidros_janelas",
+      "nome_pt": "Vidro Corporativo Azul-Ciano",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 45.57,
+      "origem": "Procedural HC2",
+      "uso_sp": "Peles de vidro e MASP",
+      "clearcoat": 0.35,
+      "roughness_padrao": 0.1,
+      "metallic_padrao": 0.25,
+      "albedo": "res://world/materials/trampo_library/textures/vidros_janelas/vid_corporativo_ciano_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/vidros_janelas/vid_corporativo_ciano.tres"
+    },
+    {
+      "id": "vid_janela_residencial",
+      "categoria": "vidros_janelas",
+      "nome_pt": "Janela Residencial com Cortina",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 0.0,
+      "origem": "Procedural HC2",
+      "uso_sp": "Prédios residenciais e sobrados",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/vidros_janelas/vid_janela_residencial_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/vidros_janelas/vid_janela_residencial.tres"
+    },
+    {
+      "id": "vid_vitrine_comercial",
+      "categoria": "vidros_janelas",
+      "nome_pt": "Vitrine Comercial Estilizada",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 0.0,
+      "origem": "Procedural HC2",
+      "uso_sp": "Lojas térreas e Shopping Light",
+      "clearcoat": 0.3,
+      "roughness_padrao": 0.12,
+      "metallic_padrao": 0.2,
+      "albedo": "res://world/materials/trampo_library/textures/vidros_janelas/vid_vitrine_comercial_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/vidros_janelas/vid_vitrine_comercial.tres"
+    },
+    {
+      "id": "vid_cobogo_vidro",
+      "categoria": "vidros_janelas",
+      "nome_pt": "Cobogó com Vidro Canelado",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 0.0,
+      "origem": "Procedural HC2",
+      "uso_sp": "Varandas e fachadas modernistas",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/vidros_janelas/vid_cobogo_vidro_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/vidros_janelas/vid_cobogo_vidro.tres"
+    },
+    {
+      "id": "mad_tabuas_mel",
+      "categoria": "madeira",
+      "nome_pt": "Madeira Tábuas Mel-Canela",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 3.7,
+      "origem": "IA+Blender",
+      "uso_sp": "Bancos, quiosques e decks de praça",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.72,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/madeira/mad_tabuas_mel_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/madeira/mad_tabuas_mel.tres"
+    },
+    {
+      "id": "mad_escura_verniz",
+      "categoria": "madeira",
+      "nome_pt": "Madeira Escura Envernizada",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 1.92,
+      "origem": "IA+Blender",
+      "uso_sp": "Portas antigas, janelas e marcos",
+      "clearcoat": 0.18,
+      "roughness_padrao": 0.44,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/madeira/mad_escura_verniz_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/madeira/mad_escura_verniz.tres"
+    },
+    {
+      "id": "mad_caixote_feira",
+      "categoria": "madeira",
+      "nome_pt": "Madeira Caixote de Feira",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 4.38,
+      "origem": "IA+Blender",
+      "uso_sp": "Caixotes, barracas de feira e carrinhos",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.84,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/madeira/mad_caixote_feira_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/madeira/mad_caixote_feira.tres"
+    },
+    {
+      "id": "mad_casca_tronco",
+      "categoria": "madeira",
+      "nome_pt": "Casca de Tronco Estilizada",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 1.93,
+      "origem": "IA+Blender",
+      "uso_sp": "Árvores urbanas e canteiros",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.9,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/madeira/mad_casca_tronco_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/madeira/mad_casca_tronco.tres"
+    },
+    {
+      "id": "met_aco_pintado_ardosia",
+      "categoria": "metais",
+      "nome_pt": "Aço Pintado Azul-Ardósia",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 5.15,
+      "origem": "IA+Blender",
+      "uso_sp": "Postes, guarda-corpos e viadutos",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/metais/met_aco_pintado_ardosia_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/metais/met_aco_pintado_ardosia.tres"
+    },
+    {
+      "id": "met_chapa_galvanizada",
+      "categoria": "metais",
+      "nome_pt": "Chapa Galvanizada / Alumínio",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 6.95,
+      "origem": "IA+Blender",
+      "uso_sp": "Caixas elétricas, rufos e galpões",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.32,
+      "metallic_padrao": 0.82,
+      "albedo": "res://world/materials/trampo_library/textures/metais/met_chapa_galvanizada_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/metais/met_chapa_galvanizada.tres"
+    },
+    {
+      "id": "met_patina_verde_cobre",
+      "categoria": "metais",
+      "nome_pt": "Cobre com Pátina Verde (Sé)",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 0.24,
+      "origem": "IA+Blender",
+      "uso_sp": "Cúpula da Sé, torres e bronze histórico",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/metais/met_patina_verde_cobre_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/metais/met_patina_verde_cobre.tres"
+    },
+    {
+      "id": "met_oxidado_estilizado",
+      "categoria": "metais",
+      "nome_pt": "Metal Oxidado Estilizado",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 0.38,
+      "origem": "IA+Blender",
+      "uso_sp": "Vigas antigas, caçambas e escadas",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/metais/met_oxidado_estilizado_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/metais/met_oxidado_estilizado.tres"
+    },
+    {
+      "id": "aut_taxi_marigold",
+      "categoria": "pintura_automotiva",
+      "nome_pt": "Pintura Táxi Amarelo Marigold",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 0.03,
+      "origem": "Procedural HC2",
+      "uso_sp": "Táxis SP e hatch jogador",
+      "clearcoat": 0.45,
+      "roughness_padrao": 0.24,
+      "metallic_padrao": 0.26,
+      "albedo": "res://world/materials/trampo_library/textures/pintura_automotiva/aut_taxi_marigold_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/pintura_automotiva/aut_taxi_marigold.tres"
+    },
+    {
+      "id": "aut_coupe_azul_metalico",
+      "categoria": "pintura_automotiva",
+      "nome_pt": "Pintura Azul-Ciano Metálico",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 0.02,
+      "origem": "Procedural HC2",
+      "uso_sp": "Sedã / cupê arcade",
+      "clearcoat": 0.45,
+      "roughness_padrao": 0.22,
+      "metallic_padrao": 0.42,
+      "albedo": "res://world/materials/trampo_library/textures/pintura_automotiva/aut_coupe_azul_metalico_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/pintura_automotiva/aut_coupe_azul_metalico.tres"
+    },
+    {
+      "id": "aut_delivery_vermelho",
+      "categoria": "pintura_automotiva",
+      "nome_pt": "Pintura Vermelho Delivery",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 0.02,
+      "origem": "Procedural HC2",
+      "uso_sp": "Vans de entrega e bombeiros",
+      "clearcoat": 0.45,
+      "roughness_padrao": 0.25,
+      "metallic_padrao": 0.28,
+      "albedo": "res://world/materials/trampo_library/textures/pintura_automotiva/aut_delivery_vermelho_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/pintura_automotiva/aut_delivery_vermelho.tres"
+    },
+    {
+      "id": "aut_van_branco_perola",
+      "categoria": "pintura_automotiva",
+      "nome_pt": "Pintura Branco Pérola Van",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 0.04,
+      "origem": "Procedural HC2",
+      "uso_sp": "Vans comerciais e ônibus",
+      "clearcoat": 0.45,
+      "roughness_padrao": 0.28,
+      "metallic_padrao": 0.2,
+      "albedo": "res://world/materials/trampo_library/textures/pintura_automotiva/aut_van_branco_perola_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/pintura_automotiva/aut_van_branco_perola.tres"
+    },
+    {
+      "id": "pne_banda_fosca",
+      "categoria": "pneus_borrachas",
+      "nome_pt": "Borracha Pneu Banda Estilizada",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 0.42,
+      "origem": "Procedural HC2",
+      "uso_sp": "Pneus da frota e motos",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.88,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/pneus_borrachas/pne_banda_fosca_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/pneus_borrachas/pne_banda_fosca.tres"
+    },
+    {
+      "id": "bor_parachoque_trim",
+      "categoria": "pneus_borrachas",
+      "nome_pt": "Borracha Para-choque e Frisos",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 0.0,
+      "origem": "Procedural HC2",
+      "uso_sp": "Para-choques, guarnições e retrovisores",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.72,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/pneus_borrachas/bor_parachoque_trim_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/pneus_borrachas/bor_parachoque_trim.tres"
+    },
+    {
+      "id": "bor_lombada_amarela",
+      "categoria": "pneus_borrachas",
+      "nome_pt": "Borracha Lombada Sinalizada",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 0.0,
+      "origem": "Procedural HC2",
+      "uso_sp": "Lombadas e redutores de velocidade",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.78,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/pneus_borrachas/bor_lombada_amarela_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/pneus_borrachas/bor_lombada_amarela.tres"
+    },
+    {
+      "id": "veg_grama_parque",
+      "categoria": "terra_grama_vegetacao",
+      "nome_pt": "Grama Parque Vibrante",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 2.09,
+      "origem": "IA+Blender",
+      "uso_sp": "Praças Sé, República e Anhangabaú",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.9,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/terra_grama_vegetacao/veg_grama_parque_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/terra_grama_vegetacao/veg_grama_parque.tres"
+    },
+    {
+      "id": "veg_terra_roxa",
+      "categoria": "terra_grama_vegetacao",
+      "nome_pt": "Terra Roxa Brasileira",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 1.47,
+      "origem": "IA+Blender",
+      "uso_sp": "Canteiros, parques e obras",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.94,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/terra_grama_vegetacao/veg_terra_roxa_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/terra_grama_vegetacao/veg_terra_roxa.tres"
+    },
+    {
+      "id": "veg_folhagem_copa",
+      "categoria": "terra_grama_vegetacao",
+      "nome_pt": "Folhagem Copa Estilizada",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 2.01,
+      "origem": "Procedural HC2",
+      "uso_sp": "Copas de árvores urbanas",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.8,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/terra_grama_vegetacao/veg_folhagem_copa_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/terra_grama_vegetacao/veg_folhagem_copa.tres"
+    },
+    {
+      "id": "veg_arbusto_flores",
+      "categoria": "terra_grama_vegetacao",
+      "nome_pt": "Arbusto com Flores Urbanas",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 1.41,
+      "origem": "Procedural HC2",
+      "uso_sp": "Jardineiras da Paulista e praças",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.78,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/terra_grama_vegetacao/veg_arbusto_flores_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/terra_grama_vegetacao/veg_arbusto_flores.tres"
+    },
+    {
+      "id": "pla_cone_laranja",
+      "categoria": "plasticos",
+      "nome_pt": "Plástico Cone/Barricada Laranja",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 0.0,
+      "origem": "Procedural HC2",
+      "uso_sp": "Cones e barreiras destrutíveis",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.4,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/plasticos/pla_cone_laranja_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/plasticos/pla_cone_laranja.tres"
+    },
+    {
+      "id": "pla_lixeira_azul",
+      "categoria": "plasticos",
+      "nome_pt": "Plástico Lixeira Reciclagem Azul",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 0.0,
+      "origem": "Procedural HC2",
+      "uso_sp": "Lixeiras e caçambas urbanas",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.42,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/plasticos/pla_lixeira_azul_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/plasticos/pla_lixeira_azul.tres"
+    },
+    {
+      "id": "pla_abs_cinza",
+      "categoria": "plasticos",
+      "nome_pt": "Plástico ABS Urbano Cinza",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 0.0,
+      "origem": "Procedural HC2",
+      "uso_sp": "Equipamentos, semáforos e mobiliário",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.52,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/plasticos/pla_abs_cinza_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/plasticos/pla_abs_cinza.tres"
+    },
+    {
+      "id": "tec_toldo_verde_creme",
+      "categoria": "tecidos_roupas",
+      "nome_pt": "Toldo Listrado Verde e Creme",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 3.42,
+      "origem": "IA+Blender",
+      "uso_sp": "Feira livre e lojas tradicionais",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.84,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/tecidos_roupas/tec_toldo_verde_creme_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/tecidos_roupas/tec_toldo_verde_creme.tres"
+    },
+    {
+      "id": "tec_lona_vermelha_creme",
+      "categoria": "tecidos_roupas",
+      "nome_pt": "Toldo Listrado Vermelho e Creme",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 3.49,
+      "origem": "IA+Blender",
+      "uso_sp": "Padarias, bares e barracas",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.84,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/tecidos_roupas/tec_lona_vermelha_creme_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/tecidos_roupas/tec_lona_vermelha_creme.tres"
+    },
+    {
+      "id": "tec_jeans_urbano",
+      "categoria": "tecidos_roupas",
+      "nome_pt": "Tecido Jeans / Algodão Urbano",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": true,
+      "seam_delta": 2.98,
+      "origem": "Procedural HC2",
+      "uso_sp": "Roupas de NPCs e pedestres",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.9,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/tecidos_roupas/tec_jeans_urbano_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/tecidos_roupas/tec_jeans_urbano.tres"
+    },
+    {
+      "id": "tec_lona_caminhao",
+      "categoria": "tecidos_roupas",
+      "nome_pt": "Lona de Caminhão Bege",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 4.4,
+      "origem": "IA+Blender",
+      "uso_sp": "Caminhões VUC e barracas cobertas",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.86,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/tecidos_roupas/tec_lona_caminhao_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/tecidos_roupas/tec_lona_caminhao.tres"
+    },
+    {
+      "id": "emb_papelao_kraft",
+      "categoria": "alimentos_embalagens",
+      "nome_pt": "Papelão Kraft Ondulado",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 1.72,
+      "origem": "Procedural HC2",
+      "uso_sp": "Caixas e pilhas de entrega",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.86,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/alimentos_embalagens/emb_papelao_kraft_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/alimentos_embalagens/emb_papelao_kraft.tres"
+    },
+    {
+      "id": "emb_caixa_delivery",
+      "categoria": "alimentos_embalagens",
+      "nome_pt": "Embalagem Delivery TRAMPO",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 0.0,
+      "origem": "Procedural HC2",
+      "uso_sp": "Volumes de delivery e bag de moto",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.72,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/alimentos_embalagens/emb_caixa_delivery_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/alimentos_embalagens/emb_caixa_delivery.tres"
+    },
+    {
+      "id": "ali_casca_frutas_feira",
+      "categoria": "alimentos_embalagens",
+      "nome_pt": "Casca Frutas Cítricas (Feira)",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 0.01,
+      "origem": "Procedural HC2",
+      "uso_sp": "Frutas nas bancas de feira",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.42,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/alimentos_embalagens/ali_casca_frutas_feira_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/alimentos_embalagens/ali_casca_frutas_feira.tres"
+    },
+    {
+      "id": "emb_vime_cesta",
+      "categoria": "alimentos_embalagens",
+      "nome_pt": "Vime / Cesta de Feira",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 19.3,
+      "origem": "Procedural HC2",
+      "uso_sp": "Cestas e balaios de alimentos",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.88,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/alimentos_embalagens/emb_vime_cesta_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/alimentos_embalagens/emb_vime_cesta.tres"
+    },
+    {
+      "id": "sin_placa_rua_sp",
+      "categoria": "sinalizacao_mobiliario",
+      "nome_pt": "Placa de Rua SP (Azul)",
+      "resolucao": 512,
+      "mapas": [
+        "albedo"
+      ],
+      "seamless": false,
+      "seam_delta": 0.0,
+      "origem": "Procedural HC2",
+      "uso_sp": "Identificação de vias",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.38,
+      "metallic_padrao": 0.25,
+      "albedo": "res://world/materials/trampo_library/textures/sinalizacao_mobiliario/sin_placa_rua_sp_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/sinalizacao_mobiliario/sin_placa_rua_sp.tres"
+    },
+    {
+      "id": "sin_ciclofaixa_vermelha",
+      "categoria": "sinalizacao_mobiliario",
+      "nome_pt": "Ciclofaixa Vermelha SP",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 4.38,
+      "origem": "IA+Procedural",
+      "uso_sp": "Ciclofaixa central da Paulista",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.78,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/sinalizacao_mobiliario/sin_ciclofaixa_vermelha_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/sinalizacao_mobiliario/sin_ciclofaixa_vermelha.tres"
+    },
+    {
+      "id": "sin_meio_fio_amarelo",
+      "categoria": "sinalizacao_mobiliario",
+      "nome_pt": "Meio-Fio Pintado Amarelo/Branco",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal"
+      ],
+      "seamless": true,
+      "seam_delta": 12.39,
+      "origem": "IA+Procedural",
+      "uso_sp": "Guias e esquinas de SP",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/sinalizacao_mobiliario/sin_meio_fio_amarelo_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/sinalizacao_mobiliario/sin_meio_fio_amarelo.tres"
+    },
+    {
+      "id": "mob_grade_bueiro_ferro",
+      "categoria": "sinalizacao_mobiliario",
+      "nome_pt": "Grade de Bueiro Ferro Fundido",
+      "resolucao": 512,
+      "mapas": [
+        "albedo",
+        "normal",
+        "orm"
+      ],
+      "seamless": true,
+      "seam_delta": 3.42,
+      "origem": "IA+Procedural",
+      "uso_sp": "Drenagem e bocas de lobo",
+      "clearcoat": 0.0,
+      "roughness_padrao": 0.82,
+      "metallic_padrao": 0.0,
+      "albedo": "res://world/materials/trampo_library/textures/sinalizacao_mobiliario/mob_grade_bueiro_ferro_albedo.png",
+      "tres": "res://world/materials/trampo_library/lib/sinalizacao_mobiliario/mob_grade_bueiro_ferro.tres"
+    }
+  ]
+}

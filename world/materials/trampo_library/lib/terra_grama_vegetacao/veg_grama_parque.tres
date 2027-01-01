@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/trampo_library/textures/terra_grama_vegetacao/veg_grama_parque_albedo.png" id="1_alb"]
+[ext_resource type="Texture2D" path="res://world/materials/trampo_library/textures/terra_grama_vegetacao/veg_grama_parque_normal.png" id="2_nor"]
+
+[resource]
+resource_name = "veg_grama_parque"
+albedo_texture = ExtResource("1_alb")
+metallic = 0.00
+roughness = 0.90
+normal_enabled = true
+normal_texture = ExtResource("2_nor")
+normal_scale = 0.75
+texture_filter = 5
