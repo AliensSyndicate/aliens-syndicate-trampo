@@ -302,7 +302,8 @@ func _forget_debris(spot_id: int) -> void:
 	debris_memory.erase(spot_id)
 
 func _remember_car(npc: Body) -> void:
-	if not npc.loose and npc.still>45.0:
+	# A turn's distance belongs to the junction, not the previous street.
+	if not npc.loose and (npc.turn or npc.still>45.0):
 		return
 	var memo := CarMemo.new()
 	memo.npc = npc
@@ -481,7 +482,8 @@ func populate() -> void:
 			if company[k]>=quota[k]:
 				break
 			for attempt in 200:
-				if summon(npc,14,k):
+				# If the few available bays are full, drive instead.
+				if summon(npc,14,k,attempt<100):
 					break
 
 # --- vehicles come and go ---------------------------------------------------
@@ -523,14 +525,29 @@ func sees(eye: Camera3D,from: Vector2,p: Vector3) -> bool:
 			return true
 	return false
 
-# Tries one place for a vehicle, near one of the players.
-func summon(npc: Body,close := CLOSE,k := 0) -> bool:
+# A vehicle that has just entered a junction has left way.cars, but its
+# tail can still occupy the lane. Check both fresh and remembered vehicles.
+func crossing(way: Streets.Way,lane: int,distance: float,length: float) -> bool:
+	if distance<30:
+		for other: Body in streets.knots[way.start].inside:
+			if other.plan and other.plan.to==way or other.turn and other.turn.to==way:
+				return true
+	var room_left := way.length-distance-length*0.5
+	if room_left>10.0:
+		return false
+	for other: Body in streets.knots[way.end].inside:
+		if other.turn and other.turn.from==way and other.turn.lane==lane:
+			if room_left+other.distance<other.size.z*0.5+Flow.GAP:
+				return true
+	return false
+
+func summon(npc: Body,close := CLOSE,k := 0,may_park := true) -> bool:
 	var nearby := around[k]
 	if nearby.is_empty():
 		return false
 	# Some of the tow trucks wait by the kerb, with the road clear behind and ahead.
 	if npc.id%PARKED==PARKED-1 and npc.kind in [Body.Kind.CAR,Body.Kind.VAN] or npc.kind==Body.Kind.TOW and npc.id%40==6:
-		if not bays[k].is_empty():
+		if may_park and not bays[k].is_empty():
 			return leave_parked(npc,bays[k][random.randi()%bays[k].size()],close,k)
 	# Longer, wider and busier streets get more of them.
 	var sums := shares[k]
@@ -555,11 +572,8 @@ func summon(npc: Body,close := CLOSE,k := 0) -> bool:
 	for o: Body in way.cars:
 		if not o.turn and absf(o.distance-distance)<(o.size.z+npc.size.z)/2+7 and (o.lane==lane or absf(way.lanes[o.lane]+o.offset-way.lanes[lane])<(o.size.x+npc.size.x)/2+0.6+absf(o.yaw)*o.size.z/2):
 			return false
-	if distance<30:
-		# Somebody may be coming out of the junction behind.
-		for o: Body in streets.knots[way.start].inside:
-			if o.plan and o.plan.to==way or o.turn and o.turn.to==way:
-				return false
+	if crossing(way,lane,distance,npc.size.z):
+		return false
 	if way.twin:
 		for o: Body in way.twin.cars:
 			if o.offset<-0.6 and o.position.distance_to(Vector3(p.x,o.position.y,p.y))<30:
@@ -575,6 +589,10 @@ func leave_parked(npc: Body,way: Streets.Way,close: float,k: int) -> bool:
 	var ahead := 35.0 if npc.kind==Body.Kind.TOW else CORNER
 	# And only on avenues and wide streets, away from whoever walks in the narrow ones.
 	if way.length<CORNER+ahead or npc.kind==Body.Kind.TOW and way.half<Flow.BROAD:
+		return false
+	# Leave clearance for a bus even alongside a wide parked tow truck.
+	var offset := way.bay-way.lanes[-1]-maxf(0,npc.size.x-1.8)
+	if offset<(npc.size.x+Body.SIZES[Body.Kind.BUS].x)*0.5+0.4:
 		return false
 	var distance := random.randf_range(CORNER,way.length-ahead)
 	var at := way.ground(distance,way.bay)
@@ -741,7 +759,7 @@ func recall_cars(k: int) -> bool:
 			if o!=npc and not o.turn and absf(o.distance-m.distance)<(o.size.z+npc.size.z)/2+5.0 and o.lane==lane:
 				occupied = true
 				break
-		if occupied:
+		if occupied or crossing(m.way,lane,m.distance,npc.size.z):
 			continue
 		if not eyes.is_empty():
 			var u := m.way.heading(m.distance)

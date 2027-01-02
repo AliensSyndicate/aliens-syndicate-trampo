@@ -9,7 +9,12 @@ const Profile = preload("../view/profile.gd")
 # can be seen, is part of the match.
 const RANGE := 115.0
 const SHADES := 45.0
-const ANIMALS := [&"dog",&"pup",&"cat",&"pigeon"]
+# The other drawings of an animal: whoever is created as a dog is one of these, by
+# their number, and behaves the same.
+const KIN := {"dog":["dog","dog_shiba"],"pup":["pup","pup_jack","pup_sausage"],
+	"cat":["cat","cat_orange","cat_siamese","cat_calico","cat_grey","cat_sleep"]}
+const ANIMALS := [&"dog",&"pup",&"cat",&"pigeon",&"dog_shiba",&"pup_jack",&"pup_sausage",
+	&"cat_orange",&"cat_siamese",&"cat_calico",&"cat_grey",&"cat_sleep"]
 # Supporters: the shirt goes in the thousands of the look number, and living.gdshader
 # paints it over whatever that person wears on top. 1 to 5: Corinthians, Palmeiras,
 # Sao Paulo, Santos and Brazil. Uniforms, jackets and dresses are left alone.

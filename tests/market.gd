@@ -373,8 +373,21 @@ func queued() -> void:
 	market.call_off(market.workers[0])
 	for turn in 200:
 		for seat in range(1,10):
-			market.settle(seat)
-			var job := market.claim(seat)
+			var w := market.workers[seat]
+			if w.holding:
+				var held := w.holding
+				var before := w.earned
+				w.car.position = Walks.ground(held.from.road)
+				w.car.velocity = Vector3(9,0,0)
+				if market.collect_holding(seat) or market.deliver_holding(seat):
+					check(false,"a moving bot cannot collect or deliver")
+				w.car.velocity = Vector3.ZERO
+				if not market.collect_holding(seat) or market.deliver_holding(seat) or w.earned!=before:
+					check(false,"no payment before arrival")
+				w.car.position = Walks.ground(held.to.road)
+				if not market.deliver_holding(seat) or market.deliver_holding(seat) or w.earned!=before+held.pay+held.bonus:
+					check(false,"a real delivery is paid once")
+			var job := market.claim_best(seat)
 			if job:
 				check_twice(seen,job)
 		await go(1)

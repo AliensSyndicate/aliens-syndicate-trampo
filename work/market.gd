@@ -60,7 +60,7 @@ class Worker:
 	# Anything with position, basis and velocity.
 	var car: Node3D
 	var job: Job
-	# A made-up player, and the job of the list that it is doing: see claim().
+	# A made-up player, and the job of the list that it is doing: see claim_best().
 	var bot := false
 	var holding: Job
 	var earned := 0
@@ -106,6 +106,7 @@ var candidates: Array = []
 # Where the next offer will start, while its destination is being looked for.
 var origin: Stop
 var deck: Array = []
+var party_sizes := {}
 var served := 0
 var tick := 0
 
@@ -135,6 +136,7 @@ func reset() -> void:
 	workers.clear()
 	rest = FIRST
 	deck.clear()
+	party_sizes.clear()
 	queue.clear()
 	total = 0
 
@@ -195,7 +197,7 @@ func step(dt: float) -> void:
 	tick += 1
 	if tick%30==0:
 		streets.stops.clear()
-		for job: Job in open+workers.values().map(func(w): return w.job).filter(func(j): return j!=null):
+		for job: Job in open+workers.values().map(func(w): return w.holding if w.bot else w.job).filter(func(j): return j!=null):
 			streets.stops.append_array([job.from.road,job.to.road])
 	for job: Job in open.duplicate():
 		job.patience -= dt
@@ -357,31 +359,6 @@ func release(free: Array) -> void:
 			publish(job,free)
 		return
 
-# A made-up player takes the first of the list that fits its vehicle: from the table if
-# it has been there long enough, otherwise from those not yet offered.
-func claim(seat: int) -> Job:
-	var w: Worker = workers.get(seat)
-	if not w or w.holding:
-		return null
-	var fit := func(job: Job) -> bool: return job.fits(w.seats,w.room)
-	var ripe := open.filter(func(job): return fit.call(job) and PATIENCE-job.patience>=HEAD_START)
-	if not ripe.is_empty():
-		w.holding = ripe[0]
-		withdraw(w.holding,What.TAKEN,seat)
-	else:
-		for job in queue:
-			if fit.call(job):
-				w.holding = job
-				queue.erase(job)
-				break
-	if w.holding:
-		w.holding.owner = seat
-		w.holding.state = State.COLLECT
-		w.holding.fetch = maxf(Job.FETCH,Job.START+w.at().distance_to(w.holding.from.place)*1.35/(Job.PACE*FAR_PACE)) if total else Job.FETCH
-		w.holding.left = w.holding.fetch
-		w.grace = 0.0
-	return w.holding
-
 # Compare nearby work with the open offers. The fastest pickup can be
 # quite far by road, especially on the other side of a divided avenue.
 func claim_best(seat: int) -> Job:
@@ -461,17 +438,6 @@ func fail_holding(seat: int) -> void:
 	w.holding.state = State.LAPSED
 	w.holding = null
 	w.grace = 0.0
-
-# Its job is done and paid.
-func settle(seat: int) -> bool:
-	var w: Worker = workers.get(seat)
-	if not w or not w.holding:
-		return false
-	w.earned += w.holding.pay
-	w.done += 1
-	w.since = tick
-	w.holding = null
-	return true
 
 # Every job of the list was done or lost.
 func finished() -> bool:
@@ -604,7 +570,12 @@ func make(from: Stop,to: Stop,length: float,w: Worker) -> Job:
 	job.to = to
 	job.length = length
 	if job.rides():
-		job.people = random.randi_range(1,w.seats)
+		# Draw without replacement so large groups also find a ride.
+		var sizes: Array = party_sizes.get_or_add(w.seats,[])
+		if sizes.is_empty():
+			sizes.assign(range(1,w.seats+1))
+			shuffle(sizes)
+		job.people = sizes.pop_back()
 	else:
 		job.boxes = random.randi_range(1,mini(w.room,MEALS) if job.app=="ifome" else w.room)
 	job.price()

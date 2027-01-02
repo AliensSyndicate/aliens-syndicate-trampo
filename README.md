@@ -309,19 +309,26 @@ tests/phone.sh
 
 `tests/phone.sh` roda uma suíte depois da outra. Passe nomes para rodar só algumas, como `tests/phone.sh chaos flow`, e use `VERBOSE=1` para ver cada verificação. `REAL=1` desenha a cidade em tempo real, para assistir a uma suíte ou medir o desempenho. `tests/phone.sh views` tira fotos da malha no próprio aparelho e as traz para build/views, fora do git. O script deixa no app o arquivo `user://tests.cfg`, que diz qual suíte abrir. O app apaga o arquivo assim que abre (tests/phone.gd), então na abertura seguinte é o jogo normal. As suítes de física andam em passos de 1/60 s tão rápido quanto o aparelho consegue e sem desenhar a cidade. Só o preset Android Local lê esse arquivo e leva a pasta tests/.
 
-`tests/run.sh` roda as mesmas suítes no computador, todas ao mesmo tempo, com limite de 75 s cada.
+`tests/run.sh` roda as mesmas suítes no computador, todas ao mesmo tempo, com limite de 75 s por padrão. As simulações de partida local e de sala em rede têm limites maiores para incluir a coleta, a entrega e o resultado.
 
 Builds debug imprimem uma linha `[perf]` a cada 5 s (`adb logcat -s godot:V`). `car`, `traffic` e `crowd` são milissegundos por passo da partida, e `x` é quantos passos cada quadro teve. O que serve só para ver ou ouvir deve rodar uma vez por quadro, em `_process`, porque um aparelho lento repete o passo 2 ou 3 vezes. No Galaxy S10, com trânsito, pedestres e texturas, o perfil Médio fica perto de 31 FPS e o Baixo, de 38, no percurso de `bench`. Jogando com o aparelho aquecido, o Médio ficou entre 23 e 26. Essas taxas são do mapa anterior, de 4 km² e com o dobro de veículos e pessoas, e precisam ser medidas de novo no aparelho. As medições completas estão na seção 20.5 do GDD. O modo auto_fps do Android travava o jogo em 30 e chegava a 20, por isso project.godot usa swappy_mode=0. Cada combinação nova de opções de material é outro shader e aumenta o tempo de entrada no jogo, hoje de 4 a 6 s no S10 na primeira vez, com o botão mostrando que carrega, e quase imediato ao voltar.
 
 ## Partida em rede
 
-Um servidor sem tela cuida da partida, e cada jogo se liga a ele pela tela **Partida em rede**, na Home das versões de desenvolvimento. O desenho e as medições estão na seção 17.3 do GDD.
+Com `MATCHES` vazio em `services/environment.gd`, **Jogar** inicia uma corrida local e **Partida em rede** permite digitar e salvar o endereço de um servidor. O preset **Android Teste** gera `build/trampo-teste.apk` em modo release com o pacote separado `com.alienssyndicate.trampo.teste`. Ele pode ficar instalado junto do aplicativo principal.
+
+Para jogar na mesma rede Wi-Fi, execute na raiz do projeto no Mac e mantenha o servidor aberto.
 
 ```sh
-tools/godot --headless res://net/server.tscn -- players=2 minutes=10 port=7777
+ipconfig getifaddr en0
+tools/run_match_server.sh
 ```
 
-Sem `players`, a partida só começa com dez jogadores. No celular, digite o endereço do computador na mesma rede, como `192.168.0.10`. A porta 7777 é UDP.
+No celular, abra **Partida em rede**, digite o IP que o Mac mostrou e toque em **Conectar**. A porta padrão é UDP 7777. Ao usar outra porta, inclua-a no endereço, como `192.168.0.10:7778`.
+
+O servidor abre uma sala por vez. O primeiro jogador inicia a espera de até 90 segundos. Dez jogadores podem começar imediatamente. Nos últimos 12 segundos entram adversários automáticos, que cedem a vaga se outra pessoa chegar. Ao vencer o prazo, a sala completa as dez vagas. Com uma pessoa, o telefone assume a simulação com os nove nomes da sala. Com duas ou mais, a partida continua no servidor. Para testar uma partida dedicada com um jogador, use `SOLO=0 tools/run_match_server.sh`. O script também aceita `FILL`, `PLAYERS`, `MINUTES` e `PORT`.
+
+O servidor sorteia as posições antes do carregamento. O trânsito comum espera fora da área de largada, de 18 m atrás da última fila até 45 m à frente da primeira. A área é liberada seis segundos depois da largada. Os adversários usam a mesma lógica localmente e no servidor. Eles seguem faixas, reduzem nas curvas e só recebem ao parar para a coleta e para a entrega.
 
 | Arquivo em net/ | O que faz |
 |---|---|
@@ -332,8 +339,8 @@ Sem `players`, a partida só começa com dez jogadores. No celular, digite o end
 | wire.gd, link.gd | Formato das mensagens e a ligação ENet, que também simula conexão ruim nos testes |
 
 - **Mudou uma mensagem?** Aumente VERSION em wire.gd. Versões diferentes não jogam juntas.
-- **Endereço fixo:** MATCHES, em services/environment.gd. Preenchido, o botão aparece também na versão pública e a tela deixa de pedir o endereço.
-- **Testes:** `tests/run.sh match net net_again`. A suíte `net` abre um servidor e dez jogos ao mesmo tempo, com atraso e perda, e compara o que cada um viu. Entre eles há um que perde a conexão, um que abre o menu e dois que trapaceiam, e quatro perseguem os outros para bater. `tools/godot --headless -s tests/net.gd -- look` põe um dos dez numa janela e guarda fotos em build/net.
+- Para usar um servidor fixo, configure `MATCHES` com o endereço do servidor de partidas antes da exportação. **Jogar** passará a conectar diretamente a ele.
+- Rode `tests/run.sh match pilot market local room net net_again` para verificar salas, direção, missões e rede. A suíte `net` abre um servidor e dez jogos ao mesmo tempo, com atraso e perda, e compara o que cada um viu. Entre eles há um que perde a conexão, um que abre o menu e dois que trapaceiam, e quatro perseguem os outros para bater. `tools/godot --headless -s tests/net.gd -- look` põe um dos dez numa janela e guarda fotos em build/net.
 - **Com o celular:** `tests/phone.sh net` põe o aparelho ligado por USB na partida, pelo Wi-Fi, contra nove jogos no computador. Os dois precisam estar na mesma rede. `tests/phone.sh net_long` joga uma partida inteira, de dez minutos; com `REAL=1` mostra também as medições.
 
 ## Fase 3 · pedestres e animais
@@ -360,6 +367,14 @@ tools/godot --headless -s art/gente/src/rider_importer.gd -- build/rider
 ### Refazer os personagens
 
 Os modelos são gerados por código em art/gente/src, com o Blender em segundo plano. Boa parte dos movimentos das pessoas vem do Mixamo: os FBX ficam em art/gente/mixamo, fora do git por causa da licença, capture.py os lê e mocap.py os põe no esqueleto. Sem essa pasta, a geração usa só os movimentos feitos por código. art/gente/pranchas mostra cada tipo de frente, lado e costas. A ordem é desenho e modelo (cast.py, figure.py, wardrobe.py, animals.py), esqueleto e animações (motion.py, instinct.py), gravação (act.py), empacotamento (pack.py) e importação no Godot (importer.gd). O resultado são world/crowd/cast.res e world/crowd/pages.png. O pack.py grava pages.png na pasta de saída: copie para world/crowd e rode `tools/godot --headless --import`, senão a pintura sai trocada. Os olhos, o nariz e a boca são pintados em paint_head, em figure.py.
+
+Os cães, gatos e o pombo vêm da coleção "animal collection" do Tripo (art/gente/tripo/animals.glb), com a forma e a textura dela, presos aos esqueletos do jogo. São 5 cães e 6 gatos (world/crowd/cast.gd, KIN) e um pombo só; o golden e as outras poses de pombo não são usados. O gato preto e branco anda como um cão; os outros, desenhados sentados, deitados ou espreguiçando, mexem a cabeça, as orelhas, o rabo e as patas. Os pombos andam juntos e levantam voo quando o jogador chega a 7 m; nas praças há 5 bandos de 30 (crowd.gd, PLAZAS e PLAZA_BIRDS). Depois de refazer cast.res pelo pack.py, ponha os animais de volta:
+
+```
+/Applications/Blender.app/Contents/MacOS/Blender -b -P art/gente/src/tripo_animals.py -- art/gente/tripo/animals.glb /tmp/animals
+tools/godot --headless -s art/gente/src/tripo_importer.gd -- /tmp/animals
+tools/godot --headless --import
+```
 
 As pessoas são modelos do VRoid Studio (projetos editáveis em art/gente/vroid). Para mudar uma, abra o .vroid, salve e exporte como VRM 0.0 com Materials em "Default" e nome trampo_<tipo>.vrm em build/vroid/vrm. art/gente/src/vroid.py converte o modelo para o formato do elenco (19 ossos, três níveis de detalhe, cores das tabelas, rosto com o desenho original) e põe nele os acessórios do cast.py:
 
@@ -469,7 +484,7 @@ As suítes de física rodam em tests/arena.gd, uma pista própria que não muda 
 
 ## Uma partida só
 
-"Jogar" abre uma partida simulada no aparelho (net/local_match.gd): nove adversários fictícios, dez minutos, classificação e resultado. A partida em rede continua existindo para quando houver um servidor, que completa a sala com os mesmos jogadores fictícios depois de `fill=30` segundos de espera.
+A partida local (`net/local_match.gd`) usa nove adversários, dura até dez minutos e mostra a classificação e o resultado. O modo local direto dispensa a espera de rede. A seção [Partida em rede](#partida-em-rede) descreve a entrada de outros jogadores e o preenchimento de vagas.
 
 O clima (world/weather.gd) sai do sorteio da largada, igual para todos. Os torcedores ficam espalhados pela multidão: cerca de um quarto das pessoas veste a camisa do Corinthians, do Palmeiras, do São Paulo, do Santos ou do Brasil, sorteada pelo número de cada uma (world/crowd/cast.gd, desenhada por living.gdshader).
 

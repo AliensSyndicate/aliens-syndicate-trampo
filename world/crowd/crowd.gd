@@ -39,6 +39,13 @@ const SWEEPERS := 4
 const CATS := 6
 const FLOCKS := 6
 const BIRDS := 11
+# In the squares the flocks are big. Their kind of scene is told apart here and not in the
+# map: it is a place for pigeons with the points of a square beside it.
+const PLAZAS := 5
+const PLAZA_BIRDS := 30
+const PLAZA := 100
+# A pigeon takes off when the player comes this near, however slowly.
+const FLEE := 7.0
 const NOTHING := []
 # People are drawn up to Cast.RANGE metres away. Beyond that nobody sees them
 # come and go; closer they only do it behind a wall or outside of the view.
@@ -250,7 +257,8 @@ func create(title: String) -> Agent:
 	var a := Agent.new()
 	a.id = agents.size()
 	a.name = title
-	a.type = names[title]
+	var kin: Array = Cast.KIN.get(title,[title])
+	a.type = names[kin[a.id%kin.size()]]
 	var data: Dictionary = types[a.type]
 	a.clips = data.clips
 	a.height = data.height
@@ -370,6 +378,13 @@ func populate() -> void:
 		var bench := stage(Body.Kind.BENCH)
 		for i in (2 if n%3==0 else 1):
 			act(bench,sitters[(n*5+i*3)%sitters.size()],-0.4 if i==0 else 0.4,0.0,0.0,"sit")
+	# The flocks of the squares come last, so that everybody else turns out the same.
+	for n in PLAZAS:
+		var flock := stage(PLAZA)
+		for i in PLAZA_BIRDS:
+			var out := 0.2+0.45*sqrt(i)
+			act(flock,"pigeon",cos(i*2.4)*out,sin(i*2.4)*out,fposmod(i*1.7,TAU),"wait" if i%3 else "idle").along = flocks.size()
+		flocks.append(flock.members)
 
 # --- where they are now -----------------------------------------------------
 
@@ -765,9 +780,10 @@ func arrange() -> void:
 		if memo.spot.at.distance_squared_to(focus)<hold_sq:
 			pinned[memo.scene] = true
 	for s: Streets.Spot in near:
-		if s.host or not free.has(s.kind) or free[s.kind].is_empty() or s.at.distance_to(focus)<7 or not unnoticed(s.at) or littered(s.at):
+		var wanted: int = PLAZA if s.kind==Company.FLOCK and in_square(s.at) else s.kind
+		if s.host or not free.has(wanted) or free[wanted].is_empty() or s.at.distance_to(focus)<7 or not unnoticed(s.at) or littered(s.at):
 			continue
-		var pool: Array = free[s.kind]
+		var pool: Array = free[wanted]
 		var picked: Scene = null
 		for i in range(pool.size()-1,-1,-1):
 			if not pinned.has(pool[i]):
@@ -777,6 +793,14 @@ func arrange() -> void:
 		if not picked:
 			picked = pool.pop_back()
 		set_scene(picked,s)
+
+func in_square(at: Vector2) -> bool:
+	for g: Streets.Ground in Walks.streets.grounds:
+		if not g.shared:
+			for p: Vector2 in g.nodes:
+				if p.distance_squared_to(at)<16.0:
+					return true
+	return false
 
 # Is there wreckage where a scene would be?
 func littered(at: Vector2) -> bool:
@@ -956,7 +980,7 @@ func stroll_on(now: int,unit: float,traffic: Node) -> void:
 			roll.get_or_add(Vector2i(a.loop,int(a.along)/STRETCH),[]).append(a)
 		if not a.listed and a.mode in SWIFT:
 			rouse(a)
-		elif not a.listed and (a.mode!=Mode.STAND or a.kind==Kind.DOG or a.seat!=Vector2.INF):
+		elif not a.listed and (a.mode!=Mode.STAND or a.kind==Kind.DOG or a.kind==Kind.BIRD or a.seat!=Vector2.INF):
 			var long := SLICE
 			if a.place.distance_squared_to(focus)>REMOTE*REMOTE:
 				long = SLICE*2
@@ -1044,14 +1068,14 @@ func heed(m: Mover,dt: float) -> void:
 	var moving := m.speed>0.5
 	# Whatever it covers until the next look counts too.
 	var ahead := REACT+m.speed*dt*0.5 if moving else 0.0
-	var away := m.half.length()+ahead+0.7
+	var away := m.half.length()+(maxf(FLEE,ahead) if m.player else ahead)+0.7
 	for x in range(floori((m.at.x-away)/CELL),floori((m.at.x+away)/CELL)+1):
 		for y in range(floori((m.at.y-away)/CELL),floori((m.at.y+away)/CELL)+1):
 			for a: Agent in grid.get(Vector2i(x,y),NOTHING):
 				if a.mode in ABOARD or a.place.distance_squared_to(m.at)>away*away:
 					continue
 				if a.kind==Kind.BIRD:
-					if moving and a.lift<3 and gap(a,m)<ahead:
+					if moving and a.lift<3 and gap(a,m)<(maxf(FLEE,ahead) if m.player else ahead):
 						flutter(a,m)
 				elif moving:
 					var left := swept(a,m,ahead)
@@ -1385,6 +1409,8 @@ func advance(a: Agent,dt: float,traffic: Node) -> void:
 		Mode.STAND:
 			if a.seat!=Vector2.INF:
 				bench(a,dt)
+			elif a.kind==Kind.BIRD and graze(a):
+				pass
 			else:
 				a.play(a.home_clip)
 			a.face(Vector2(sin(a.home_yaw),cos(a.home_yaw)),dt*5)
@@ -2363,15 +2389,31 @@ func hide_cat(a: Agent) -> void:
 	a.planned = tick
 	a.play("run")
 
-# Pigeons: run from a slow car, take off before a fast one, and one bird that
-# leaves takes the whole flock with it.
+# On the ground a flock walks about together: every few seconds they all move the same
+# way, each keeping its place among the others, then stop to peck. Without chance, so that
+# it is the same for every player.
+func graze(a: Agent) -> bool:
+	var flock := int(a.along)
+	var turn := (tick+flock*131)/420
+	var to := a.home+Vector2.from_angle(turn*2.4+flock)*1.4*float(turn%2)
+	if a.place.distance_squared_to(to)<0.09 or way_out(a.place,to)<0.95:
+		return false
+	a.goal = to
+	a.after = Mode.STAND
+	a.mode = Mode.GO
+	a.clock = 0
+	a.play("walk")
+	return true
+
+# Pigeons: they take off as the player comes near, run from other slow vehicles and take
+# off before fast ones, and one bird that leaves takes the whole flock with it.
 func flutter(a: Agent,m: Mover) -> void:
 	# GO: one that is walking back to its place.
 	if a.mode!=Mode.STAND and a.mode!=Mode.GO and a.mode!=Mode.RUN and a.mode!=Mode.LAND:
 		return
 	rouse(a)
 	var away := a.place-m.at
-	if m.speed<3.5 and a.mode!=Mode.LAND:
+	if not m.player and m.speed<3.5 and a.mode!=Mode.LAND:
 		if a.mode==Mode.STAND:
 			a.mode = Mode.RUN
 			a.clock = -1.2
@@ -2437,7 +2479,7 @@ func startle(at: Vector2,reach: float) -> int:
 		if flock[0].home.distance_squared_to(at)>reach*reach:
 			continue
 		for bird: Agent in flock:
-			if bird.mode!=Mode.STAND and not (bird.mode==Mode.RUN and bird.span==0):
+			if bird.mode!=Mode.STAND and bird.mode!=Mode.GO and not (bird.mode==Mode.RUN and bird.span==0):
 				continue
 			bird.mode = Mode.RUN
 			bird.clock = -0.05-0.05*(bird.id%7)

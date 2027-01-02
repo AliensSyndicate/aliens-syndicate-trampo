@@ -191,7 +191,10 @@ func here() -> Array:
 
 func enter(phase: int) -> void:
 	began = int(now)
-	if phase==Phase.GRID:
+	if phase==Phase.LOADING:
+		for p in course.connected():
+			link.timeout(p.peer,Link.SILENCE+int(Match.LOAD*1000))
+	elif phase==Phase.GRID:
 		line_up()
 	elif phase==Phase.OVER:
 		market.close()
@@ -249,8 +252,14 @@ func where() -> PackedVector3Array:
 
 func gather() -> void:
 	var all := here()
+	# As on the phone, only player cameras need ambient traffic. All cars
+	# still drive, collide and keep their street sectors loaded via where().
 	traffic.cars = all
-	traffic.look_from_all(PackedVector2Array(all.map(func(s): return Vector2(s.position.x,s.position.z))))
+	var observers := all.filter(func(s): return not s.pilot and s.player.peer!=0)
+	if observers.is_empty():
+		observers = all.slice(0,1)
+	traffic.look_from_all(PackedVector2Array(observers.map(func(s): return Vector2(s.position.x,s.position.z))))
+	traffic.eyes.assign(observers.map(func(s): return s.eye))
 
 func play(dt: float) -> void:
 	var all := here()
@@ -274,7 +283,6 @@ func play(dt: float) -> void:
 	traffic.grid_hold = course.phase==Phase.GRID or course.phase==Phase.RUNNING and course.clock<Grid.RELEASE
 	town.stream.step(where(),PackedVector3Array(all.map(func(s): return s.velocity)))
 	gather()
-	traffic.eyes.assign(all.map(func(s): return s.eye))
 	traffic.live(dt)
 	for s: Seat in all:
 		if s.pilot and course.phase==Phase.RUNNING:
@@ -398,6 +406,7 @@ func hello(peer: int,b: StreamPeerBuffer) -> void:
 
 # Its city is there. Whoever comes back finds the match as it is now.
 func ready(peer: int,p: Match.Player) -> void:
+	link.timeout(peer)
 	p.ready = true
 	p.in_city = true
 	var s := seats[p.seat]

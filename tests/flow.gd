@@ -12,7 +12,9 @@ const Soil = preload("../world/soil.gd")
 const PLACES := [Vector2(-470,690),Vector2(-556,-141),Vector2(-624,-205),Vector2(-500,340),Vector2(117,-261),Vector2(114,321),
 	Vector2(-439,-429),Vector2(411,395),Vector2(319,47),Vector2(-690,20),Vector2(-302,592),Vector2(340,500),
 	# Over and under the ground, and among the shops of the Rua 25 de Março.
-	Vector2(-350,372),Vector2(-305,-60),Vector2(205,-190)]
+	Vector2(-350,372),Vector2(-305,-60),Vector2(205,-190),
+	# Both layers of the Paulista and Viaduto do Chá crossings.
+	Vector2(-144,704),Vector2(-91,202),Vector2(-91,202),Vector2(-144,704)]
 const SECONDS := 100
 var failed := false
 var touching := {}
@@ -77,8 +79,12 @@ func run() -> void:
 	var slow: Array = paces.get("Rua Vinte e Cinco de Março",[0.0,0])
 	if slow[1]>0:
 		check(slow[1]>200 and slow[0]/slow[1]<3.2 and paces.most<=3.4,"slow going in the Rua 25 de Março","%.1f m/s, at most %.1f" % [slow[0]/slow[1],paces.most])
-	if not "--odd" in args:
-		check(decks.size()>=3,"traffic in the tunnels and on the viaducts",decks)
+	# The current street graph has two named deck roads, one in each direction.
+	var elevated := {}
+	for way in t.streets.ways:
+		if way.busy and not way.deck.is_empty():
+			elevated[way.title] = true
+	check(elevated.size()>=2 and elevated.keys().all(func(title): return decks.has(title)),"traffic on every tunnel and viaduct in the street graph",decks)
 	check(squeezed==0,"never more than half of what the map of 4 km² had",squeezed)
 	check(leap[0]<0.35 and spin[0]<4.5 and leap[1]<0.6 and spin[1]<6,"smooth paths","leap %.2f m, %.1f rad/s; in the distance %.2f m, %.1f rad/s" % [leap[0],spin[0],leap[1],spin[1]])
 	quit(int(failed))

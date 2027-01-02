@@ -175,6 +175,8 @@ func _ready() -> void:
 		add_child(metrics)
 	Soil.survey(get_world_3d(),func(x: float,z: float) -> float: return Plan.point(x,z).y)
 	settle_in(Streets.open(network))
+	if net:
+		net.cast()
 	var start_behind := Vector3.BACK.rotated(Vector3.UP,car.rotation.y)
 	$Camera.position = car.position + start_behind*9.0 + Vector3.UP*4.7
 	$Camera.look_at(car.position - start_behind*6.0)
@@ -554,14 +556,14 @@ func camera_step(dt: float) -> void:
 		var grid_mid := front_mid.lerp(back_mid,0.5)
 		var fwd_g := Grid.forward()
 		var right_g := Grid.right()
-		var sweep_start := front_mid+fwd_g*26.0+right_g*2.5+Vector3.UP*8.5
+		var sweep_start := front_mid+fwd_g*26.0-right_g*2.0+Vector3.UP*8.5
 		var sweep_end := back_mid-fwd_g*14.0+Vector3.UP*7.2
 		var sweep_end_look := back_mid+Vector3.UP*1.3
 		if elapsed < Match.INTRO_SWEEP:
 			var u := clampf(elapsed/Match.INTRO_SWEEP,0.0,1.0)
 			var e := u*u*(3.0-2.0*u)
 			# Leve arco lateral para o drone passar acima/ao lado sem dar tranco vertical.
-			var lateral := right_g*(sin(u*PI)*6.5)
+			var lateral := -right_g*(sin(u*PI)*3.0)
 			cam.position = sweep_start.lerp(sweep_end,e)+lateral+Vector3.UP*(sin(u*PI)*0.8)
 			cam.look_at((grid_mid+Vector3.UP*1.2).lerp(sweep_end_look,e),Vector3.UP)
 			cam.fov = 56.0

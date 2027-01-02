@@ -510,8 +510,8 @@ static func overlap(a: Transform3D,box_a: Vector3,b: Transform3D,box_b: Vector3)
 				continue
 			if gap.dot(to)<0.0:
 				to = -to
-			var half_a := (absf(a.basis.x.dot(to))*box_a.x+absf(a.basis.z.dot(to))*box_a.z)*0.5
-			var half_b := (absf(b.basis.x.dot(to))*box_b.x+absf(b.basis.z.dot(to))*box_b.z)*0.5
+			var half_a := Body.Blow.half(a.basis,box_a,to)
+			var half_b := Body.Blow.half(b.basis,box_b,to)
 			var common := half_a+half_b-gap.dot(to)
 			if common<=0.0:
 				return Vector3.ZERO

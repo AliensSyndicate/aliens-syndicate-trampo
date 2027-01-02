@@ -9,6 +9,7 @@ extends SceneTree
 # the middle; "look" puts one of the ten in a window and leaves pictures in build/net.
 const Client = preload("../net/client.gd")
 const Router = preload("../services/scene_router.gd")
+const Grid = preload("../net/grid.gd")
 const Wire = preload("../net/wire.gd")
 const Preferences = preload("../services/preferences.gd")
 const PORT := 7791
@@ -27,7 +28,8 @@ const FAST := 9
 const WORKERS := [0,1,2,3,4,5]
 # They only want to run into the others.
 const HUNTERS := [6,7,8,9]
-const What = preload("../work/market.gd").What
+const Market = preload("../work/market.gd")
+const What = Market.What
 # With a real phone among the ten: see tests/phone.sh net. Then the connection is the
 # one that there is, and everybody waits longer for the others.
 const Phone = preload("phone.gd")
@@ -76,6 +78,45 @@ func open(name: String) -> Variant:
 
 # --- the server -------------------------------------------------------------
 
+# The full job list spans the city. The 44 s network test needs some short
+# trips starting ahead of the grid, with both stops on actual, reachable kerbs.
+func nearby_jobs(market: Market) -> void:
+	var front := Grid.place(0).origin
+	var at := Vector2(front.x,front.z)
+	var forward := Grid.forward_2d()
+	var stops := []
+	for way in market.streets.ways_near(at,360):
+		if way.heading(0).dot(forward)<0.96 or absf(forward.cross(way.at(0)-at))>18:
+			continue
+		for attempt in 60:
+			var stop := market.place_on(way)
+			if stop and (stop.road-at).dot(forward)>70:
+				stops.append(stop)
+	stops.sort_custom(func(a,b): return a.road.distance_to(at)<b.road.distance_to(at))
+	var next := 0
+	var ahead := 70.0
+	for from in stops:
+		var distance: float = from.road.distance_to(at)
+		if next>=PLAYERS or distance>260:
+			break
+		if distance<ahead:
+			continue
+		for to in stops:
+			var gap: float = to.road.distance_to(at)-distance
+			if gap<market.shortest or gap>market.longest:
+				continue
+			var trip := market.routes.find([from.way,from.along],forward,[to.way,to.along],true)
+			if trip and trip.length<market.longest:
+				var job = market.queue[next]
+				job.from = from
+				job.to = to
+				job.length = trip.length
+				job.price()
+				next += 1
+				ahead = distance+12
+				break
+	print("INFO nearby network jobs ",next)
+
 func serve() -> void:
 	create_timer(patience).timeout.connect(quit)
 	var server: Node3D = load("res://net/server.gd").new()
@@ -83,10 +124,8 @@ func serve() -> void:
 	server.link.delay = DELAY*bad
 	server.link.shake = SHAKE*bad
 	server.link.loss = LOSS*bad
-	# Short trips close to the start, so that some of them come to an end.
-	server.market.near = 25
-	server.market.away = 150
-	server.market.aside = 20
+	# Limit trip length. The pickup radius only affects unqueued offers.
+	server.market.random.seed = 41
 	server.market.shortest = 60
 	server.market.longest = 260
 	var deals := []
@@ -94,6 +133,8 @@ func serve() -> void:
 	var phases := []
 	server.course.began.connect(func(p):
 		phases.append([p,server.now])
+		if p==Client.Phase.GRID and not whole and not args.has("rounds"):
+			nearby_jobs(server.market)
 		# What the preparation costs is not what the match costs.
 		if p==Client.Phase.RUNNING:
 			for key in ["cost","worst","steps"]:
@@ -228,7 +269,7 @@ func run_again() -> void:
 		check(all[0].starts.size()==2,"two matches in a row for the first",all[0].starts)
 		check("net_running" in all[2].refused,"the third is told that it is running",all[2].refused)
 		check(all[1].starts.size()==1 and all[2].starts.size()==1 and all[2].starts[0][0]==all[1].starts[0][0],"and then takes the seat that was left",[all[1].starts,all[2].starts])
-		check(all[0].starts[1][2].distance_to(preload("../net/grid.gd").place(all[0].starts[1][1]).origin)<0.5,"back to a place in the circle")
+		check(all[0].starts[1][2].distance_to(Grid.place(all[0].starts[1][1]).origin)<0.5,"back on the grid")
 		check(all[0].broken[1]==0,"in a city that is whole again",all[0].broken)
 	quit(int(failed))
 
@@ -554,21 +595,19 @@ func compare() -> void:
 	var end: Array = server.phases.filter(func(p): return p[0]==Client.Phase.OVER)
 	check(begin.size()==1 and end.size()==1 and absf(end[0][1]-begin[0][1]-seconds_played*1000)<300+seconds_played*5,"the server counts the time",(end[0][1]-begin[0][1])/1000)
 	var spots := {}
-	var outward := 1.0
-	var closest := INF
+	var aligned := true
 	for b in bots:
 		var at: Vector3 = b.notes.grid[0]
-		outward = minf(outward,b.notes.grid[1].dot(Vector3(at.x,0,at.z).normalized()))
-		for other in spots.values():
-			closest = minf(closest,at.distance_to(other))
-		spots[b.seat] = at
-	check(spots.size()==PLAYERS and closest>8 and outward>0.99,"ten seats, ten places, noses out",[snappedf(closest,0.1),outward])
+		var slot: int = b.places[b.seat]
+		aligned = aligned and at.distance_to(Grid.place(slot).origin)<0.3 and b.notes.grid[1].dot(Grid.forward())>0.99
+		spots[slot] = at
+	check(spots.size()==PLAYERS and aligned,"ten different starting places facing down the avenue",spots.size())
 	check(bots.all(func(b): return b.notes.start.distance_to(b.notes.grid[0])<0.3),"nobody leaves before the start")
 	check(bots.all(func(b): return b.notes.held<0.5),"everybody stands still at the end",bots.map(func(b): return snappedf(b.notes.held,0.01)))
 	var starts: Array = bots.map(func(b): return b.phases.filter(func(p): return p[0]==Client.Phase.RUNNING)[0][1]-begin[0][1])
 	starts.sort()
 	check(starts.back()-starts[0]<250,"the start reaches everybody together, in milliseconds",[snappedf(starts[0],1),snappedf(starts.back(),1)])
-	var far: Array = bots.map(func(b): return snappedf(b.own.back()[1].length(),1))
+	var far: Array = bots.map(func(b): return snappedf(b.own.back()[1].distance_to(b.notes.start),1))
 	check(far.filter(func(d): return d>60).size()>=5,"they went somewhere",far)
 	if not whole:
 		same_places(server,bots)

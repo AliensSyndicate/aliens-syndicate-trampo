@@ -22,17 +22,18 @@ func run() -> void:
 	course()
 	wire()
 	await circle()
-	var m := Match.new()
-	m.fill = 30
-	m.join(1,"alone","hatch")
-	pass_time(m,29)
-	var early: int = m.phase
-	pass_time(m,2)
-	var bots: Array = m.present().filter(func(p): return p.bot)
-	var names := {}
-	for p in bots:
-		names[p.name] = true
-	check(early==Phase.WAITING and m.phase==Phase.LOADING and bots.size()==9 and names.size()==9,"after half a minute made-up players take the seats left",[m.phase,bots.size(),names.size()])
+	for humans in range(1,11):
+		var m := Match.new()
+		for i in humans:
+			m.join(i+1,"player%d"%i,"hatch")
+		if humans<10:
+			pass_time(m,89.9)
+			check(m.phase==Phase.WAITING,"no early launch with vacancies",humans)
+		m.step(0.1)
+		var names := {}
+		for p in m.present():
+			names[p.name] = true
+		check(m.phase==Phase.LOADING and m.humans().size()==humans and names.size()==10,"full grid, unique names, human seats preserved",[humans,10-humans])
 	quit(int(failed))
 
 func pass_time(m: Match,seconds: float) -> void:
@@ -55,13 +56,14 @@ func course() -> void:
 	m.join(109,"t9","hatch")
 	m.step(0.1)
 	check(m.phase==Phase.LOADING,"with ten it begins to load")
+	var loading := m.places.duplicate()
 	check(m.join(300,"late","hatch")==null and m.refusal()=="net_running","nobody else gets in")
 	pass_time(m,5)
 	check(m.phase==Phase.LOADING,"it waits for every phone")
 	for p in m.present():
 		p.ready = true
 	m.step(0.1)
-	check(m.phase==Phase.GRID,"all ready: the countdown")
+	check(m.phase==Phase.GRID and loading==m.places,"the countdown keeps the positions assigned during loading")
 	var order := Array(m.places)
 	order.sort()
 	check(order==range(10),"ten different places",m.places)

@@ -2,6 +2,8 @@ class_name TestLocal
 extends SceneTree
 # The one game, as it is entered from the first screen: a match with made-up players.
 const Names = preload("../net/names.gd")
+const Traffic = preload("../world/traffic.gd")
+const Grid = preload("../net/grid.gd")
 const Cast = preload("../world/crowd/cast.gd")
 var failed := false
 
@@ -26,11 +28,24 @@ func run() -> void:
 	check(table!=null and tour.net==null,"a match of this phone")
 	table.random.seed = 24
 	tour.work.market.random.seed = 24
+	tour.traffic.random.seed = 24
 	table.deal()
 	var dt := 1.0/60
+	var in_grid := []
+	var lost := {}
+	var starting := {}
 	var run_for := func(seconds: float):
 		for i in int(seconds*60):
 			tour._physics_process(dt)
+			if tour.traffic.grid_hold and in_grid.is_empty():
+				for npc in tour.traffic.vehicles:
+					if npc.visible and Traffic.in_grid_zone(npc.position):
+						in_grid.append(npc.position)
+						break
+			if table.phase==table.Phase.RUNNING:
+				for seat in starting:
+					if not table.rivals.has(seat) or table.rivals[seat].car!=starting[seat] or not starting[seat].visible:
+						lost[seat] = true
 			if i%20==19:
 				await physics_frame
 	var unique := {}
@@ -44,7 +59,8 @@ func run() -> void:
 		all[table.who(k)] = true
 	check(all.size()==9 and not all.has(""),"nine different names",all.keys())
 	var from: Array = table.bots.map(func(b): return b.car.position)
-	var own: Vector3 = tour.car.position
+	for b in table.bots:
+		starting[b.seat] = b.car
 	await run_for.call(table.Match.COUNT)
 	check(table.phase==table.Phase.RUNNING,"the match runs")
 	await run_for.call(100.0)
@@ -55,9 +71,18 @@ func run() -> void:
 		gone += int(car.position.distance_to(from[i])>60)
 		sunk += int(car.position.y<-20)
 	check(gone>=8 and sunk==0,"the others drive around the city",[gone,sunk])
-	var paid: int = 0
-	for k in range(1,10):
-		paid += int(table.desk.purses[k]>0)
+	check(in_grid.is_empty() and not tour.traffic.grid_hold,"traffic waits outside the grid until release",in_grid)
+	check(lost.is_empty(),"the same nine cars stay visible",lost.keys())
+	# A long pickup, delivery and two stops can take over 100 seconds.
+	var paid := 0
+	for retry in 11:
+		if retry>0:
+			await run_for.call(12.0)
+		paid = 0
+		for k in range(1,10):
+			paid += int(table.desk.purses[k]>0 and table.desk.done[k]>0)
+		if paid>=8:
+			break
 	check(paid>=8,"the others earn money",Array(table.desk.purses))
 	var crowd: Node3D = tour.crowd
 	var shirts := {}
@@ -118,7 +143,11 @@ func room(router: GDScript) -> void:
 	check(sheet.there==0,"play opens a room, still empty")
 	await scene_changed
 	var tour: Node3D = current_scene.get_node("Tour")
+	var table = tour.table
+	var ready: bool = table.bots.size()==9 and tour.car.position.distance_to(table.place().origin)<0.5
+	for b in table.bots:
+		ready = ready and b.car.is_visible_in_tree() and b.car.transform.is_equal_approx(Grid.place(table.places[b.seat]))
+	check(ready,"all ten cars in place on the first frame")
 	for i in 5:
 		await physics_frame
-	var table = tour.table
 	check(table.names.slice(1)==shown and table.bots.size()==9 and table.phase==table.Phase.GRID,"and its players start the count",[table.bots.size(),table.phase])

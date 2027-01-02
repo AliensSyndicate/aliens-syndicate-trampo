@@ -86,6 +86,11 @@ func run() -> void:
 	router.session = net
 	change_scene_to_file("res://scenes/game.tscn")
 	await scene_changed
+	var present := net.rivals.size()==9
+	for seat: int in net.rivals:
+		var rival = net.rivals[seat].car
+		present = present and rival.is_visible_in_tree() and rival.position.distance_to(Match.Grid.place(net.places[seat]).origin)<0.2
+	check(present,"all nine rivals on the first frame of the network game")
 	while net.phase!=Client.Phase.RUNNING and Time.get_ticks_msec()<until+40000:
 		await process_frame
 	await create_timer(3).timeout

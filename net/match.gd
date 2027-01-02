@@ -263,13 +263,12 @@ func enter(next: Phase) -> void:
 			if p.peer==0:
 				players[p.seat] = null
 	elif phase==Phase.LOADING:
+		# Every device loads the actual grid, even if others are still preparing.
+		places = Grid.deal(random)
 		for p: Player in present():
+			p.ready = false
 			if p.bot:
-				p.ready = false
 				p.load_wait = random.randf_range(1.2,5.5)
-			else:
-				p.ready = false
 	elif phase==Phase.GRID:
 		round_of += 1
-		places = Grid.deal(random)
 	began.emit(phase)

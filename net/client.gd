@@ -12,6 +12,7 @@ const Wire = preload("wire.gd")
 const Link = preload("link.gd")
 const Match = preload("match.gd")
 const Clash = preload("clash.gd")
+const Pilot = preload("pilot.gd")
 const Grid = preload("grid.gd")
 const Names = preload("names.gd")
 const Desk = preload("desk.gd")
@@ -47,6 +48,17 @@ class Rival:
 	var waits := 0.0
 	var ahead := Vector3.ZERO
 	var room := 0.0
+
+	func line_up(place: int) -> void:
+		samples.clear()
+		away = false
+		ahead = Vector3.ZERO
+		waits = 0.0
+		car.transform = Grid.place(place)
+		car.velocity = Vector3.ZERO
+		car.speed = 0.0
+		car.reset_physics_interpolation()
+		car.show()
 
 	func fling(change: Vector3,time: float,free: float) -> void:
 		kick = change
@@ -358,30 +370,25 @@ func got(bytes: PackedByteArray) -> void:
 func turn_to(next: int) -> void:
 	var fresh := next!=phase
 	phase = next as Phase
-	if phase==Phase.GRID and (fresh or lined_up!=began):
+	if phase==Phase.LOADING and fresh:
+		link.timeout(Link.SERVER,Link.SILENCE+int(Match.LOAD*1000))
+	if phase in [Phase.LOADING,Phase.GRID] and (fresh or lined_up!=began):
 		lined_up = began
 		fix = 0
 		for r: Rival in rivals.values():
-			r.samples.clear()
-			r.away = false
-			r.ahead = Vector3.ZERO
-			r.waits = 0.0
 			if r.seat<places.size():
-				r.car.transform = Grid.place(places[r.seat])
-				r.car.velocity = Vector3.ZERO
-				r.car.reset_physics_interpolation()
-				r.car.show()
+				r.line_up(places[r.seat])
 		if is_instance_valid(tour):
 			tour.restart()
-	elif phase==Phase.LOADING and is_instance_valid(tour):
-		# Another match, and the city is already here.
-		landed()
+			if phase==Phase.LOADING:
+				landed()
 	news.emit()
 
 # --- in the city ------------------------------------------------------------
 
 # The city of this phone is there and its car stands on the ground.
 func landed() -> void:
+	link.timeout(Link.SERVER)
 	cast()
 	link.send(Link.SERVER,Wire.start(Ask.READY),true)
 
@@ -407,6 +414,8 @@ func cast() -> void:
 			rivals[i].car.hide()
 			tour.add_child(rivals[i].car)
 		rivals[i].car.take(Vehicle.open(Vehicle.NAMES[kind]))
+		if phase in [Phase.LOADING,Phase.GRID] and i<places.size():
+			rivals[i].line_up(places[i])
 
 # Called by the city, after its own car has moved: that is where it is now.
 func step(dt: float) -> void:
@@ -468,28 +477,11 @@ func rub(r: Rival,_dt: float) -> void:
 func clear(car: Car,way: Vector3) -> float:
 	if way.length()<0.5:
 		return 0
-	var from := car.position+Vector3.UP*0.8
-	var to := way.normalized()*(5+car.size.z/2)
-	var wall := car.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+to,1))
-	return maxf(0,from.distance_to(wall.position)-car.size.z/2) if wall else 5.0
+	return 5.0*Pilot._sweep(car,car.basis,way.normalized()*5.0,car.get_world_3d().direct_space_state)
 
 # The shortest way for the first box out of the second, seen from above, or zero.
 static func overlap(a: Transform3D,box_a: Vector3,b: Transform3D,box_b: Vector3) -> Vector3:
-	var gap := a.origin-b.origin
-	var best := Vector3.ZERO
-	var least := INF
-	for frame: Basis in [a.basis,b.basis]:
-		for i: int in [0,2]:
-			var to := Vector3(frame[i].x,0,frame[i].z).normalized()
-			if gap.dot(to)<0:
-				to = -to
-			var common := Body.Blow.half(a.basis,box_a,to)+Body.Blow.half(b.basis,box_b,to)-gap.dot(to)
-			if common<=0:
-				return Vector3.ZERO
-			if common<least:
-				least = common
-				best = to*common
-	return best
+	return Pilot.overlap(a,box_a,b,box_b)
 
 # --- what this phone claims -------------------------------------------------
 

@@ -34,14 +34,19 @@ func join(address: String,port: int) -> int:
 
 func listen() -> void:
 	peer.peer_connected.connect(func(id: int):
-		var other := peer.get_peer(id)
-		if other:
-			other.set_timeout(32,SILENCE/2,SILENCE)
 		there[id] = true
+		timeout(id)
 		came.emit(id))
 	peer.peer_disconnected.connect(func(id: int):
 		there.erase(id)
 		gone.emit(id))
+
+# During scene loading, shader compilation can block polling on a phone.
+func timeout(id: int,ms := SILENCE) -> void:
+	if there.has(id) and alive():
+		var other := peer.get_peer(id)
+		if other:
+			other.set_timeout(32,ms/2,ms)
 
 func alive() -> bool:
 	return peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED
@@ -82,7 +87,7 @@ func poll() -> void:
 	if peer.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED:
 		return
 	peer.poll()
-	while peer.get_available_packet_count()>0:
+	while alive() and peer.get_available_packet_count()>0:
 		var from := peer.get_packet_peer()
 		var bytes := peer.get_packet()
 		received += bytes.size()
